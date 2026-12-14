@@ -13,3 +13,4 @@ numpy
 scipy
 pytest
 requests
+psutil

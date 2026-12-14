@@ -193,6 +193,18 @@
 - **4GBシステムRAM固定なら全モデル不可**（最小Phi-4-miniでもRSS 4.3GB）。
 - 必要ハードと全測定は `docs/12_MULTI_MODEL_TESTS.md`。
 
+### GUI v0.3 (2026-12-14 追加)
+
+- `src/hikari/gui.py` + `src/hikari/web/` に、Python標準ライブラリのみの
+  ローカルWeb UIを実装（`127.0.0.1:8770`）。
+- 機能: モデル/コンテキスト選択、llama-server起動・停止、チャット、
+  エージェントのツールログ実行、ベンチマーク閲覧、RAM/VRAM監視。
+- API: `/api/status`, `/api/profiles`, `/api/server/start|stop`,
+  `/api/chat`, `/api/agent/start|<id>`, `/api/benchmarks`, `/api/logs`。
+- 起動: `scripts\gui.ps1`。スクリーンショット: `docs/gui.png`。
+- 動作確認: Qwen3.5-4B 32k をGUIから起動→チャット→停止、エージェントの
+  stepストリーミングまで実測。
+
 ### 最終的な結論
 
 - 8GB VRAM + 262k context (Qwen3.5-4B) は **実現・実測済み**。

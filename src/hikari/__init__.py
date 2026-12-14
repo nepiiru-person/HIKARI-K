@@ -1,2 +1,2 @@
-"""HIKARI 262K: an 8GB-VRAM-native long-context coding agent."""
-__version__ = "0.2.0"
+"""HIKARI-K: an 8GB-VRAM-native long-context coding agent (262K edition)."""
+__version__ = "0.3.0"

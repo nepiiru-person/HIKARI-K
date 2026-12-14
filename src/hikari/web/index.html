@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HIKARI-K</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="logo">光</div>
+      <div>
+        <h1>HIKARI-K <span>262K</span></h1>
+        <p>local long-context agent</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="status-row">
+        <span id="status-dot" class="dot"></span>
+        <strong id="status-text">サーバー停止中</strong>
+      </div>
+      <label for="profile">モデル</label>
+      <select id="profile"></select>
+      <label for="ctx">コンテキスト</label>
+      <select id="ctx"></select>
+      <div class="btn-row">
+        <button id="btn-start" class="primary">起動</button>
+        <button id="btn-stop">停止</button>
+      </div>
+      <div id="server-note" class="hint">モデルを選んで起動してください。</div>
+    </div>
+
+    <div class="card metrics">
+      <div class="metric"><span>RAM</span><b id="ram">—</b></div>
+      <div class="bar"><i id="ram-bar"></i></div>
+      <div class="metric"><span>VRAM</span><b id="vram">—</b></div>
+      <div class="bar"><i id="vram-bar"></i></div>
+      <div class="metric"><span>GPU</span><b id="gpu-util">—</b></div>
+      <div class="metric"><span>server RSS</span><b id="rss">—</b></div>
+    </div>
+
+    <nav class="nav">
+      <button data-tab="chat" class="active">チャット</button>
+      <button data-tab="agent">エージェント</button>
+      <button data-tab="bench">ベンチマーク</button>
+      <button data-tab="about">このプロジェクト</button>
+    </nav>
+
+    <div class="sidebar-foot">8GB VRAM · 262k / 163k · MIT</div>
+  </aside>
+
+  <main>
+    <section id="tab-chat" class="tab active">
+      <header class="page-head">
+        <div>
+          <h2>チャット</h2>
+          <p id="chat-caption">Qwen3.5-4B · 262k context</p>
+        </div>
+        <button id="btn-clear" class="ghost">クリア</button>
+      </header>
+      <div id="chat-log" class="chat-log">
+        <div class="empty" id="chat-empty">
+          <div class="empty-mark">光</div>
+          <h3>HIKARI-K に話しかける</h3>
+          <p>8GB VRAMで動く、ローカル完結の長文エージェント。<br>コード、調査、長文の要約、リポジトリの修正まで。</p>
+          <div class="suggestions">
+            <button data-prompt="262kコンテキストで動くローカルAIの設計を、メモリ計算つきで説明して。">長文AIの設計</button>
+            <button data-prompt="PythonでLRUキャッシュを実装して。テストも書いて。">コードを書く</button>
+            <button data-prompt="このプロジェクトのベンチマーク結果を要約して。">結果を要約</button>
+          </div>
+        </div>
+      </div>
+      <div class="composer">
+        <textarea id="chat-input" rows="2" placeholder="メッセージを入力（Shift+Enterで改行）"></textarea>
+        <div class="composer-row">
+          <span id="chat-meta" class="hint"></span>
+          <button id="btn-send" class="primary">送信</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-agent" class="tab">
+      <header class="page-head">
+        <div>
+          <h2>自律エージェント</h2>
+          <p>ワークスペース内を読み、パッチを当て、テストが通るまで修正します。</p>
+        </div>
+        <span class="pill">hidden tests / test gate</span>
+      </header>
+      <div class="agent-grid">
+        <div class="panel">
+          <label for="agent-workspace">ワークスペース（プロジェクト内）</label>
+          <input id="agent-workspace" value="benchmarks/agentic/lru/repo">
+          <label for="agent-task">タスク</label>
+          <textarea id="agent-task" rows="7">tests/test_lru.py を読んで、失敗しているテストを修正してください。テストは変更しないでください。pytest が通るまで直してください。</textarea>
+          <label for="agent-steps">最大ステップ</label>
+          <input id="agent-steps" type="number" value="20" min="1" max="40">
+          <button id="btn-agent" class="primary wide">エージェントを実行</button>
+          <div id="agent-status" class="hint"></div>
+        </div>
+        <div class="panel">
+          <h3>実行ログ</h3>
+          <div id="agent-log" class="agent-log"><div class="muted">まだ実行していません。</div></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-bench" class="tab">
+      <header class="page-head">
+        <div>
+          <h2>ベンチマーク</h2>
+          <p>results/ に保存された実測データ。数字はこのマシンでの結果です。</p>
+        </div>
+        <button id="btn-refresh-bench" class="ghost">再読み込み</button>
+      </header>
+      <div id="bench-grid" class="bench-grid"></div>
+      <div class="panel note-panel">
+        <h3>注意</h3>
+        <p>HumanEval / MBPP / GSM8K は 4-bit・greedy・1 sample。MBPPは100問、GSM8Kは100問のサブセットです。Ornith 163k / 262k は別途実測したメモリ・速度です。frontier の複合スコアとは比較できません。</p>
+      </div>
+    </section>
+
+    <section id="tab-about" class="tab">
+      <header class="page-head">
+        <div>
+          <h2>HIKARI-K</h2>
+          <p>8GB VRAM で 262,144 token を扱う、ローカル完結のコーディングエージェント。</p>
+        </div>
+        <a class="ghost link" href="https://github.com/nepiiru-person/HIKARI-K" target="_blank" rel="noreferrer">GitHub</a>
+      </header>
+      <div class="about-grid">
+        <div class="panel">
+          <h3>できること</h3>
+          <ul>
+            <li>262k / 163k の長文コンテキスト（モデル別）</li>
+            <li>ツール実行・ワークスペース封じ込め・テストゲート付きエージェント</li>
+            <li>RAM 1.2〜1.3GB 台の省メモリ推論</li>
+            <li>Qwen3.5-4B / Ornith 9B / Gemma 4 / Phi / DeepSeek のプロファイル切替</li>
+          </ul>
+        </div>
+        <div class="panel">
+          <h3>実測サマリー</h3>
+          <div id="about-summary" class="mini-table"></div>
+        </div>
+        <div class="panel">
+          <h3>正直な限界</h3>
+          <p>Claude Fable 5.2 の全面超越は未達成。8GB VRAMでは12B超のQ4を長文で15 tok/s以上にできません。Ornith 9Bは163kまでが実用、262kは低速です。</p>
+        </div>
+        <div class="panel">
+          <h3>コマンド</h3>
+          <pre><code># GUI
+scripts\gui.ps1
+
+# 262k Qwen
+scripts\serve.ps1
+
+# 163k Ornith
+scripts\serve_ornith.ps1 -Ctx 163840</code></pre>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+<div id="toast" class="toast"></div>
+<script src="/static/app.js"></script>
+</body>
+</html>

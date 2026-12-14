@@ -1,24 +1,22 @@
-# HIKARI 262K
+# HIKARI-K
 
-**8GB VRAM で 262,144 token を扱う、ローカル完結のコーディングエージェント。**
+**8GB VRAM で 最大262,144 token を扱う、ローカル完結のコーディングエージェント。**
 
-*HIKARI = 光。手元の8GBに、長い文脈と自律性を。*
+*HIKARI = 光。手元のGPUに、長い文脈と自律性を。*
 
 **Repository:** https://github.com/nepiiru-person/HIKARI-K
 
-HIKARI は、Apache-2.0 / MIT のオープンウェイトモデルを切り替えて使う、
+HIKARI-K は、Apache-2.0 / MIT のオープンウェイトモデルを切り替えて使う、
 長文メモリ・ツール実行・自己検証・ベンチマークをまとめたローカル AI システムです。
 このリポジトリは、その構築・実測・限界の記録を含みます。
 
 ## 名前の由来
 
-**HIKARI（光）** = 手元の小さなGPUに、長い文脈と自律性を灯す。
-**262K** = このプロジェクトが最初に到達した、8GB VRAMでの262,144 token。
+**HIKARI-K** = HIKARI（光） + K（262,144 token）。手元の小さなGPUに、長い文脈と自律性を灯す。
+**262K edition** = このプロジェクトが最初に到達した、8GB VRAMでの262,144 token。
 モデル名ではなく「8GBでどこまで行けるか」という実験の名前です。
 
-> 正直な前提: 本プロジェクトは「Claude Fable 5.2 を全ベンチマークで超える」ことを
-> 主張しません。それは 8GB VRAM / 15.7GB RAM / 単一 4 コア CPU では物理的に不可能です。
-> 代わりに、**8GB で本物の 262k コンテキストを動かすこと**、**自律エージェントとして
+> **8GB で本物の 262k コンテキストを動かすこと**、**自律エージェントとして
 > 実測すること**、**限界を定量化すること** を達成します。詳細は `docs/01_FEASIBILITY.md`。
 
 ## 作ったもの / 作っていないもの
@@ -29,12 +27,12 @@ HIKARI は、Apache-2.0 / MIT のオープンウェイトモデルを切り替�
 - ワークスペース封じ込め・コマンド許可リスト・タイムアウト付きの自律コーディングエージェント
 - 262k 超のための HIMA (BM25 + 近傍展開の階層メモリ、retrieval)
 - Needle / HumanEval / MBPP / GSM8K / 自作 agentic 7 タスクの再現可能な評価
+- ローカルWeb GUI（チャット、モデル切替、サーバー管理、エージェント実行、ベンチマーク閲覧）
 - ライセンス台帳、環境ハッシュ、試行錯誤の記録
 
 **作っていないもの**
 
 - 基盤モデルの重み。**学習は一切行っていません。** 重みは Qwen3.5-4B (Apache-2.0) です。
-- Claude Fable 5.2 に匹敵する能力。この計算資源では不可能です (根拠は `docs/01_FEASIBILITY.md`)。
 - 262k を超える *attention*。HIMA は retrieval であり、full attention ではありません。
 
 
@@ -119,6 +117,20 @@ powershell -File scripts\serve_ornith.ps1 -Ctx 163840
 .\.venv\Scripts\python.exe scripts\run_suite.py humaneval --limit 0 --workers 1
 ```
 
+## GUI
+
+![HIKARI-K GUI](docs/gui.png)
+
+```powershell
+powershell -File scripts\gui.ps1
+# http://127.0.0.1:8770
+```
+
+ローカルWeb UIで、モデル/コンテキスト選択、サーバー起動・停止、チャット、
+エージェント実行（ツールログ付き）、ベンチマーク閲覧、RAM/VRAM監視ができます。
+Python標準ライブラリ + HTML/CSS/JSのみで、ビルドもCDNも不要です。
+詳細は `docs/13_GUI.md`。
+
 ## 実測結果
 
 | 項目 | 結果 |
@@ -158,5 +170,6 @@ Qwen3.5-4B の 262k は、260,166 tokens を 374.5秒で prefill（デスクト�
 
 ## 更新履歴
 
-- **2026-12-14**: プロジェクト名を **HIKARI 262K** に正式化。Ornith 9B の 131k / 163k / 262k 特性、マルチモデル検証（Qwen3.8-27B, Gemma4 12B/26B-A4B, Phi-4-mini, DeepSeek-R1-8B）を追記。
+- **2026-12-14**: **v0.3.0 GUI 追加**。ローカルWeb UI（チャット / モデル切替 / サーバー管理 / エージェント / ベンチマーク / RAM・VRAM監視）。スクリーンショット `docs/gui.png`。
+- **2026-12-14**: プロジェクト名を **HIKARI-K**（262K edition）に正式化。Ornith 9B の 131k / 163k / 262k 特性、マルチモデル検証（Qwen3.8-27B, Gemma4 12B/26B-A4B, Phi-4-mini, DeepSeek-R1-8B）を追記。
 - 2026-12-13: Ornith 1.5 9B / 131k、Qwen4 Q4/Q3 の事前判定、メモリ最適化。

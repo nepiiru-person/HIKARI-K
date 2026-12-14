@@ -1,0 +1,470 @@
+"""HIKARI GUI: a small local web UI for chat, models, benchmarks and agents."""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import subprocess
+import threading
+import time
+import uuid
+import webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import urlparse
+
+import requests
+
+try:
+    import psutil
+except Exception:  # noqa: BLE001
+    psutil = None
+
+from .agent import HikariAgent
+from .client import LlamaClient
+from .config import BASE_URL, LOGS_DIR, RESULTS_DIR, ROOT
+from .profiles import PROFILES, get_profile
+from .sandbox import Workspace
+
+WEB_DIR = Path(__file__).resolve().parent / "web"
+LLAMA_SERVER = ROOT / "vendor" / "llama" / "llama-server.exe"
+PORT = 8765
+
+
+# ---------------------------------------------------------------------------
+# llama-server lifecycle
+# ---------------------------------------------------------------------------
+class ServerManager:
+    def __init__(self) -> None:
+        self.proc: subprocess.Popen | None = None
+        self.profile_name = ""
+        self.ctx = 0
+        self.started_at = 0.0
+        self.error = ""
+        self.log_out = None
+        self.log_err = None
+        self.lock = threading.Lock()
+
+    def healthy(self) -> bool:
+        try:
+            return requests.get(f"{BASE_URL}/health", timeout=2).status_code == 200
+        except Exception:
+            return False
+
+    def props(self) -> dict:
+        try:
+            return requests.get(f"{BASE_URL}/props", timeout=3).json()
+        except Exception:
+            return {}
+
+    def _args(self, profile, ctx: int) -> list[str]:
+        args = [
+            str(LLAMA_SERVER), "-m", str(profile.gguf),
+            "--host", "127.0.0.1", "--port", str(PORT),
+            "--ctx-size", str(ctx), "-ngl", str(profile.ngl),
+            "--device", "CUDA0", "--flash-attn", "on",
+            "--cache-type-k", profile.kv, "--cache-type-v", profile.kv,
+            "--batch-size", str(profile.batch), "--ubatch-size", str(profile.ubatch),
+            "--threads", "4", "--parallel", str(profile.parallel),
+            "--ctx-checkpoints", str(profile.checkpoints), "--cache-ram", str(profile.cache_ram),
+        ]
+        if profile.load_mode:
+            args += ["--load-mode", profile.load_mode]
+        args += list(profile.extra)
+        args += ["--jinja", "--metrics", "--no-webui"]
+        return args
+
+    def start(self, profile_name: str, ctx: int) -> dict:
+        with self.lock:
+            if self.healthy():
+                return {"ok": False, "error": "llama-server is already running (managed or external)"}
+            if self.proc is not None and self.proc.poll() is None:
+                return {"ok": False, "error": "server process is still alive"}
+            p = get_profile(profile_name)
+            if not p.gguf.exists():
+                return {"ok": False, "error": f"model file missing: {p.gguf}"}
+            ctx = int(ctx or p.ctx)
+            if not (4096 <= ctx <= p.ctx):
+                return {"ok": False, "error": f"context must be 4096..{p.ctx}"}
+            LOGS_DIR.mkdir(exist_ok=True)
+            out_path = LOGS_DIR / "gui_server.out.log"
+            err_path = LOGS_DIR / "gui_server.err.log"
+            self.log_out = open(out_path, "w", encoding="utf-8")
+            self.log_err = open(err_path, "w", encoding="utf-8")
+            env = {**os.environ, "CUDA_DEVICE_ORDER": "PCI_BUS_ID", "CUDA_VISIBLE_DEVICES": "0"}
+            try:
+                self.proc = subprocess.Popen(
+                    self._args(p, ctx), cwd=ROOT, env=env,
+                    stdout=self.log_out, stderr=self.log_err,
+                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                )
+            except Exception as exc:  # noqa: BLE001
+                self.error = str(exc)
+                return {"ok": False, "error": self.error}
+            self.profile_name = profile_name
+            self.ctx = ctx
+            self.started_at = time.time()
+            self.error = ""
+            return {"ok": True, "pid": self.proc.pid, "profile": profile_name, "ctx": ctx}
+
+    def stop(self) -> dict:
+        with self.lock:
+            if self.proc is None:
+                return {"ok": True, "message": "not running (managed)"}
+            pid = self.proc.pid
+            subprocess.run(["taskkill", "/T", "/F", "/PID", str(pid)], capture_output=True, text=True)
+            try:
+                self.proc.wait(timeout=10)
+            except Exception:  # noqa: BLE001
+                self.proc.kill()
+            for f in (self.log_out, self.log_err):
+                try:
+                    if f:
+                        f.close()
+                except Exception:  # noqa: BLE001
+                    pass
+            self.proc = None
+            self.profile_name = ""
+            self.ctx = 0
+            self.started_at = 0
+            return {"ok": True}
+
+    def log_tail(self, lines: int = 120) -> str:
+        p = LOGS_DIR / "gui_server.err.log"
+        if not p.exists():
+            return ""
+        try:
+            text = p.read_text(encoding="utf-8", errors="replace").splitlines()
+            return "\n".join(text[-lines:])
+        except Exception:
+            return ""
+
+    def status(self) -> dict:
+        managed = self.proc is not None and self.proc.poll() is None
+        healthy = self.healthy()
+        external = (not managed) and healthy
+        props = self.props() if healthy else {}
+        if self.proc is not None and self.proc.poll() is not None and not healthy:
+            self.error = "server process exited; see the log"
+        return {
+            "running": healthy,
+            "managed": managed,
+            "starting": managed and not healthy,
+            "external": external,
+            "profile": self.profile_name,
+            "ctx": self.ctx or props.get("default_generation_settings", {}).get("n_ctx"),
+            "pid": self.proc.pid if managed else None,
+            "uptime_s": round(time.time() - self.started_at) if managed and self.started_at else 0,
+            "health": healthy,
+            "log_tail": self.log_tail() if managed else "",
+            "modalities": props.get("modalities"),
+            "error": self.error,
+        }
+
+
+# ---------------------------------------------------------------------------
+# system / results
+# ---------------------------------------------------------------------------
+def gpu_status() -> list[dict]:
+    try:
+        out = subprocess.run(
+            ["nvidia-smi", "--query-gpu=index,name,memory.used,memory.total,utilization.gpu,temperature.gpu",
+             "--format=csv,noheader,nounits"],
+            capture_output=True, text=True, timeout=5,
+        ).stdout.strip().splitlines()
+        rows = []
+        for line in out:
+            p = [x.strip() for x in line.split(",")]
+            if len(p) >= 6:
+                rows.append({
+                    "index": p[0], "name": p[1],
+                    "used_mib": int(float(p[2])), "total_mib": int(float(p[3])),
+                    "util_pct": float(p[4]), "temp_c": float(p[5]),
+                })
+        return rows
+    except Exception:
+        return []
+
+
+def system_status(manager: ServerManager) -> dict:
+    vm = psutil.virtual_memory() if psutil else None
+    proc_rss = None
+    if psutil and manager.proc is not None and manager.proc.poll() is None:
+        try:
+            proc_rss = round(psutil.Process(manager.proc.pid).memory_info().rss / 1e6, 1)
+        except Exception:  # noqa: BLE001
+            proc_rss = None
+    return {
+        "ram_total_gb": round(vm.total / 1e9, 2) if vm else None,
+        "ram_used_gb": round(vm.used / 1e9, 2) if vm else None,
+        "ram_available_gb": round(vm.available / 1e9, 2) if vm else None,
+        "ram_pct": vm.percent if vm else None,
+        "server_rss_mb": proc_rss,
+        "cpu_pct": psutil.cpu_percent(interval=None) if psutil else None,
+        "gpu": gpu_status(),
+    }
+
+
+def profiles_payload() -> list[dict]:
+    preferred = {"qwen35-4b": 0, "ornith-15-9b-163k": 1, "ornith-15-9b": 2}
+    out = []
+    for name, p in PROFILES.items():
+        shards = sorted(p.gguf.parent.glob("*.gguf")) if p.gguf.parent.exists() else []
+        size = round(sum(f.stat().st_size for f in shards) / 1e9, 2) if shards else p.weights_gb
+        out.append({
+            "name": name,
+            "model": p.gguf.name,
+            "available": p.gguf.exists(),
+            "ctx": p.ctx,
+            "quant": p.quant,
+            "size_gb": size,
+            "license": p.license,
+            "note": p.note,
+            "ngl": p.ngl,
+            "order": preferred.get(name, 50),
+        })
+    out.sort(key=lambda x: (x["order"], not x["available"], x["name"]))
+    return out
+
+
+def _read_result(name: str) -> dict | None:
+    p = RESULTS_DIR / f"{name}.json"
+    if not p.exists():
+        return None
+    try:
+        return json.loads(p.read_text(encoding="utf-8"))
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def benchmarks_payload() -> dict:
+    cards = []
+    needle = _read_result("needle")
+    if needle:
+        cards.append({
+            "id": "needle", "title": "Needle 262k", "value": f"{needle.get('summary', {}).get('hits', 0)}/4 exact",
+            "detail": "Qwen3.5-4B, 261,701 prompt tokens, peak 7,361 MiB",
+        })
+    for name, title, key in (
+        ("humaneval_v2", "HumanEval", "pass@1"),
+        ("mbpp", "MBPP (100)", "pass@1"),
+        ("gsm8k", "GSM8K (100)", "accuracy"),
+    ):
+        d = _read_result(name)
+        if d:
+            s = d.get("summary", {})
+            cards.append({
+                "id": name, "title": title,
+                "value": f"{s.get(key, 0):.1%}",
+                "detail": f"{s.get('passed', 0)}/{s.get('total', 0)} · {s.get('elapsed_s', 0)}s",
+            })
+    ag = _read_result("agentic_final")
+    if ag:
+        s = ag.get("summary", {})
+        cards.append({
+            "id": "agentic", "title": "Agentic repo repair",
+            "value": f"{s.get('resolved', 0)}/{s.get('tasks', 0)}",
+            "detail": f"hidden tests · avg {s.get('avg_steps', 0)} steps",
+        })
+    hima = _read_result("hima_1m")
+    if hima:
+        cards.append({
+            "id": "hima", "title": "HIMA 1.14M", "value": "exact" if hima.get("exact_match") else "fail",
+            "detail": f"{hima.get('doc_tokens_estimate', 0):,} tokens · retrieval",
+        })
+    m163 = _read_result("memory_ornith9b_163k")
+    if m163:
+        r = m163.get("request", {})
+        cards.append({
+            "id": "ornith163", "title": "Ornith 9B 163k",
+            "value": f"{r.get('decode_tok_s', 0):.1f} tok/s",
+            "detail": f"{r.get('prompt_tokens', 0):,} tokens · VRAM {m163.get('peak', {}).get('vram', [{}])[0].get('used_mib', 0)} MiB",
+        })
+    return {"cards": cards}
+
+
+# ---------------------------------------------------------------------------
+# agent runs
+# ---------------------------------------------------------------------------
+AGENT_RUNS: dict[str, dict] = {}
+AGENT_LOCK = threading.Lock()
+
+
+def _agent_worker(run_id: str, task: str, workspace: Path, max_steps: int) -> None:
+    run = AGENT_RUNS[run_id]
+    try:
+        agent = HikariAgent(
+            LlamaClient(timeout=1200), Workspace(workspace),
+            max_steps=max_steps, max_tokens_per_step=700,
+            on_step=lambda s: run["steps"].append(s.__dict__),
+        )
+        result = agent.run(task)
+        run["status"] = "done"
+        run["success"] = result.success
+        run["summary"] = result.summary
+        run["error"] = result.error
+        run["elapsed_s"] = round(result.elapsed_s, 1)
+    except Exception as exc:  # noqa: BLE001
+        run["status"] = "error"
+        run["error"] = str(exc)
+    finally:
+        run["finished_at"] = time.time()
+
+
+def start_agent(task: str, workspace_text: str, max_steps: int) -> dict:
+    raw = Path(workspace_text or "benchmarks/agentic/lru/repo")
+    path = (raw if raw.is_absolute() else ROOT / raw).resolve()
+    if path != ROOT and ROOT not in path.parents:
+        return {"ok": False, "error": "workspace must be inside the HIKARI project root"}
+    path.mkdir(parents=True, exist_ok=True)
+    rid = uuid.uuid4().hex[:12]
+    run = {
+        "id": rid, "task": task, "workspace": str(path), "status": "running",
+        "steps": [], "success": None, "summary": "", "error": "", "started": time.time(),
+    }
+    with AGENT_LOCK:
+        AGENT_RUNS[rid] = run
+    threading.Thread(target=_agent_worker, args=(rid, task, path, max_steps), daemon=True).start()
+    return {"ok": True, "id": rid}
+
+
+# ---------------------------------------------------------------------------
+# HTTP
+# ---------------------------------------------------------------------------
+MANAGER = ServerManager()
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "HIKARI-GUI/0.3"
+
+    def log_message(self, fmt, *args):  # noqa: A003
+        print("[gui] " + fmt % args)
+
+    def _json(self, data: dict, status: int = 200) -> None:
+        body = json.dumps(data, ensure_ascii=False).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _error(self, message: str, status: int = 400) -> None:
+        self._json({"ok": False, "error": message}, status)
+
+    def _body(self) -> dict:
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            length = 0
+        if length > 12_000_000:
+            raise ValueError("request too large")
+        raw = self.rfile.read(length) if length else b"{}"
+        return json.loads(raw.decode("utf-8"))
+
+    def do_GET(self) -> None:  # noqa: N802
+        path = urlparse(self.path).path
+        if path == "/":
+            return self._file(WEB_DIR / "index.html", "text/html; charset=utf-8")
+        if path.startswith("/static/"):
+            rel = path[len("/static/"):]
+            target = (WEB_DIR / rel).resolve()
+            if WEB_DIR.resolve() not in target.parents and target != WEB_DIR.resolve():
+                return self._error("bad path", 404)
+            return self._file(target)
+        if path == "/api/status":
+            return self._json({"ok": True, "server": MANAGER.status(), "system": system_status(MANAGER)})
+        if path == "/api/profiles":
+            return self._json({"ok": True, "profiles": profiles_payload()})
+        if path == "/api/benchmarks":
+            return self._json({"ok": True, **benchmarks_payload()})
+        if path == "/api/logs":
+            return self._json({"ok": True, "log": MANAGER.log_tail(200)})
+        if path.startswith("/api/agent/"):
+            rid = path.rsplit("/", 1)[-1]
+            run = AGENT_RUNS.get(rid)
+            if not run:
+                return self._error("unknown agent run", 404)
+            return self._json({"ok": True, "run": run})
+        return self._error("not found", 404)
+
+    def do_POST(self) -> None:  # noqa: N802
+        path = urlparse(self.path).path
+        try:
+            body = self._body()
+        except Exception as exc:  # noqa: BLE001
+            return self._error(f"bad json: {exc}", 400)
+
+        if path == "/api/server/start":
+            return self._json(MANAGER.start(body.get("profile", "qwen35-4b"), int(body.get("ctx") or 0)))
+        if path == "/api/server/stop":
+            return self._json(MANAGER.stop())
+        if path == "/api/chat":
+            if not MANAGER.healthy():
+                return self._error("llama-server is not running", 503)
+            messages = body.get("messages") or []
+            if not isinstance(messages, list) or not messages:
+                return self._error("messages must be a non-empty list", 400)
+            max_tokens = max(1, min(int(body.get("max_tokens", 768)), 8192))
+            temperature = max(0.0, min(float(body.get("temperature", 0.2)), 2.0))
+            try:
+                res = LlamaClient(timeout=1200).chat(
+                    messages, max_tokens=max_tokens, temperature=temperature,
+                    enable_thinking=bool(body.get("enable_thinking", False)),
+                )
+                return self._json({
+                    "ok": True, "content": res.content, "reasoning": res.reasoning,
+                    "prompt_tokens": res.prompt_tokens, "completion_tokens": res.completion_tokens,
+                    "elapsed_s": round(res.elapsed_s, 2),
+                    "tokens_per_s": round(res.tokens_per_s, 2),
+                })
+            except Exception as exc:  # noqa: BLE001
+                return self._error(str(exc), 502)
+        if path == "/api/agent/start":
+            if not MANAGER.healthy():
+                return self._error("llama-server is not running", 503)
+            task = str(body.get("task", "")).strip()
+            if not task:
+                return self._error("task is empty", 400)
+            steps = max(1, min(int(body.get("max_steps", 20)), 40))
+            return self._json(start_agent(task, str(body.get("workspace", "")), steps))
+        return self._error("not found", 404)
+
+    def _file(self, path: Path, content_type: str | None = None) -> None:
+        if not path.exists() or not path.is_file():
+            return self._error("not found", 404)
+        data = path.read_bytes()
+        ctype = content_type or {
+            ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8",
+            ".js": "application/javascript; charset=utf-8", ".svg": "image/svg+xml",
+            ".png": "image/png", ".json": "application/json",
+        }.get(path.suffix, "application/octet-stream")
+        self.send_response(200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description="HIKARI-K local web GUI")
+    ap.add_argument("--host", default="127.0.0.1")
+    ap.add_argument("--port", type=int, default=8770)
+    ap.add_argument("--open", action="store_true")
+    args = ap.parse_args()
+    httpd = ThreadingHTTPServer((args.host, args.port), Handler)
+    httpd.daemon_threads = True
+    url = f"http://{args.host}:{args.port}"
+    print(f"HIKARI GUI: {url}")
+    if args.open:
+        threading.Timer(1.0, lambda: webbrowser.open(url)).start()
+    try:
+        httpd.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        MANAGER.stop()
+        httpd.server_close()
+
+
+if __name__ == "__main__":
+    main()

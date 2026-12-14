@@ -198,6 +198,7 @@ class HikariAgent:
         max_tokens_per_step: int = 1400,
         verbose: bool = False,
         require_test_pass: bool = True,
+        on_step=None,
     ):
         self.client = client
         self.ws = workspace
@@ -205,6 +206,7 @@ class HikariAgent:
         self.max_tokens_per_step = max_tokens_per_step
         self.verbose = verbose
         self.require_test_pass = require_test_pass
+        self.on_step = on_step
         self.last_edit_step = 0
         self.last_test_step = 0
         self.last_test_ok_step = 0
@@ -310,6 +312,14 @@ class HikariAgent:
         except KeyError as exc:
             return f"TOOL ERROR: missing argument {exc}", False
 
+    def _emit(self, step: AgentStep) -> None:
+        if self.on_step is None:
+            return
+        try:
+            self.on_step(step)
+        except Exception:  # noqa: BLE001
+            pass
+
     def run(self, task: str, *, reset: bool = False) -> AgentResult:
         t0 = time.time()
         self.last_edit_step = 0
@@ -383,6 +393,7 @@ class HikariAgent:
                         self.recent_calls = self.recent_calls[-24:]
                         obs, finished = self._dispatch(name, args, i)
                     steps.append(AgentStep(i, res.content[:500], name, args, obs[:4000], res.elapsed_s))
+                    self._emit(steps[-1])
                     if self.verbose:
                         print(f"[{i}] {name} {json.dumps(args, ensure_ascii=False)[:200]} -> {obs[:300]}")
                     if finished:
@@ -406,6 +417,7 @@ class HikariAgent:
                         args = {}
                 obs, finished = self._dispatch(name, args, i)
                 steps.append(AgentStep(i, res.content[:500], name, args, obs[:4000], res.elapsed_s))
+                self._emit(steps[-1])
                 messages.append({"role": "assistant", "content": res.content})
                 messages.append({"role": "user", "content": f"<tool_response>\n{obs[:6000]}\n</tool_response>"})
                 if finished:

@@ -1,0 +1,60 @@
+{
+  "env": {
+    "time": "2026-12-06 12:04:17",
+    "platform": "Windows-10-10.0.19045-SP0",
+    "python": "3.12.15",
+    "cpu_count": 8,
+    "cwd": "P:\\AI Program\\AI",
+    "gpu": [
+      {
+        "index": "0",
+        "name": "NVIDIA GeForce RTX 2080 SUPER",
+        "mem_used_mib": 4176,
+        "mem_total_mib": 8192,
+        "util_pct": 6.0,
+        "power_w": 8.61
+      },
+      {
+        "index": "1",
+        "name": "NVIDIA GeForce GTX 1650",
+        "mem_used_mib": 0,
+        "mem_total_mib": 4096,
+        "util_pct": 0.0,
+        "power_w": 4.37
+      }
+    ],
+    "torch": "2.7.1+cu126",
+    "cuda": "12.6",
+    "cuda_available": true,
+    "transformers": "5.26.0"
+  },
+  "config": {
+    "limit": 1,
+    "seed": 0,
+    "workers": 1,
+    "max_tokens": 384,
+    "out": "mbpp_smoke"
+  },
+  "problems": [
+    {
+      "task_id": 430,
+      "passed": false,
+      "error": "File \"P:\\AI Program\\AI\\results\\tmp\\mbpp_pf1qga46\\solution.py\", line 5\n    \"\"\"\n    ^\nSyntaxError: unterminated triple-quoted string literal (detected at line 32)",
+      "completion": "def parabola_directrix(x1, y1, a):\n    \"\"\"\n    Calculate the directrix of a parabola given a point (x1, y1) on the parabola\n    and the coefficient 'a' from the equation y = ax^2 + bx + c.\n    \n    The directrix of a parabola y = ax^2 + bx + c is given by:\n    y = -1/(4a) * (b^2 - 4ac) + b/(2a)\n    \n    However, based on the test cases, it seems the function expects a different interpretation.\n    Let's analyze the test cases:\n    - parabola_directrix(5,3,2) == -198\n    - parabola_directrix(9,8,4) == -2336\n    - parabola_directrix(2,4,6) == -130\n    \n    Let's try to find a pattern.\n    For (5,3,2): 5^2 * 2 = 50, 3^2 * 2 = 18, 5*3*2 = 30\n    For (9,8,4): 9^2 * 4 = 324, 8^2 * 4 = 256, 9*8*4 = 288\n    \n    Let's try: - (x1^2 + y1^2) * a\n    For (5,3,2): -(25+9)*2 = -34*2 = -68 (not -198)\n    \n    Let's try: - (x1^2 + y1^2) * a^2\n    For (5,3,2",
+      "prompt_tokens": 139,
+      "completion_tokens": 384,
+      "elapsed_s": 4.5
+    }
+  ],
+  "summary": {
+    "total": 1,
+    "passed": 0,
+    "pass@1": 0.0,
+    "elapsed_s": 4.5,
+    "prompt_style": "zero-shot with visible tests, temp=0",
+    "dataset": "google-research-datasets/mbpp (CC-BY-4.0, eval only)",
+    "subset_seed": 0
+  },
+  "name": "mbpp_smoke",
+  "finished_at": "2026-12-06 12:04:23"
+}

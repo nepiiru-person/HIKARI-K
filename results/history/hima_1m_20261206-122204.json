@@ -1,0 +1,60 @@
+{
+  "env": {
+    "time": "2026-12-06 12:22:03",
+    "platform": "Windows-10-10.0.19045-SP0",
+    "python": "3.12.15",
+    "cpu_count": 8,
+    "cwd": "P:\\AI Program\\AI",
+    "gpu": [
+      {
+        "index": "0",
+        "name": "NVIDIA GeForce RTX 2080 SUPER",
+        "mem_used_mib": 5211,
+        "mem_total_mib": 8192,
+        "util_pct": 81.0,
+        "power_w": 58.3
+      },
+      {
+        "index": "1",
+        "name": "NVIDIA GeForce GTX 1650",
+        "mem_used_mib": 0,
+        "mem_total_mib": 4096,
+        "util_pct": 0.0,
+        "power_w": 4.16
+      }
+    ],
+    "torch": "2.7.1+cu126",
+    "cuda": "12.6",
+    "cuda_available": true,
+    "transformers": "5.26.0"
+  },
+  "mode": "HIMA retrieval (BM25, neighbor expansion) - NOT full attention",
+  "doc_chars": 3700088,
+  "doc_tokens_estimate": 1141965,
+  "chunks": 1001,
+  "selected_chunks": [
+    498,
+    499,
+    500,
+    344,
+    345,
+    346,
+    501,
+    925,
+    926,
+    927,
+    11,
+    12,
+    13,
+    662,
+    663,
+    664
+  ],
+  "answer": "ORION-9-DELTA-42",
+  "exact_match": true,
+  "prompt_tokens": 15677,
+  "elapsed_s": 6.55,
+  "peak_vram_mib": 5211,
+  "name": "hima_1m",
+  "finished_at": "2026-12-06 12:22:04"
+}

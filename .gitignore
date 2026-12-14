@@ -1,0 +1,10 @@
+.venv/
+models/
+datasets/hf_cache/
+datasets/gutenberg/
+vendor/
+results/tmp/
+logs/
+__pycache__/
+*.pyc
+.pytest_cache/

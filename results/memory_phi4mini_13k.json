@@ -1,0 +1,69 @@
+{
+  "mode": "mmap",
+  "profile": "phi4-mini",
+  "model": "P:\\AI Program\\AI\\models\\phi-4-mini\\Phi-4-mini-instruct-Q4_K_M.gguf",
+  "ctx": 131072,
+  "prompt_chars": 56000,
+  "before": {
+    "system_used_gb": 11.21,
+    "system_available_gb": 5.67,
+    "vram": [
+      {
+        "index": "0",
+        "used_mib": 7315,
+        "total_mib": 8192
+      },
+      {
+        "index": "1",
+        "used_mib": 0,
+        "total_mib": 4096
+      }
+    ]
+  },
+  "after_load": {
+    "rss_mb": 4248.3,
+    "private_mb": 8286.2,
+    "vms_mb": 8286.2,
+    "system_used_gb": 15.42,
+    "system_available_gb": 1.46,
+    "vram": [
+      {
+        "index": "0",
+        "used_mib": 7315,
+        "total_mib": 8192
+      },
+      {
+        "index": "1",
+        "used_mib": 0,
+        "total_mib": 4096
+      }
+    ],
+    "load_s": 20.2
+  },
+  "peak": {
+    "rss_mb": 4328.9,
+    "private_mb": 8395.4,
+    "system_used_gb": 15.5,
+    "vram": [
+      {
+        "index": "0",
+        "used_mib": 7315,
+        "total_mib": 8192
+      },
+      {
+        "index": "1",
+        "used_mib": 0,
+        "total_mib": 4096
+      }
+    ]
+  },
+  "request": {
+    "prompt_tokens": 12833,
+    "completion_tokens": 64,
+    "elapsed_s": 13.78,
+    "status": 200,
+    "prefill_tok_s": 1129.22,
+    "decode_tok_s": 26.71,
+    "decode_tokens": 64
+  }
+}

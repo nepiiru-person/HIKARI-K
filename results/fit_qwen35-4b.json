@@ -1,0 +1,15 @@
+{
+  "profile": "qwen35-4b",
+  "quant": "Q4_K_M",
+  "model": "P:\\AI Program\\AI\\models\\qwen35-4b\\Qwen3.5-4B-Q4_K_M.gguf",
+  "present_on_disk": true,
+  "context": 262144,
+  "weights_gb": 2.74,
+  "kv_gb": 2.42,
+  "overhead_gb": 1.8,
+  "required_gb": 6.96,
+  "budget_gb": 11.0,
+  "deficit_gb": 0.0,
+  "fits": true,
+  "license": "Apache-2.0"
+}

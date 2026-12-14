@@ -1,0 +1,35 @@
+# Result files
+
+| File | Contents |
+|---|---|
+| `env.json` | GGUF config, model SHA-256, llama.cpp build, server context, GPU state |
+| `needle.json` | cold-cache needle runs at 8k / 32k / 131k / 262k, peak VRAM, answers |
+| `needle_small.json` | raw 8k/32k/131k invocation used to build `needle.json` |
+| `needle_262k_test.json` | raw 262k invocation |
+| `humaneval.json` | first full run (pre-harness-fix); kept for audit |
+| `humaneval_v2.json` | final HumanEval run with self-contained prompt + import prelude |
+| `mbpp.json` | MBPP 100-item subset |
+| `gsm8k.json` | GSM8K 100-item subset |
+| `agentic.json` | five repo-repair tasks with hidden-test verification |
+| `agentic_v2.json` | seven-task run with the upgraded agent (search + test gate) |
+| `agentic_v3.json` | seven-task run after malformed-tool-call hardening |
+| `agentic_final2.json` | final seven-task run with reviewer pass and flat-memory server |
+| `memory_*.json` | host RAM / VRAM measurements for mmap vs `--load-mode none` |
+| `needle_ornith_131k.json` | Ornith 1.5 9B needle at 131k (130,630 tokens, exact) |
+| `memory_ornith_131k_*.json` | Ornith 9B host RAM / VRAM at 13k/109k/127k tokens |
+| `memory_ornith9b_163k.json` | Ornith 9B 163k: 161,971 tokens, 30.3 tok/s, 7.9GB VRAM |
+| `memory_ornith9b_262k_30k.json` | Ornith 9B 262k auto-fit: 28k, 12.5 tok/s, 6.95GB VRAM |
+| `agentic_ornith_smoke.json` | Ornith 9B agent smoke (bigrepo, csv, lru: 3/3) |
+| `fit_qwen4-*.json` | Qwen4-35B-A3B Q4/Q3 memory preflight (both infeasible on 8+4GB) |
+| `memory_gemma12_*.json` | Gemma4-12B Q4 at 32k/64k/262k-config |
+| `memory_gemma26_*.json` | Gemma4-26B-A4B Q4 at 30k (131k aborted) |
+| `memory_qwen38_30k.json` | Qwen3.8-27B Q3 at 28k |
+| `memory_phi4mini_*.json` | Phi-4-mini Q4 at 13k/119k |
+| `memory_deepseek8_30k.json` | DeepSeek-R1-8B Q4 at 28k |
+| `hima_1m.json` | 1M-token retrieval via HIMA (if run) |
+| `history/` | timestamped copies of every intermediate save |
+| `tmp/` | disposable sandboxes used while scoring generated code |
+
+Every JSON includes the per-item outputs/errors, so a score can be recomputed or
+audited without re-running the model. `docs/04_RESULTS.md` is generated from these
+files by `python -m hikari.bench.report`.

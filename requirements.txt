@@ -1,0 +1,15 @@
+torch==2.7.1
+transformers>=4.53
+datasets>=4.0
+accelerate
+safetensors
+sentencepiece
+tqdm
+regex
+pyyaml
+jinja2
+huggingface_hub
+numpy
+scipy
+pytest
+requests

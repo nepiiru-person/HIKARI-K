@@ -1,0 +1,63 @@
+{
+  "mode": "mmap",
+  "ctx": 262144,
+  "prompt_chars": 56000,
+  "before": {
+    "system_used_gb": 6.94,
+    "system_available_gb": 9.94,
+    "vram": [
+      {
+        "index": "0",
+        "used_mib": 7214,
+        "total_mib": 8192
+      },
+      {
+        "index": "1",
+        "used_mib": 0,
+        "total_mib": 4096
+      }
+    ]
+  },
+  "after_load": {
+    "rss_mb": 3345.5,
+    "private_mb": 7474.6,
+    "vms_mb": 7474.6,
+    "system_used_gb": 10.33,
+    "system_available_gb": 6.54,
+    "vram": [
+      {
+        "index": "0",
+        "used_mib": 7212,
+        "total_mib": 8192
+      },
+      {
+        "index": "1",
+        "used_mib": 0,
+        "total_mib": 4096
+      }
+    ],
+    "load_s": 2.6
+  },
+  "peak": {
+    "rss_mb": 3427.9,
+    "private_mb": 7557.0,
+    "system_used_gb": 10.35,
+    "vram": [
+      {
+        "index": "0",
+        "used_mib": 7212,
+        "total_mib": 8192
+      },
+      {
+        "index": "1",
+        "used_mib": 0,
+        "total_mib": 4096
+      }
+    ]
+  },
+  "request": {
+    "prompt_tokens": 13064,
+    "elapsed_s": 5.66,
+    "status": 200
+  }
+}

@@ -1,0 +1,229 @@
+{
+  "env": {
+    "time": "2026-12-06 12:05:27",
+    "platform": "Windows-10-10.0.19045-SP0",
+    "python": "3.12.15",
+    "cpu_count": 8,
+    "cwd": "P:\\AI Program\\AI",
+    "gpu": [
+      {
+        "index": "0",
+        "name": "NVIDIA GeForce RTX 2080 SUPER",
+        "mem_used_mib": 4174,
+        "mem_total_mib": 8192,
+        "util_pct": 0.0,
+        "power_w": 16.76
+      },
+      {
+        "index": "1",
+        "name": "NVIDIA GeForce GTX 1650",
+        "mem_used_mib": 0,
+        "mem_total_mib": 4096,
+        "util_pct": 0.0,
+        "power_w": 4.36
+      }
+    ],
+    "torch": "2.7.1+cu126",
+    "cuda": "12.6",
+    "cuda_available": true,
+    "transformers": "5.26.0"
+  },
+  "config": {
+    "limit": 100,
+    "seed": 0,
+    "workers": 1,
+    "max_tokens": 384,
+    "out": "mbpp"
+  },
+  "problems": [
+    {
+      "task_id": 430,
+      "passed": false,
+      "error": "File \"P:\\AI Program\\AI\\results\\tmp\\mbpp_l0fykhyt\\solution.py\", line 5\n    \"\"\"\n    ^\nSyntaxError: unterminated triple-quoted string literal (detected at line 32)",
+      "completion": "def parabola_directrix(x1, y1, a):\n    \"\"\"\n    Calculate the directrix of a parabola given a point (x1, y1) on the parabola\n    and the coefficient 'a' from the equation y = ax^2 + bx + c.\n    \n    The directrix of a parabola y = ax^2 + bx + c is given by:\n    y = -1/(4a) * (b^2 - 4ac) + b/(2a)\n    \n    However, based on the test cases, it seems the function expects a different interpretation.\n    Let's analyze the test cases:\n    - parabola_directrix(5,3,2) == -198\n    - parabola_directrix(9,8,4) == -2336\n    - parabola_directrix(2,4,6) == -130\n    \n    Let's try to find a pattern.\n    For (5,3,2): 5^2 * 2 = 50, 3^2 * 2 = 18, 5*3*2 = 30\n    For (9,8,4): 9^2 * 4 = 324, 8^2 * 4 = 256, 9*8*4 = 288\n    \n    Let's try: - (x1^2 + y1^2) * a\n    For (5,3,2): -(25+9)*2 = -34*2 = -68 (not -198)\n    \n    Let's try: - (x1^2 + y1^2) * a^2\n    For (5,3,2",
+      "prompt_tokens": 139,
+      "completion_tokens": 384,
+      "elapsed_s": 4.13
+    },
+    {
+      "task_id": 470,
+      "passed": true,
+      "error": "",
+      "completion": "def add_pairwise(t):\n    result = []\n    for i in range(len(t) - 1):\n        result.append(t[i] + t[i + 1])\n    return tuple(result)",
+      "prompt_tokens": 203,
+      "completion_tokens": 45,
+      "elapsed_s": 0.63
+    },
+    {
+      "task_id": 141,
+      "passed": true,
+      "error": "",
+      "completion": "def pancake_sort(arr):\n    n = len(arr)\n    k = n  # Current size of the unsorted portion\n    \n    while k > 1:\n        # Find the index of the maximum element in arr[0..k-1]\n        max_idx = 0\n        for i in range(1, k):\n            if arr[i] > arr[max_idx]:\n                max_idx = i\n        \n        # If the maximum element is already at the correct position, move to next iteration\n        if max_idx == k - 1:\n            k -= 1\n            continue\n        \n        # If the maximum element is not at the beginning, flip it to the beginning\n        if max_idx != 0:\n            flip(arr, max_idx + 1)\n        \n        # Now flip the entire unsorted portion to place the maximum element at the end\n        flip(arr, k)\n        \n        k -= 1\n    \n    return arr\n\ndef flip(arr, k):\n    # Reverse the first k elements\n    arr[:k] = arr[:k][::-1]\n\n# Test cases\nassert pancake_sort([15, 79, 25, 38, 69]) == [15, 25, 38, 69, 79]\nassert pancake_sort([98, 12, 54, 36, 85]) == [12, 36, 54, 85, 98]\nassert pancake_sort([41, 42, 32, 12, 23]) == [12, 23, 32, 41, 42]",
+      "prompt_tokens": 226,
+      "completion_tokens": 374,
+      "elapsed_s": 3.68
+    },
+    {
+      "task_id": 442,
+      "passed": false,
+      "error": "Traceback (most recent call last):\n  File \"P:\\AI Program\\AI\\results\\tmp\\mbpp_yc28gjuy\\solution.py\", line 17, in <module>\n    assert positive_count([0, 1, 2, -1, -5, 6, 0, -3, -2, 3, 4, 6, 8])==0.54\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError",
+      "completion": "```python\nfrom typing import List\n\ndef positive_count(arr: List[int]) -> float:\n    if not arr:\n        return 0.0\n    positive_numbers = [num for num in arr if num > 0]\n    total_count = len(arr)\n    return len(positive_numbers) / total_count\n\n# Assertions to verify correctness\nassert positive_count([0, 1, 2, -1, -5, 6, 0, -3, -2, 3, 4, 6, 8]) == 0.54\nassert positive_count([2, 1, 2, -1, -5, 6, 4, -3, -2, 3, 4, 6, 8]) == 0.69\nassert positive_count([2, 4, -6, -9, 11, -12, 14, -5, 17]) == 0.56\n```",
+      "prompt_tokens": 223,
+      "completion_tokens": 216,
+      "elapsed_s": 2.21
+    },
+    {
+      "task_id": 381,
+      "passed": true,
+      "error": "",
+      "completion": "def index_on_inner_list(data, index):\n    return sorted(data, key=lambda x: x[index])",
+      "prompt_tokens": 440,
+      "completion_tokens": 23,
+      "elapsed_s": 0.52
+    },
+    {
+      "task_id": 37,
+      "passed": true,
+      "error": "",
+      "completion": "def sort_mixed_list(lst):\n    return sorted(lst, key=lambda x: (isinstance(x, str), x))",
+      "prompt_tokens": 265,
+      "completion_tokens": 27,
+      "elapsed_s": 0.47
+    },
+    {
+      "task_id": 212,
+      "passed": true,
+      "error": "",
+      "completion": "def fourth_Power_Sum(n: int) -> int:\n    \"\"\"\n    Calculate the sum of the fourth powers of the first n natural numbers.\n    Formula: sum(i^4 for i in 1..n)\n    \"\"\"\n    total = 0\n    for i in range(1, n + 1):\n        total += i ** 4\n    return total\n\n# Verification (uncomment to test)\n# assert fourth_Power_Sum(2) == 17\n# assert fourth_Power_Sum(4) == 354\n# assert fourth_Power_Sum(6) == 2275",
+      "prompt_tokens": 135,
+      "completion_tokens": 141,
+      "elapsed_s": 1.49
+    },
+    {
+      "task_id": 67,
+      "passed": false,
+      "error": "File \"P:\\AI Program\\AI\\results\\tmp\\mbpp_qe4kf1_v\\solution.py\", line 4\n    ```python\nIndentationError: unexpected indent",
+      "completion": "```python\nfrom functools import lru_cache\n\ndef bell_number(n: int) -> int:\n    \"\"\"\n    Calculate the nth Bell number using the recurrence relation based on\n    the triangle of Bell numbers (A000111 in OEIS).\n    \n    Bell numbers count the number of partitions of a set with n elements.\n    The recurrence is: B(n+1) = sum(B(k) * C(n, k) for k in 0..n)\n    where C(n, k) is the binomial coefficient.\n    \"\"\"\n    if n < 0:\n        raise ValueError(\"n must be non-negative\")\n    \n    # Precompute binomial coefficients using Pascal's triangle\n    # We only need up to C(n, k) for the current calculation\n    binomial = [[0] * (i + 1) for i in range(n + 1)]\n    for i in range(n + 1):\n        binomial[i][0] = 1\n        for j in range(1, i + 1):\n            binomial[i][j] = binomial[i-1][j-1] + binomial[i-1][j]\n    \n    # Calculate Bell numbers iteratively\n    bell = [0] * (n + 1)\n    bell[0] = 1\n    \n    for i in range(1, n + 1):\n        total = 0\n        for k in range(i):\n            total += bell[k] * binomial[i][k]\n        bell[i] = total\n    \n    return bell[n]\n\n# Test assertions\nassert bell_number(2) == 2\nassert bell_number(10) == 115975\nassert bell_number(56) == 6",
+      "prompt_tokens": 176,
+      "completion_tokens": 384,
+      "elapsed_s": 3.77
+    },
+    {
+      "task_id": 377,
+      "passed": true,
+      "error": "",
+      "completion": "def remove_Char(s: str, char: str) -> str:\n    return ''.join(c for c in s if c != char)",
+      "prompt_tokens": 131,
+      "completion_tokens": 30,
+      "elapsed_s": 0.45
+    },
+    {
+      "task_id": 119,
+      "passed": false,
+      "error": "Traceback (most recent call last):\n  File \"P:\\AI Program\\AI\\results\\tmp\\mbpp_ncf9t5r1\\solution.py\", line 18, in <module>\n    assert search([1,1,2,2,3],5) == 3\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError",
+      "completion": "def search(arr, target):\n    left, right = 0, len(arr) - 1\n    while left <= right:\n        mid = (left + right) // 2\n        if arr[mid] == target:\n            return target\n        elif arr[mid] < target:\n            left = mid + 1\n        else:\n            right = mid - 1\n    return None\n\n# Test cases\nassert search([1,1,2,2,3],5) == 3\nassert search([1,1,3,3,4,4,5,5,7,7,8],11) == 8\nassert search([1,2,2,3,3,4,4],7) == 1",
+      "prompt_tokens": 165,
+      "completion_tokens": 165,
+      "elapsed_s": 1.72
+    },
+    {
+      "task_id": 242,
+      "passed": true,
+      "error": "",
+      "completion": "def count_charac(s):\n    return len(s)",
+      "prompt_tokens": 114,
+      "completion_tokens": 13,
+      "elapsed_s": 0.28
+    },
+    {
+      "task_id": 337,
+      "passed": true,
+      "error": "",
+      "completion": "import re\n\ndef text_match_word(text: str) -> str:\n    pattern = r'\\b\\w+\\.\\s*$'\n    if re.search(pattern, text):\n        return 'Found a match!'\n    return 'Not matched!'",
+      "prompt_tokens": 138,
+      "completion_tokens": 53,
+      "elapsed_s": 0.66
+    },
+    {
+      "task_id": 129,
+      "passed": true,
+      "error": "",
+      "completion": "def magic_square_test(square):\n    n = len(square)\n    if n == 0:\n        return True\n    \n    # Check if all elements are unique and in range [1, n^2]\n    flat = [num for row in square for num in row]\n    if len(flat) != n * n:\n        return False\n    if set(flat) != set(range(1, n * n + 1)):\n        return False\n    \n    # Check row sums\n    target_sum = n * (n * n + 1) // 2\n    for row in square:\n        if sum(row) != target_sum:\n            return False\n    \n    # Check column sums\n    for col_idx in range(n):\n        col_sum = sum(square[row_idx][col_idx] for row_idx in range(n))\n        if col_sum != target_sum:\n            return False\n    \n    # Check diagonal sums\n    diag1_sum = sum(square[i][i] for i in range(n))\n    diag2_sum = sum(square[i][n - 1 - i] for i in range(n))\n    if diag1_sum != target_sum or diag2_sum != target_sum:\n        return False\n    \n    return True",
+      "prompt_tokens": 212,
+      "completion_tokens": 265,
+      "elapsed_s": 2.71
+    },
+    {
+      "task_id": 164,
+      "passed": true,
+      "error": "",
+      "completion": "def areEquivalent(n1, n2):\n    def sum_divisors(num):\n        if num < 1:\n            return 0\n        total = 1\n        for i in range(2, int(num ** 0.5) + 1):\n            if num % i == 0:\n                total += i\n                if i != num // i:\n                    total += num // i\n        return total\n    \n    return sum_divisors(n1) == sum_divisors(n2)",
+      "prompt_tokens": 128,
+      "completion_tokens": 109,
+      "elapsed_s": 1.22
+    },
+    {
+      "task_id": 504,
+      "passed": false,
+      "error": "Traceback (most recent call last):\n  File \"P:\\AI Program\\AI\\results\\tmp\\mbpp_ii6tji36\\solution.py\", line 13, in <module>\n    assert sum_Of_Series(5) == 225\n           ^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError",
+      "completion": "def sum_Of_Series(n: int) -> int:\n    \"\"\"\n    Calculate the sum of cubes of the first n natural numbers.\n    Formula: (n * (n + 1) ** 2) // 2\n    \"\"\"\n    return (n * (n + 1) ** 2) // 2",
+      "prompt_tokens": 128,
+      "completion_tokens": 72,
+      "elapsed_s": 0.85
+    },
+    {
+      "task_id": 322,
+      "passed": true,
+      "error": "",
+      "completion": "def position_min(lst):\n    if not lst:\n        return []\n    min_val = min(lst)\n    return [i for i, val in enumerate(lst) if val == min_val]",
+      "prompt_tokens": 207,
+      "completion_tokens": 43,
+      "elapsed_s": 0.63
+    },
+    {
+      "task_id": 344,
+      "passed": true,
+      "error": "",
+      "completion": "def count_Odd_Squares(start: int, end: int) -> int:\n    \"\"\"\n    Count numbers in the range [start, end] that have an odd number of factors.\n    A number has an odd number of factors if and only if it is a perfect square.\n    \"\"\"\n    count = 0\n    for num in range(start, end + 1):\n        if is_perfect_square(num):\n            count += 1\n    return count\n\ndef is_perfect_square(n: int) -> bool:\n    if n < 0:\n        return False\n    root = int(n ** 0.5)\n    return root * root == n\n\n# Test assertions\nassert count_Odd_Squares(5, 100) == 8\nassert count_Odd_Squares(8, 65) == 6\nassert count_Odd_Squares(2, 5) == 1",
+      "prompt_tokens": 139,
+      "completion_tokens": 202,
+      "elapsed_s": 2.1
+    },
+    {
+      "task_id": 35,
+      "passed": false,
+      "error": "File \"P:\\AI Program\\AI\\results\\tmp\\mbpp_ugdgcoz3\\solution.py\", line 5\n    \"\"\"\n    ^\nSyntaxError: unterminated triple-quoted string literal (detected at line 43)",
+      "completion": "def find_rect_num(n: int) -> int:\n    \"\"\"\n    Find the n-th rectangular number.\n    A rectangular number is a number that can be represented as the product of two integers.\n    The sequence of rectangular numbers starts: 1, 2, 4, 6, 8, 9, 12, 14, 15, 16, ...\n    However, based on the test cases:\n    find_rect_num(4) == 20\n    find_rect_num(5) == 30\n    find_rect_num(6) == 42\n    \n    Let's analyze the pattern:\n    n=1 -> ?\n    n=2 -> ?\n    n=3 -> ?\n    n=4 -> 20\n    n=5 -> 30\n    n=6 -> 42\n    \n    If we look at the formula for the n-th number in a specific sequence:\n    20 = 4 * 5\n    30 = 5 * 6\n    42 = 6 * 7\n    \n    It seems the function returns (n+3) * (n+4).\n    Let's verify:\n    n=1: (1+3)*(1+4) = 4*5 = 20. But the test says n=4 gives 20.\n    \n    Wait, let's re-read the test cases carefully.\n    assert find_rect_num(4) == 20\n    assert find_rect_num(5) == 30\n    assert find_rect_num(6) == 42\n    \n    If the pattern is k * (k+1) for some k:\n    20 = 4 * 5\n    ",
+      "prompt_tokens": 121,
+      "completion_tokens": 384,
+      "elapsed_s": 3.75
+    },
+    {
+      "task_id": 378,
+      "passed": true,
+      "error": "",
+      "completion": "def move_first(lst):\n    if not lst:\n        return []\n    return [lst[-1]] + lst[:-1]",
+      "prompt_tokens": 159,
+      "completion_tokens": 29,
+      "elapsed_s": 0.46
+    },
+    {
+      "task_id": 28,
+      "passed": true,
+      "error": "",
+      "completion": "def binomial_Coeff(n, k):\n    if k < 0 or k > n:\n        return 0\n    if k == 0 or k == n:\n        return 1\n    if k > n // 2:\n        k = n - k\n    \n    result = 1\n    for i in range(k):\n        result = result * (n - i) // (i + 1)\n    return result",
+      "prompt_tokens": 128,
+      "completion_tokens": 97,
+      "elapsed_s": 1.08
+    }
+  ],
+  "summary": {
+    "partial": true,
+    "total": 20,
+    "passed": 14,
+    "pass@1": 0.7,
+    "elapsed_s": 32.8
+  },
+  "name": "mbpp",
+  "finished_at": "2026-12-06 12:05:47"
+}

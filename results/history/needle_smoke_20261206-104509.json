@@ -1,0 +1,52 @@
+{
+  "env": {
+    "time": "2026-12-06 10:45:04",
+    "platform": "Windows-10-10.0.19045-SP0",
+    "python": "3.12.15",
+    "cpu_count": 8,
+    "cwd": "P:\\AI Program\\AI",
+    "gpu": [
+      {
+        "index": "0",
+        "name": "NVIDIA GeForce RTX 2080 SUPER",
+        "mem_used_mib": 7659,
+        "mem_total_mib": 8192,
+        "util_pct": 7.0,
+        "power_w": 9.77
+      },
+      {
+        "index": "1",
+        "name": "NVIDIA GeForce GTX 1650",
+        "mem_used_mib": 0,
+        "mem_total_mib": 4096,
+        "util_pct": 0.0,
+        "power_w": 4.39
+      }
+    ],
+    "torch": "2.7.1+cu126",
+    "cuda": "12.6",
+    "cuda_available": true,
+    "transformers": "5.26.0"
+  },
+  "ctx_size": 262144,
+  "props": {
+    "ctx": 262144
+  },
+  "runs": [
+    {
+      "target_tokens": 8192,
+      "document_tokens": 8192,
+      "depth": 0.5,
+      "prompt_tokens": 8246,
+      "completion_tokens": 10,
+      "elapsed_s": 3.24,
+      "prefill_tok_s": 2542.03,
+      "peak_vram_mib": 7661,
+      "answer": "K7-ALPHA-391",
+      "exact_match": true,
+      "error": ""
+    }
+  ],
+  "name": "needle_smoke",
+  "finished_at": "2026-12-06 10:45:09"
+}

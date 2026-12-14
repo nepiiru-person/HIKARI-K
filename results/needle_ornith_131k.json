@@ -1,0 +1,56 @@
+{
+  "env": {
+    "time": "2026-12-13 13:21:41",
+    "platform": "Windows-10-10.0.19045-SP0",
+    "python": "3.12.15",
+    "cpu_count": 8,
+    "cwd": "P:\\AI Program\\AI",
+    "gpu": [
+      {
+        "index": "0",
+        "name": "NVIDIA GeForce RTX 2080 SUPER",
+        "mem_used_mib": 7700,
+        "mem_total_mib": 8192,
+        "util_pct": 7.0,
+        "power_w": 12.3
+      },
+      {
+        "index": "1",
+        "name": "NVIDIA GeForce GTX 1650",
+        "mem_used_mib": 0,
+        "mem_total_mib": 4096,
+        "util_pct": 0.0,
+        "power_w": 4.24
+      }
+    ],
+    "torch": "2.7.1+cu126",
+    "transformers": "5.26.0"
+  },
+  "ctx_size": 131072,
+  "props": {
+    "ctx": 131072
+  },
+  "runs": [
+    {
+      "target_tokens": 131072,
+      "document_tokens": 130560,
+      "depth": 0.5,
+      "nonce": "81287b6c2073",
+      "prompt_tokens": 130630,
+      "completion_tokens": 10,
+      "elapsed_s": 162.51,
+      "prefill_tok_s": 803.82,
+      "peak_vram_mib": 7728,
+      "answer": "K7-ALPHA-391",
+      "exact_match": true,
+      "error": ""
+    }
+  ],
+  "name": "needle_ornith_131k",
+  "finished_at": "2026-12-13 13:24:25",
+  "summary": {
+    "runs": 1,
+    "hits": 1,
+    "accuracy": 1.0
+  }
+}

@@ -1,0 +1,74 @@
+{
+  "env": {
+    "time": "2026-12-06 11:43:04",
+    "platform": "Windows-10-10.0.19045-SP0",
+    "python": "3.12.15",
+    "cpu_count": 8,
+    "cwd": "P:\\AI Program\\AI",
+    "gpu": [
+      {
+        "index": "0",
+        "name": "NVIDIA GeForce RTX 2080 SUPER",
+        "mem_used_mib": 4244,
+        "mem_total_mib": 8192,
+        "util_pct": 7.0,
+        "power_w": 8.73
+      },
+      {
+        "index": "1",
+        "name": "NVIDIA GeForce GTX 1650",
+        "mem_used_mib": 0,
+        "mem_total_mib": 4096,
+        "util_pct": 0.0,
+        "power_w": 4.12
+      }
+    ],
+    "torch": "2.7.1+cu126",
+    "cuda": "12.6",
+    "cuda_available": true,
+    "transformers": "5.26.0"
+  },
+  "config": {
+    "limit": 2,
+    "workers": 1,
+    "max_tokens": 384,
+    "temperature": 0.0,
+    "out": "humaneval_smoke"
+  },
+  "problems": [
+    {
+      "task_id": "HumanEval/0",
+      "passed": false,
+      "returncode": 1,
+      "error": "File \"P:\\AI Program\\AI\\results\\tmp\\he_7f3x0c57\\solution.py\", line 16\n    return True\n    ^^^^^^^^^^^\nSyntaxError: 'return' outside function",
+      "completion": "for i in range(len(numbers)):\n        for j in range(i + 1, len(numbers)):\n            if abs(numbers[i] - numbers[j]) < threshold:\n                return True\n    return False",
+      "solution": "from typing import List\n\n\ndef has_close_elements(numbers: List[float], threshold: float) -> bool:\n    \"\"\" Check if in given list of numbers, are any two numbers closer to each other than\n    given threshold.\n    >>> has_close_elements([1.0, 2.0, 3.0], 0.5)\n    False\n    >>> has_close_elements([1.0, 2.8, 3.0, 4.0, 5.0, 2.0], 0.3)\n    True\n    \"\"\"\n\nfor i in range(len(numbers)):\n        for j in range(i + 1, len(numbers)):\n            if abs(numbers[i] - numbers[j]) < threshold:\n                return True\n",
+      "prompt_tokens": 172,
+      "completion_tokens": 45,
+      "elapsed_s": 0.92,
+      "run_s": 0.06
+    },
+    {
+      "task_id": "HumanEval/1",
+      "passed": true,
+      "returncode": 0,
+      "error": "",
+      "completion": "def separate_paren_groups(paren_string: str) -> List[str]:\n    \"\"\" Input to this function is a string containing multiple groups of nested parentheses. Your goal is to\n    separate those group into separate strings and return the list of those.\n    Separate groups are balanced (each open brace is properly closed) and not nested within each other\n    Ignore any spaces in the input string.\n    >>> separate_paren_groups('( ) (( )) (( )( ))')\n    ['()', '(())', '(()())']\n    \"\"\"\n    cleaned = ''.join(c for c in paren_string if c != ' ')\n    result = []\n    current_group = []\n    depth = 0\n    \n    for char in cleaned:\n        if char == '(':\n            current_group.append(char)\n            depth += 1\n        elif char == ')':\n            current_group.append(char)\n            depth -= 1\n            if depth == 0:\n                result.append(''.join(current_group))\n                current_group = []\n    \n    return result",
+      "solution": "from typing import List\n\ndef separate_paren_groups(paren_string: str) -> List[str]:\n    \"\"\" Input to this function is a string containing multiple groups of nested parentheses. Your goal is to\n    separate those group into separate strings and return the list of those.\n    Separate groups are balanced (each open brace is properly closed) and not nested within each other\n    Ignore any spaces in the input string.\n    >>> separate_paren_groups('( ) (( )) (( )( ))')\n    ['()', '(())', '(()())']\n    \"\"\"\n    cleaned = ''.join(c for c in paren_string if c != ' ')\n    result = []\n    current_group = []\n    depth = 0\n    \n    for char in cleaned:\n        if char == '(':\n            current_group.append(char)\n            depth += 1\n        elif char == ')':\n            current_group.append(char)\n            depth -= 1\n            if depth == 0:\n                result.append(''.join(current_group))\n                current_group = []\n    \n    return result\n",
+      "prompt_tokens": 164,
+      "completion_tokens": 220,
+      "elapsed_s": 2.26,
+      "run_s": 0.07
+    }
+  ],
+  "summary": {
+    "total": 2,
+    "passed": 1,
+    "pass@1": 0.5,
+    "elapsed_s": 3.2,
+    "prompt_style": "zero-shot, continue after docstring, temp=0.0",
+    "dataset": "openai/openai_humaneval (MIT)"
+  },
+  "name": "humaneval_smoke",
+  "finished_at": "2026-12-06 11:43:08"
+}

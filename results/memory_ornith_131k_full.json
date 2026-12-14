@@ -1,0 +1,65 @@
+{
+  "mode": "no-mmap",
+  "profile": "ornith-15-9b",
+  "model": "P:\\AI Program\\AI\\models\\ornith-15-9b\\Ornith-1.5-9B-Q4_K_M.gguf",
+  "ctx": 131072,
+  "prompt_chars": 455000,
+  "before": {
+    "system_used_gb": 11.77,
+    "system_available_gb": 5.1,
+    "vram": [
+      {
+        "index": "0",
+        "used_mib": 7712,
+        "total_mib": 8192
+      },
+      {
+        "index": "1",
+        "used_mib": 0,
+        "total_mib": 4096
+      }
+    ]
+  },
+  "after_load": {
+    "rss_mb": 1130.4,
+    "private_mb": 8502.5,
+    "vms_mb": 8502.5,
+    "system_used_gb": 13.02,
+    "system_available_gb": 3.86,
+    "vram": [
+      {
+        "index": "0",
+        "used_mib": 7736,
+        "total_mib": 8192
+      },
+      {
+        "index": "1",
+        "used_mib": 0,
+        "total_mib": 4096
+      }
+    ],
+    "load_s": 9.6
+  },
+  "peak": {
+    "rss_mb": 1189.0,
+    "private_mb": 8558.2,
+    "system_used_gb": 13.03,
+    "vram": [
+      {
+        "index": "0",
+        "used_mib": 7736,
+        "total_mib": 8192
+      },
+      {
+        "index": "1",
+        "used_mib": 0,
+        "total_mib": 4096
+      }
+    ]
+  },
+  "request": {
+    "prompt_tokens": 109138,
+    "elapsed_s": 123.85,
+    "status": 200
+  }
+}

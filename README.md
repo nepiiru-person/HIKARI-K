@@ -1,0 +1,162 @@
+# HIKARI 262K
+
+**8GB VRAM で 262,144 token を扱う、ローカル完結のコーディングエージェント。**
+
+*HIKARI = 光。手元の8GBに、長い文脈と自律性を。*
+
+**Repository:** https://github.com/nepiiru-person/HIKARI-K
+
+HIKARI は、Apache-2.0 / MIT のオープンウェイトモデルを切り替えて使う、
+長文メモリ・ツール実行・自己検証・ベンチマークをまとめたローカル AI システムです。
+このリポジトリは、その構築・実測・限界の記録を含みます。
+
+## 名前の由来
+
+**HIKARI（光）** = 手元の小さなGPUに、長い文脈と自律性を灯す。
+**262K** = このプロジェクトが最初に到達した、8GB VRAMでの262,144 token。
+モデル名ではなく「8GBでどこまで行けるか」という実験の名前です。
+
+> 正直な前提: 本プロジェクトは「Claude Fable 5.2 を全ベンチマークで超える」ことを
+> 主張しません。それは 8GB VRAM / 15.7GB RAM / 単一 4 コア CPU では物理的に不可能です。
+> 代わりに、**8GB で本物の 262k コンテキストを動かすこと**、**自律エージェントとして
+> 実測すること**、**限界を定量化すること** を達成します。詳細は `docs/01_FEASIBILITY.md`。
+
+## 作ったもの / 作っていないもの
+
+**作ったもの**
+
+- 262,144 token を 8GB VRAM で扱う推論構成 (ハイブリッド attention、Q4 KV、flash attention)
+- ワークスペース封じ込め・コマンド許可リスト・タイムアウト付きの自律コーディングエージェント
+- 262k 超のための HIMA (BM25 + 近傍展開の階層メモリ、retrieval)
+- Needle / HumanEval / MBPP / GSM8K / 自作 agentic 7 タスクの再現可能な評価
+- ライセンス台帳、環境ハッシュ、試行錯誤の記録
+
+**作っていないもの**
+
+- 基盤モデルの重み。**学習は一切行っていません。** 重みは Qwen3.5-4B (Apache-2.0) です。
+- Claude Fable 5.2 に匹敵する能力。この計算資源では不可能です (根拠は `docs/01_FEASIBILITY.md`)。
+- 262k を超える *attention*。HIMA は retrieval であり、full attention ではありません。
+
+
+## 構成
+
+| 層 | 内容 |
+|---|---|
+| モデル | Qwen3.5-4B (Apache-2.0, 262k) / Ornith-1.5-9B (MIT, 131k profile) |
+| 推論 | llama.cpp (MIT), GGUF Q4_K_M, KV 量子化, flash attention |
+| エージェント | `src/hikari/agent.py` — 計画 → ツール → テスト → 修正 の自律ループ |
+| 長文メモリ | `src/hikari/memory.py` — HIMA (階層要約 + ハイブリッド検索) で 262k 超にも対応 |
+| 評価 | HumanEval (MIT), MBPP (CC-BY-4.0, 評価のみ), GSM8K (MIT), Needle |
+| 安全 | ワークスペース外アクセス禁止、コマンド許可リスト、タイムアウト |
+
+## モデルプロファイル
+
+| プロファイル | モデル | ライセンス | context | 実測RAM / VRAM |
+|---|---|---|---:|---:|
+| `qwen35-4b` | Qwen3.5-4B Q4_K_M | Apache-2.0 | 262,144 | 1.28 GB / 7.32 GB |
+| `ornith-15-9b` | Ornith-1.5-9B Q4_K_M | MIT | 131,072 | 1.21 GB / 7.73 GB |
+| `ornith-15-9b-163k` | Ornith-1.5-9B Q4_K_M | MIT | 163,840 | 1.33 GB / 7.91 GB |
+| `qwen4-35b-a3b-q4` | Qwen4-35B-A3B Q4_K_M | Apache-2.0 | 131,072 | **不可**（必要 38.1GB / 予算 11GB） |
+| `qwen4-35b-a3b-q3` | Qwen4-35B-A3B Q3_K_M | Apache-2.0 | 131,072 | **不可**（必要 31.1GB / 予算 11GB） |
+
+Ornith 1.5 9B は 9B dense・Qwen3.5 ハイブリッド（24 GDN + 8 full attention）。
+131k で 126,980 tokens を実測済み。起動は `scripts\serve_ornith.ps1`、
+ベンチマークは `HIKARI_PROFILE=ornith-15-9b` で切り替えます。詳細は
+`docs/10_MODELS.md`。
+
+### Ornith 9B のコンテキスト特性（実測）
+
+| Context | 入力 tokens | Prefill | Decode | VRAM | ホストRSS | 判定 |
+|---:|---:|---:|---:|---:|---:|---|
+| 131k | 130,630 | 803.8 tok/s | 29.5 tok/s | 7,728 MiB | 1.21 GB | 快適 |
+| **163k** | **161,971** | **706 tok/s** | **30.3 tok/s** | **7,907 MiB** | **1.33 GB** | **8GBの実用最大** |
+| 262k / all-GPU | — | — | — | >8,192 MiB | — | OOM（重み5.78 + KV2.42GB） |
+| 262k / auto-fit | 28,082（部分） | 296 tok/s | 12.5 tok/s | 6,950 MiB | 4.01 GB | 起動可・低速 |
+
+**163k は 30 tok/s で実用。262k は全層GPUでは載らず、auto-fitでも 8〜10 tok/s 程度**（15+ は不可）。  
+**4GBシステムRAM制約でも 163k は RSS 1.33GB で成立**します（VRAMは7.91GBでギリギリ）。
+
+### マルチモデル検証 (2026-12-13)
+
+| モデル | 実測点 | decode | 判定 |
+|---|---|---:|---|
+| Qwen3.8-27B (Q3) | 28k | 1.64 t/s | 131k/10+ 不可 |
+| Gemma4-12B (Q4) | 32k / 64k / 131k | 20.2 / 13.45 / 4.41 t/s | 262k/25+ 不可 |
+| Gemma4-26B-A4B (Q4) | 30k | 22.28 t/s | 131k/15+ 不可（prefill崩壊） |
+| Ornith-1.5-35B-A3B (Q4) | 3.4k | prefill 13.8 t/s | 163k/15+ 不可（中止） |
+| Phi-4-mini (Q4) | 13k / 119k | 26.7 / 6.37 t/s | 13kのみ |
+| DeepSeek-R1-8B (Q4) | 28k | 7.65 t/s | 131k 不可 |
+
+`docs/12_MULTI_MODEL_TESTS.md` に全測定と必要ハードを記載。**4GBシステムRAM固定ならすべて不可**（最小のPhi-4-miniでもRSS 4.3GB）。
+
+**Qwen4-35B-A3B (Q4/Q3) は 8GB VRAM + 4GB RAM では動きません。** Q4は約35.5GB、
+Q3は約28.5GBの重みが必要で、131k KVを足すと38GB/31GB必要です。プロファイルと
+起動前チェックは実装済みですが、この環境では起動を拒否します。詳細と必要ハードは
+`docs/11_QWEN4_FEASIBILITY.md`。
+
+## クイックスタート
+
+```powershell
+# 1. 依存 (venv は作成済み)
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+
+# 2. モデルと llama.cpp は vendor/ models/ に配置済み (scripts/bootstrap.ps1 参照)
+
+# 3. サーバ起動 (262k context)
+powershell -File scripts\serve.ps1
+
+# Ornith 1.5 9B は 131k context (8GB profile)
+powershell -File scripts\serve_ornith.ps1
+
+# 163k が 8GB の実用最大（30 tok/s、VRAM 7.91GB）
+powershell -File scripts\serve_ornith.ps1 -Ctx 163840
+
+# 4. 動作確認
+.\.venv\Scripts\python.exe -m hikari.cli ask "Write a Python function that reverses a string."
+
+# 5. ベンチマーク (262k は needle、能力評価は 16k サーバを自動起動)
+.\.venv\Scripts\python.exe -m hikari.bench.needle --lengths 262144 --out needle
+.\.venv\Scripts\python.exe scripts\run_suite.py humaneval --limit 0 --workers 1
+```
+
+## 実測結果
+
+| 項目 | 結果 |
+|---|---:|
+| Needle 262,144 ctx | **exact match** (261,701 prompt tokens, peak 7,361 MiB) |
+| HumanEval (164) | **125/164 = 76.2%** |
+| MBPP (100) | **57/100 = 57.0%** |
+| GSM8K (100) | **94/100 = 94.0%** |
+| Agentic repo repair (7) | **6/7 = 85.7%** (hidden tests, avg 16.4 steps) |
+| HIMA 1.14M (retrieval) | **exact** (6.55s, 5.2GB peak) |
+| Ornith9B 163k | **30.3 tok/s**, 161,971 tokens, 7.91GB VRAM |
+| Ornith9B 262k (auto) | 12.5 tok/s at 28k入力、推定8〜10（15+不可） |
+
+`results/` に全 JSON、`docs/04_RESULTS.md` に詳細があります。
+これらは 4-bit 重み・greedy・1 sample の実測であり、frontier の複合スコアとは
+直接比較できません。**Claude Fable 5.2 の全面超越は未達成**です
+(`docs/08_VERDICT.md`)。
+
+## メモリ使用量（長文時）
+
+| 構成 | システムRAM (RSS) | VRAM |
+|---|---:|---:|
+| Qwen3.5-4B / 262k | **1.28 GB** | **7.32 GB / 8 GB** |
+| Ornith9B / 163k | **1.33 GB** | **7.91 GB / 8 GB** |
+| Ornith9B / 262k (auto-fit) | 4.01 GB | 6.95 GB |
+
+Qwen3.5-4B の 262k は、260,166 tokens を 374.5秒で prefill（デスクトップ込みのシステム使用 8.27GB）。
+`mmap` では 3.43GB でしたが、`--load-mode none` で **1.28GB** に削減しました。
+計測方法と生データは `docs/09_MEMORY.md`。
+
+## ライセンス
+
+- 本リポジトリのコード: MIT (`LICENSE`)
+- モデル重み: Qwen3.5-4B (Apache-2.0), Ornith-1.5-9B (MIT)
+- 評価データ: 各データセットのライセンスに従う (`docs/03_LICENSES.md`)
+- 学習は行っていないため、学習データのライセンス問題は発生しない
+
+## 更新履歴
+
+- **2026-12-14**: プロジェクト名を **HIKARI 262K** に正式化。Ornith 9B の 131k / 163k / 262k 特性、マルチモデル検証（Qwen3.8-27B, Gemma4 12B/26B-A4B, Phi-4-mini, DeepSeek-R1-8B）を追記。
+- 2026-12-13: Ornith 1.5 9B / 131k、Qwen4 Q4/Q3 の事前判定、メモリ最適化。

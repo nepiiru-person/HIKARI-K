@@ -1,0 +1,97 @@
+{
+  "name": "needle",
+  "env": {
+    "time": "2026-12-06 11:15:59",
+    "platform": "Windows-10-10.0.19045-SP0",
+    "python": "3.12.15",
+    "cpu_count": 8,
+    "cwd": "P:\\AI Program\\AI",
+    "gpu": [
+      {
+        "index": "0",
+        "name": "NVIDIA GeForce RTX 2080 SUPER",
+        "mem_used_mib": 7286,
+        "mem_total_mib": 8192,
+        "util_pct": 7.0,
+        "power_w": 10.47
+      },
+      {
+        "index": "1",
+        "name": "NVIDIA GeForce GTX 1650",
+        "mem_used_mib": 0,
+        "mem_total_mib": 4096,
+        "util_pct": 0.0,
+        "power_w": 4.22
+      }
+    ],
+    "torch": "2.7.1+cu126",
+    "cuda": "12.6",
+    "cuda_available": true,
+    "transformers": "5.26.0"
+  },
+  "ctx_size": 262144,
+  "note": "Cold-cache runs (per-run nonce). Single RTX 2080 SUPER 8GB, desktop included in VRAM.",
+  "runs": [
+    {
+      "target_tokens": 8192,
+      "document_tokens": 8192,
+      "depth": 0.5,
+      "nonce": "21709e96dde2",
+      "prompt_tokens": 8260,
+      "completion_tokens": 10,
+      "elapsed_s": 4.27,
+      "prefill_tok_s": 1934.6,
+      "peak_vram_mib": 7286,
+      "answer": "K7-ALPHA-391",
+      "exact_match": true,
+      "error": ""
+    },
+    {
+      "target_tokens": 32768,
+      "document_tokens": 32768,
+      "depth": 0.5,
+      "nonce": "3ba05b82a28c",
+      "prompt_tokens": 32837,
+      "completion_tokens": 10,
+      "elapsed_s": 16.65,
+      "prefill_tok_s": 1971.78,
+      "peak_vram_mib": 7286,
+      "answer": "K7-ALPHA-391",
+      "exact_match": true,
+      "error": ""
+    },
+    {
+      "target_tokens": 131072,
+      "document_tokens": 131072,
+      "depth": 0.5,
+      "nonce": "44b1444aded8",
+      "prompt_tokens": 131139,
+      "completion_tokens": 10,
+      "elapsed_s": 119.29,
+      "prefill_tok_s": 1099.36,
+      "peak_vram_mib": 7286,
+      "answer": "K7-ALPHA-391",
+      "exact_match": true,
+      "error": ""
+    },
+    {
+      "target_tokens": 262144,
+      "document_tokens": 261632,
+      "depth": 0.5,
+      "nonce": "5a1e2c5ad1d5",
+      "prompt_tokens": 261701,
+      "completion_tokens": 10,
+      "elapsed_s": 377.07,
+      "prefill_tok_s": 694.04,
+      "peak_vram_mib": 7361,
+      "answer": "K7-ALPHA-391",
+      "exact_match": true,
+      "error": ""
+    }
+  ],
+  "summary": {
+    "runs": 4,
+    "hits": 4,
+    "accuracy": 1.0
+  }
+}

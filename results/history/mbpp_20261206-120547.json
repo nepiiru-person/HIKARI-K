@@ -1,0 +1,139 @@
+{
+  "env": {
+    "time": "2026-12-06 12:05:27",
+    "platform": "Windows-10-10.0.19045-SP0",
+    "python": "3.12.15",
+    "cpu_count": 8,
+    "cwd": "P:\\AI Program\\AI",
+    "gpu": [
+      {
+        "index": "0",
+        "name": "NVIDIA GeForce RTX 2080 SUPER",
+        "mem_used_mib": 4174,
+        "mem_total_mib": 8192,
+        "util_pct": 0.0,
+        "power_w": 16.76
+      },
+      {
+        "index": "1",
+        "name": "NVIDIA GeForce GTX 1650",
+        "mem_used_mib": 0,
+        "mem_total_mib": 4096,
+        "util_pct": 0.0,
+        "power_w": 4.36
+      }
+    ],
+    "torch": "2.7.1+cu126",
+    "cuda": "12.6",
+    "cuda_available": true,
+    "transformers": "5.26.0"
+  },
+  "config": {
+    "limit": 100,
+    "seed": 0,
+    "workers": 1,
+    "max_tokens": 384,
+    "out": "mbpp"
+  },
+  "problems": [
+    {
+      "task_id": 430,
+      "passed": false,
+      "error": "File \"P:\\AI Program\\AI\\results\\tmp\\mbpp_l0fykhyt\\solution.py\", line 5\n    \"\"\"\n    ^\nSyntaxError: unterminated triple-quoted string literal (detected at line 32)",
+      "completion": "def parabola_directrix(x1, y1, a):\n    \"\"\"\n    Calculate the directrix of a parabola given a point (x1, y1) on the parabola\n    and the coefficient 'a' from the equation y = ax^2 + bx + c.\n    \n    The directrix of a parabola y = ax^2 + bx + c is given by:\n    y = -1/(4a) * (b^2 - 4ac) + b/(2a)\n    \n    However, based on the test cases, it seems the function expects a different interpretation.\n    Let's analyze the test cases:\n    - parabola_directrix(5,3,2) == -198\n    - parabola_directrix(9,8,4) == -2336\n    - parabola_directrix(2,4,6) == -130\n    \n    Let's try to find a pattern.\n    For (5,3,2): 5^2 * 2 = 50, 3^2 * 2 = 18, 5*3*2 = 30\n    For (9,8,4): 9^2 * 4 = 324, 8^2 * 4 = 256, 9*8*4 = 288\n    \n    Let's try: - (x1^2 + y1^2) * a\n    For (5,3,2): -(25+9)*2 = -34*2 = -68 (not -198)\n    \n    Let's try: - (x1^2 + y1^2) * a^2\n    For (5,3,2",
+      "prompt_tokens": 139,
+      "completion_tokens": 384,
+      "elapsed_s": 4.13
+    },
+    {
+      "task_id": 470,
+      "passed": true,
+      "error": "",
+      "completion": "def add_pairwise(t):\n    result = []\n    for i in range(len(t) - 1):\n        result.append(t[i] + t[i + 1])\n    return tuple(result)",
+      "prompt_tokens": 203,
+      "completion_tokens": 45,
+      "elapsed_s": 0.63
+    },
+    {
+      "task_id": 141,
+      "passed": true,
+      "error": "",
+      "completion": "def pancake_sort(arr):\n    n = len(arr)\n    k = n  # Current size of the unsorted portion\n    \n    while k > 1:\n        # Find the index of the maximum element in arr[0..k-1]\n        max_idx = 0\n        for i in range(1, k):\n            if arr[i] > arr[max_idx]:\n                max_idx = i\n        \n        # If the maximum element is already at the correct position, move to next iteration\n        if max_idx == k - 1:\n            k -= 1\n            continue\n        \n        # If the maximum element is not at the beginning, flip it to the beginning\n        if max_idx != 0:\n            flip(arr, max_idx + 1)\n        \n        # Now flip the entire unsorted portion to place the maximum element at the end\n        flip(arr, k)\n        \n        k -= 1\n    \n    return arr\n\ndef flip(arr, k):\n    # Reverse the first k elements\n    arr[:k] = arr[:k][::-1]\n\n# Test cases\nassert pancake_sort([15, 79, 25, 38, 69]) == [15, 25, 38, 69, 79]\nassert pancake_sort([98, 12, 54, 36, 85]) == [12, 36, 54, 85, 98]\nassert pancake_sort([41, 42, 32, 12, 23]) == [12, 23, 32, 41, 42]",
+      "prompt_tokens": 226,
+      "completion_tokens": 374,
+      "elapsed_s": 3.68
+    },
+    {
+      "task_id": 442,
+      "passed": false,
+      "error": "Traceback (most recent call last):\n  File \"P:\\AI Program\\AI\\results\\tmp\\mbpp_yc28gjuy\\solution.py\", line 17, in <module>\n    assert positive_count([0, 1, 2, -1, -5, 6, 0, -3, -2, 3, 4, 6, 8])==0.54\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError",
+      "completion": "```python\nfrom typing import List\n\ndef positive_count(arr: List[int]) -> float:\n    if not arr:\n        return 0.0\n    positive_numbers = [num for num in arr if num > 0]\n    total_count = len(arr)\n    return len(positive_numbers) / total_count\n\n# Assertions to verify correctness\nassert positive_count([0, 1, 2, -1, -5, 6, 0, -3, -2, 3, 4, 6, 8]) == 0.54\nassert positive_count([2, 1, 2, -1, -5, 6, 4, -3, -2, 3, 4, 6, 8]) == 0.69\nassert positive_count([2, 4, -6, -9, 11, -12, 14, -5, 17]) == 0.56\n```",
+      "prompt_tokens": 223,
+      "completion_tokens": 216,
+      "elapsed_s": 2.21
+    },
+    {
+      "task_id": 381,
+      "passed": true,
+      "error": "",
+      "completion": "def index_on_inner_list(data, index):\n    return sorted(data, key=lambda x: x[index])",
+      "prompt_tokens": 440,
+      "completion_tokens": 23,
+      "elapsed_s": 0.52
+    },
+    {
+      "task_id": 37,
+      "passed": true,
+      "error": "",
+      "completion": "def sort_mixed_list(lst):\n    return sorted(lst, key=lambda x: (isinstance(x, str), x))",
+      "prompt_tokens": 265,
+      "completion_tokens": 27,
+      "elapsed_s": 0.47
+    },
+    {
+      "task_id": 212,
+      "passed": true,
+      "error": "",
+      "completion": "def fourth_Power_Sum(n: int) -> int:\n    \"\"\"\n    Calculate the sum of the fourth powers of the first n natural numbers.\n    Formula: sum(i^4 for i in 1..n)\n    \"\"\"\n    total = 0\n    for i in range(1, n + 1):\n        total += i ** 4\n    return total\n\n# Verification (uncomment to test)\n# assert fourth_Power_Sum(2) == 17\n# assert fourth_Power_Sum(4) == 354\n# assert fourth_Power_Sum(6) == 2275",
+      "prompt_tokens": 135,
+      "completion_tokens": 141,
+      "elapsed_s": 1.49
+    },
+    {
+      "task_id": 67,
+      "passed": false,
+      "error": "File \"P:\\AI Program\\AI\\results\\tmp\\mbpp_qe4kf1_v\\solution.py\", line 4\n    ```python\nIndentationError: unexpected indent",
+      "completion": "```python\nfrom functools import lru_cache\n\ndef bell_number(n: int) -> int:\n    \"\"\"\n    Calculate the nth Bell number using the recurrence relation based on\n    the triangle of Bell numbers (A000111 in OEIS).\n    \n    Bell numbers count the number of partitions of a set with n elements.\n    The recurrence is: B(n+1) = sum(B(k) * C(n, k) for k in 0..n)\n    where C(n, k) is the binomial coefficient.\n    \"\"\"\n    if n < 0:\n        raise ValueError(\"n must be non-negative\")\n    \n    # Precompute binomial coefficients using Pascal's triangle\n    # We only need up to C(n, k) for the current calculation\n    binomial = [[0] * (i + 1) for i in range(n + 1)]\n    for i in range(n + 1):\n        binomial[i][0] = 1\n        for j in range(1, i + 1):\n            binomial[i][j] = binomial[i-1][j-1] + binomial[i-1][j]\n    \n    # Calculate Bell numbers iteratively\n    bell = [0] * (n + 1)\n    bell[0] = 1\n    \n    for i in range(1, n + 1):\n        total = 0\n        for k in range(i):\n            total += bell[k] * binomial[i][k]\n        bell[i] = total\n    \n    return bell[n]\n\n# Test assertions\nassert bell_number(2) == 2\nassert bell_number(10) == 115975\nassert bell_number(56) == 6",
+      "prompt_tokens": 176,
+      "completion_tokens": 384,
+      "elapsed_s": 3.77
+    },
+    {
+      "task_id": 377,
+      "passed": true,
+      "error": "",
+      "completion": "def remove_Char(s: str, char: str) -> str:\n    return ''.join(c for c in s if c != char)",
+      "prompt_tokens": 131,
+      "completion_tokens": 30,
+      "elapsed_s": 0.45
+    },
+    {
+      "task_id": 119,
+      "passed": false,
+      "error": "Traceback (most recent call last):\n  File \"P:\\AI Program\\AI\\results\\tmp\\mbpp_ncf9t5r1\\solution.py\", line 18, in <module>\n    assert search([1,1,2,2,3],5) == 3\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError",
+      "completion": "def search(arr, target):\n    left, right = 0, len(arr) - 1\n    while left <= right:\n        mid = (left + right) // 2\n        if arr[mid] == target:\n            return target\n        elif arr[mid] < target:\n            left = mid + 1\n        else:\n            right = mid - 1\n    return None\n\n# Test cases\nassert search([1,1,2,2,3],5) == 3\nassert search([1,1,3,3,4,4,5,5,7,7,8],11) == 8\nassert search([1,2,2,3,3,4,4],7) == 1",
+      "prompt_tokens": 165,
+      "completion_tokens": 165,
+      "elapsed_s": 1.72
+    }
+  ],
+  "summary": {
+    "partial": true,
+    "total": 10,
+    "passed": 6,
+    "pass@1": 0.6,
+    "elapsed_s": 19.1
+  },
+  "name": "mbpp",
+  "finished_at": "2026-12-06 12:05:47"
+}

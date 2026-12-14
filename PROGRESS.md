@@ -1,0 +1,231 @@
+# HIKARI — Progress Log
+
+> このファイルは作業の進行度・決定・検証結果を時系列で残す。
+> 事実 (検証済み) / 推測 / 意見 を区別して書く。
+
+## 0. プロジェクト定義
+
+- 名称: **HIKARI 262K**（光 + 8GBでの262k到達点）
+- 目的: 8GB VRAM 環境で 262,144 token のコンテキストを実用的に扱い、
+  コーディングエージェントとして動作する AI システムを、このディレクトリ内で構築・評価する。
+- 成果物:
+  1. `hikari` 推論・エージェント・長文メモリ・評価の実装
+  2. 262k コンテキストの実測 (VRAM, 検索精度, 速度)
+  3. HumanEval / MBPP などの実測スコア
+  4. ライセンス台帳と再現手順
+  5. 現行最強モデルとの比較に関する、根拠のある現実的評価
+
+## 1. 重要な現実確認 (2026-12-06)
+
+### 検証済みの事実 (Web)
+- BenchLM の 2026-12 時点の総合 1 位は **Claude Fable 5.2** (score 93.2, 1M context, closed)。
+  2 位 Gemini 4 Neon 92.3、3 位 GPT-6.2 Astra 91.4。
+  出典: https://benchlm.ai/ (2026-12 時点の検索結果)
+- BenchLeader でも 1 位 Claude Fable 5.2 (Index 83.8)、2 位 Gemini 4 Neon (83.6)。
+  出典: https://www.benchleader.com/
+- Qwen3.5-4B は **Apache-2.0**、**262,144 token native context**、
+  Gated DeltaNet (linear attention) + 周期的 full attention のハイブリッド。
+  出典: https://huggingface.co/Qwen/Qwen3.5-4B 、HF API (`cardData.license == apache-2.0`)
+- HumanEval は MIT、GSM8K は MIT、IFEval は Apache-2.0。
+  MBPP は CC-BY-4.0 (表示義務あり。評価利用のみ)。
+  出典: Hugging Face API の dataset card metadata (2026-12-06 取得)
+
+### 私の計算 (未検証の算術。構成は GGUF metadata で後日確認)
+- 通常の full-attention 4B (例: 36 layers, 8 KV heads, head_dim 128) の KV cache は
+  1 token あたり 36 × 8 × 128 × 2 (K,V) × 2 byte = 147 KB。
+  262,144 token では **約 38.6 GB**。8GB VRAM には物理的に載らない。
+- したがって「8GB VRAM + 262k」は、full attention の KV をそのまま持つ設計では不可能。
+  Qwen3.5 の Gated DeltaNet のように、ほとんどの層を定数サイズの recurrent state にし、
+  一部の層だけ full attention にする設計が必要。
+- 4B モデルをゼロから学習して frontier に並ぶことは、この計算資源では不可能。
+  参考: 6·N·D FLOPs の学習則で N=4e9, D=1e12 とすると 2.4e22 FLOPs。
+  2080 (FP16 peak 約 26 TFLOPS、実効 20% として 5 TFLOPS) では約 150 年。
+  (私の概算。厳密な比較ではない)
+
+### 結論 (意見)
+- 「Claude Fable 5.2 を同一ベンチマークで全面的に超える」は、このハードウェアと
+  学習データ・計算予算の下では達成不可能。誇張せず、達成可能な範囲を最大化する。
+- 達成可能な目標:
+  - 8GB VRAM で **本物の 262k コンテキスト**を動かす (Qwen3.5-4B のハイブリッド attention を利用)
+  - 自律コーディングエージェント (ツール、サンドボックス、自己検証) を実装
+  - HumanEval / MBPP / GSM8K / Needle を実測し、再現可能な形で公開
+  - 262k 超 (例: 1M) のための階層メモリ (HIMA) を自作
+  - 限界を定量化し、改善ロードマップを提示
+
+## 2. 環境 (検証済み)
+
+- CPU: Intel Core i3-12100F (4C/8T)
+- RAM: 15.7 GB
+- GPU0: RTX 2080 (8GB, Turing, 既に約 1.0GB 使用中)
+- GPU1: GTX 1650 (4GB)
+- Python 3.12.15 (project venv), PyTorch 2.7.1+cu126, CUDA available
+- llama.cpp b13023 (Windows CUDA 12.4 build) を vendor/ に配置予定
+- ネットワーク: Hugging Face / GitHub 到達可能
+
+## 3. 実装ログ
+
+- [x] 環境調査、VRAM/RAM/ライセンス確認
+- [x] venv + PyTorch (CUDA) 導入
+- [x] llama.cpp 取得 (b13023, CUDA 12.4)
+- [x] Qwen3.5-4B Q4_K_M 取得 (2.55GB, Apache-2.0)
+- [x] llama-server を 262k 設定で起動、VRAM 実測
+- [x] Needle 8k / 32k / 131k / **262k 成功**
+- [x] エージェント実装、1 タスクで動作確認
+- [x] HumanEval / MBPP / GSM8K 実測
+- [x] Agentic 7 タスク実測 (6/7)
+- [x] HIMA 1.14M retrieval 成功
+- [x] Ornith 1.5 9B 131k プロファイル (3/3 agent smoke)
+- [ ] Qwen4-35B-A3B Q4/Q3 (8GB+4GBでは不可。プロファイル/事前判定のみ実装)
+- [x] 最終レポート (docs/04_RESULTS.md, docs/08_VERDICT.md)
+
+## 3.1 試行錯誤の記録
+
+1. 最初の `llama-server` 起動は GPU 0 と GPU 1 の両方に分割され、
+   4GB の GTX 1650 で `cudaMalloc failed: out of memory`。
+   → `--device CUDA0` と `CUDA_VISIBLE_DEVICES=0` で 2080 のみに固定。
+2. 262k を full attention KV で持つ構成は 38.7GB 必要 (計算)。
+   → Qwen3.5 の GDN ハイブリッド (full attention 8/32 層) + Q4 KV を採用。
+   → 実測 VRAM はアイドル時 1037MiB、ロード後 7585MiB、長文ピーク 7721MiB。
+3. エージェントの初回実行で `python -m pytest` がシステム Python に解決され、
+   pytest 不在で失敗。さらに `pip install` を試みたが許可リストで拒否。
+   → すべての Python 実行をプロジェクト venv の `sys.executable` に固定。
+4. slugify タスクで、可視テストは通ったが隠しテスト (アンダースコアの扱い) が失敗。
+   → エージェントのシステムプロンプトに「タスク文のエッジケースを再確認」を追加。
+   (それでも限界はある。隠しテストによる独立検証は維持)
+5. 262k needle の 1 回目は、プロンプトが 262,198 token でコンテキスト上限を 54 超過。
+   → 文書トークンを「ctx - 512」に自動調整。
+6. 再実行で 8k/32k/131k が 0.4-1.0 秒になり、不自然な高速化を発見。
+   llama.cpp の prompt cache が同一プレフィックスを再利用していた。
+   → 各リクエストに nonce を入れ、コールドキャッシュの実測に修正。
+7. `--ubatch-size 512` では 164k token 付近でサーバが落ちた (VRAM ワークスペース不足)。
+   → `--ubatch-size 128 --batch-size 512 --parallel 1` に変更。
+   VRAM 7.28GB で 262k prefill が継続できることを確認。
+8. `--parallel 2` は Qwen3.5 ハイブリッドモデルのリクエスト処理で即クラッシュ。
+   → 評価は `--parallel 1` 固定。
+9. 32k ctx の評価サーバは起動直後に落ちる不安定さを確認。
+   → 16k ctx (HumanEval を 328 リクエスト処理した実績) を使用。
+10. 長時間起動したサーバがスイート間のアイドル中に消える事象を確認。
+   → `scripts/run_suite.py` で「サーバ起動 → 1 スイート実行 → 停止」を
+   同一プロセス寿命で行う方式に変更。結果は 10 件ごとに逐次保存。
+11. `mmap` ではシステムRAM 3.43GB。`--load-mode none` で **1.28GB** に削減
+    (VRAM・速度は同一)。262k でも 1.28GB。
+12. 評価サーバがタスクごとに約1.1GBずつ増加 (2.17→9.21GB)。
+    原因は context checkpoint の蓄積。`--ctx-checkpoints 0 --cache-ram 0` で
+    **1.16GB でフラット**に。
+13. エージェントの harness が torch を import して 480MB 使用。
+    `importlib.metadata` に置換して **35MB** に。
+14. 長い `write_file` の tool call JSON が truncate され 500 エラー。
+    malformed tool call を即時失敗にし、`edit_file` 推奨 + `run_python` 追加。
+15. エージェントの `python -c "a; b"` が shell 禁止則で拒否され、step を浪費。
+    `run_python` ツールで解決。CSV タスクも hidden tests 通過。
+
+## 3.2 実測 (最終)
+
+| 項目 | 結果 |
+|---|---|
+| 8k needle | 成功 (3.2s, 2542 prompt tok/s) |
+| 32k needle | 成功 (14.4s, 2284 prompt tok/s) |
+| 131k needle | 成功 (112.0s) |
+| 262k needle | **成功** (261,701 prompt tokens, 377.1s, 694 prompt tok/s, exact match) |
+| peak VRAM (262k) | **7361 MiB / 8192 MiB** (desktop 込み) |
+| 短文生成 | 約 17-105 tok/s (4B Q4, 2080 SUPER、文脈長による) |
+| HumanEval (164) | **125/164 = 76.2%** (zero-shot, greedy, harness 修正後) |
+| HumanEval (初回) | 115/164 = 70.1% (imports/helper の harness 不備。監査用に保持) |
+| MBPP (100) | **57/100 = 57.0%** (zero-shot、可視テスト付き) |
+| GSM8K (100) | **94/100 = 94.0%** |
+| Agentic (7) | **6/7 = 85.7%** (hidden tests, avg 16.4 steps) |
+| HIMA 1.14M (retrieval) | **exact** (15,677 prompt tokens, 6.55s, peak 5211 MiB) |
+
+### メモリ実測 (2026-12-06 追加)
+
+| モード | context | prompt | プロセスRSSピーク | VRAMピーク | システム使用 |
+|---|---:|---:|---:|---:|---:|
+| `mmap` (既定) | 262,144 | 13,064 | 3,427.9 MB | 7,212 MiB | 10.35 GB |
+| `--load-mode none` | 262,144 | 13,065 | 1,220.5 MB | 7,212 MiB | 8.29 GB |
+| `--load-mode none` | 262,144 | 260,166 | **1,276.9 MB** | 7,323 MiB | 8.27 GB |
+
+- 既定を `--load-mode none` に変更。ホストRAMは 3.43GB → **1.28GB**。
+- `PrivateMemorySize64` は約8.1GBだが、これはコミット済み仮想空間。
+  物理RSSは1.28GBで、システムの「使用中」増加も約1.2GB。
+- 262k でもホストRAMはほぼ増えない (KVはVRAM)。
+- 詳細: `docs/09_MEMORY.md`、生データ: `results/memory_*.json`
+
+### Ornith 1.5 9B (2026-12-13 追加)
+
+- `ornith-ai/Ornith-1.5-9B` (MIT, 9B dense, Qwen3.5 hybrid, 32層 = 24 GDN + 8 full attention)。
+- 8GB 向け **131,072 context** プロファイルを追加 (`src/hikari/profiles.py`)。
+- GGUF Q4_K_M 5.38GB + Q4 KV。実測:
+  - 130,630 prompt tokens の needle: **exact match**、162.5秒、peak **7,728 MiB**。
+  - ホストRSS **約1.21GB**（`--load-mode none`、チェックポイント無効）。
+  - **163k**: 161,971 tokens、prefill 706 tok/s、decode **30.3 tok/s**、
+    VRAM **7,907 MiB**、RSS 1.33GB。8GBでの実用最大。
+  - 262k all-GPUはOOM（重み5.78GB + Q4 KV 2.42GB）。`-ngl auto` はロード可だが
+    28k時点で12.5 tok/s、RSS 4.0GB。262k全体は8-10 tok/s見込みで15+は不可。
+  - エージェント smoke: bigrepo / csv / lru の **3/3 解決** (CSVは4Bが失敗したタスク)。
+- 起動: `scripts\serve_ornith.ps1`、評価: `HIKARI_PROFILE=ornith-15-9b`。
+- 詳細: `docs/10_MODELS.md`。
+
+### Qwen4-35B-A3B (2026-12-13 追加)
+
+- Apache-2.0、35B total / 3B active MoE、40層、1M native context。
+- GGUF: Q4_K_M **35.5GB**、Q3_K_M **28.5GB**、IQ1_S 19.8GB。
+- 131k KV (Q4) は約0.75GB。Q4は **38.1GB**、Q3は **31.1GB** の常駐が必要。
+- 8GB VRAM + 4GB RAM = **11GB** では Q4/Q3 は物理的に不可。
+- `profiles.py` に Q4/Q3 を追加し、`scripts/check_model_fit.py` で起動前に判定。
+  `scripts/serve_qwen4.ps1` は不足時に起動を拒否する。
+- 35GBのダウンロードは行っていない (実行不能なため)。必要ハードは
+  `docs/11_QWEN4_FEASIBILITY.md`。
+
+### マルチモデル検証 (2026-12-13 追加)
+
+8GB VRAM / 15.7GB RAM で、Q4/Q3 の実測を行った。
+
+| モデル | 量子化 / サイズ | 実測 | 判定 |
+|---|---|---|---|
+| Qwen3.8-27B | UD-Q3_K_XL 12.2GB | 28k: prefill 32.9 / decode 1.64 t/s | 131k 10+ 不可 |
+| Gemma4-12B | QAT Q4_0 6.5GB | 32k: 20.2 / 64k: 13.45 / 131k: 4.41 t/s | 262k 25+ 不可 |
+| Gemma4-26B-A4B | QAT Q4_0 13.45GB | 30k: 22.28 t/s。131k は prefill 23 t/s で中止 | 131k 15+ 不可 |
+| Ornith-1.5-35B-A3B | Q4_K_M 20.2GB | 3.4k: prefill 13.8 t/s。163k は中止 | 163k 15+ 不可 |
+| Phi-4-mini | Q4_K_M 2.32GB | 13k: 26.7 / 119k: 6.37 t/s | 13k のみ |
+| DeepSeek-R1-0528-Qwen3-8B | Q4_K_M 4.68GB | 28k: 7.65 t/s | 131k 不可 |
+
+- すべて `-ngl auto` (fit on)、Q4 KV、flash attention、mmap。
+- **4GBシステムRAM固定なら全モデル不可**（最小Phi-4-miniでもRSS 4.3GB）。
+- 必要ハードと全測定は `docs/12_MULTI_MODEL_TESTS.md`。
+
+### 最終的な結論
+
+- 8GB VRAM + 262k context (Qwen3.5-4B) は **実現・実測済み**。
+- Ornith 1.5 9B でも **131k context** を 8GB で実現・実測済み。
+- 自律コーディングエージェントは **6/7** (Qwen3.5-4B、隠しテスト)、
+  Ornith 1.5 9B の smoke では **3/3**。
+- Claude Fable 5.2 の全面超越は **未達成かつこの環境では不可能**。
+  理由と計算は `docs/01_FEASIBILITY.md`、最終見解は `docs/08_VERDICT.md`。
+
+
+注: 8k/32k/131k/262k はすべてコールドキャッシュ (nonce 付き) の実測。
+262k は 261,632 token の文書 + テンプレート/質問/出力で 261,701 token。
+Q4 KV のため、モデルカードの BF16 評価とは数値が異なる。
+
+
+## 4. 決定事項
+
+- モデル: Qwen3.5-4B (Apache-2.0, 262k native, hybrid attention) と
+  Ornith-1.5-9B (MIT, 131k profile, hybrid attention) の 2 プロファイル。
+  ライセンス要件 (Apache/MIT) を満たす。
+- 推論: llama.cpp (MIT)。GGUF Q4_K_M + KV cache 量子化 + flash attention。
+- 評価データ: HumanEval (MIT), GSM8K (MIT), IFEval (Apache-2.0), MBPP (CC-BY-4.0, 評価のみ)。
+- 学習は行わない (zero-from-scratch の frontier 学習は不可能)。
+  代わりに、エージェント・メモリ・評価・安全性の実装に投資する。
+- すべての生成物・ログ・モデルは `P:\AI Program\AI` 以下に置く。
+
+## 5. 未解決 / リスク
+
+- 262k prefill は 377 秒 (694 tok/s)。i3 + 2080 ではこの程度かかる。
+- llama.cpp b13023 で Qwen3.5 は動作するが、`--parallel 2` と 32k プロファイルは
+  不安定。評価は 16k / `--parallel 1`、長文は 262k / `--parallel 1` に固定。
+- 4-bit 重み + Q4/Q8 KV のため、BF16 のモデルカード値とは比較できない。
+- MBPP は 100 問の subset、HumanEval は 1 sample。誤差・分散は未評価。
+- HumanEval/MBPP は公開データであり、学習汚染の可能性がある。
+- 隠しテスト 7 タスクは小規模で、SWE-bench のような標準 agentic 指標ではない。
+- サンドボックスはセキュリティ境界ではない (事故防止用)。

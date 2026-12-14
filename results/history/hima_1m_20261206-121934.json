@@ -1,0 +1,62 @@
+{
+  "env": {
+    "time": "2026-12-06 12:19:33",
+    "platform": "Windows-10-10.0.19045-SP0",
+    "python": "3.12.15",
+    "cpu_count": 8,
+    "cwd": "P:\\AI Program\\AI",
+    "gpu": [
+      {
+        "index": "0",
+        "name": "NVIDIA GeForce RTX 2080 SUPER",
+        "mem_used_mib": 5203,
+        "mem_total_mib": 8192,
+        "util_pct": 88.0,
+        "power_w": 65.84
+      },
+      {
+        "index": "1",
+        "name": "NVIDIA GeForce GTX 1650",
+        "mem_used_mib": 0,
+        "mem_total_mib": 4096,
+        "util_pct": 0.0,
+        "power_w": 4.39
+      }
+    ],
+    "torch": "2.7.1+cu126",
+    "cuda": "12.6",
+    "cuda_available": true,
+    "transformers": "5.26.0"
+  },
+  "mode": "HIMA retrieval (BM25, neighbor expansion) - NOT full attention",
+  "doc_chars": 3700088,
+  "doc_tokens_estimate": 1104482,
+  "chunks": 277,
+  "selected_chunks": [
+    2,
+    3,
+    4,
+    31,
+    32,
+    33,
+    67,
+    68,
+    69,
+    94,
+    95,
+    96,
+    137,
+    138,
+    139,
+    254,
+    255,
+    256
+  ],
+  "answer": "The provided text does not contain information about a vault code.",
+  "exact_match": false,
+  "prompt_tokens": 23027,
+  "elapsed_s": 10.66,
+  "peak_vram_mib": 5201,
+  "name": "hima_1m",
+  "finished_at": "2026-12-06 12:19:34"
+}

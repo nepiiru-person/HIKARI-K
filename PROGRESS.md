@@ -193,10 +193,22 @@
 - **4GBシステムRAM固定なら全モデル不可**（最小Phi-4-miniでもRSS 4.3GB）。
 - 必要ハードと全測定は `docs/12_MULTI_MODEL_TESTS.md`。
 
-### GUI v0.3 (2026-12-14 追加)
+### GUI v0.4 WPF (2026-12-15 追加)
 
-- `src/hikari/gui.py` + `src/hikari/web/` に、Python標準ライブラリのみの
-  ローカルWeb UIを実装（`127.0.0.1:8770`）。
+- HTMLベースのGUIを廃止し、**WPF (.NET 8 / net8.0-windows)** のネイティブGUIへ移行。
+- `desktop/Hikari.Desktop/` に XAML + C#。LM Studio風の3ペイン:
+  - 左: モデル一覧・検索・コンテキスト選択・Load/Eject・RAM/VRAM/GPU/RSS
+  - 中央: Chat / Agent（ツールログ）/ Bench
+  - 右: System Prompt / Temperature / Top P / Max Tokens / モデル詳細
+- `src/hikari/gui.py` は WPF が自動起動する **APIサイドカー専用**（HTML配信を削除）。
+- `scripts/gui.ps1` は `dotnet build` 後に WPF exe を起動。
+- 実機確認: WPFから Qwen3.5-4B 262k を Load → チャット送信
+  （`Hello, I am HIKARI-K.`、12.4 tok/s）→ Eject まで動作。
+- スクリーンショット: `docs/gui.png`。
+
+### GUI v0.3 (2026-12-14、v0.4でWPFに置換)
+
+- 初版は Python標準ライブラリのみのローカルWeb UI（`127.0.0.1:8770`）。
 - 機能: モデル/コンテキスト選択、llama-server起動・停止、チャット、
   エージェントのツールログ実行、ベンチマーク閲覧、RAM/VRAM監視。
 - API: `/api/status`, `/api/profiles`, `/api/server/start|stop`,

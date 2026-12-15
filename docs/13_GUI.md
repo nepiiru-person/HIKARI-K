@@ -1,57 +1,85 @@
-# GUI (local web UI)
+# GUI (WPF desktop app)
 
-![HIKARI GUI](gui.png)
+![HIKARI-K WPF GUI](gui.png)
 
-`python -m hikari.gui` serves a single-page local app on `127.0.0.1:8770`.
-No Electron, no external CDN, no build step: Python stdlib HTTP server + vanilla
-HTML/CSS/JS.
+`desktop/Hikari.Desktop` is a **native WPF (.NET 8, `net8.0-windows`)** desktop
+client styled after LM Studio's three-pane layout. No HTML, no browser, no
+Electron, no external packages.
 
 ## Start
 
 ```powershell
 powershell -File scripts\gui.ps1
-# http://127.0.0.1:8770
+# builds Release once, then launches:
+# desktop\Hikari.Desktop\bin\Release\net8.0-windows\Hikari.Desktop.exe
 ```
 
-`scripts\gui.ps1 -NoOpen` starts without opening the browser.
+Or build/run manually:
 
-## What the GUI does
+```powershell
+dotnet build desktop\Hikari.Desktop\Hikari.Desktop.csproj -c Release
+.\desktop\Hikari.Desktop\bin\Release\net8.0-windows\Hikari.Desktop.exe
+```
 
-- **Model / context selector**: lists `src/hikari/profiles.py` profiles, marks
-  missing GGUF files as unavailable, and lets you choose a context up to the
-  model's native size.
-- **Server lifecycle**: starts the selected profile with the project's low-memory
-  flags (`--load-mode none|mmap`, Q4 KV, `--ctx-checkpoints 0 --cache-ram 0`,
-  `--device CUDA0`, `CUDA_DEVICE_ORDER=PCI_BUS_ID`, `CUDA_VISIBLE_DEVICES=0`),
-  shows loading/up, and stops it with a process-tree kill.
-- **Chat**: OpenAI-compatible `/v1/chat/completions` proxy, Markdown/code rendering,
-  prompt/completion token counts, tok/s, and latency.
-- **Agent**: runs `HikariAgent` on a workspace *inside the project root* and
-  streams every tool step. The agent's test gate and reviewer still apply.
-- **Benchmarks**: reads `results/*.json` (Needle, HumanEval, MBPP, GSM8K,
-  agentic, HIMA, Ornith 163k) and renders the measured values.
-- **Live memory**: RAM, VRAM, GPU utilization/temperature, and llama-server RSS.
+Requirements: .NET SDK 8+ (tested with SDK 10.0.401 / WindowsDesktop 8.0.31) and
+the project's `.venv` (Python sidecar + llama.cpp).
 
-## API
+## Layout (LM Studio-like)
+
+- **Left sidebar**
+  - model search and local model list (quant, context, size, local/loaded/missing)
+  - context-length selector up to the model's native size
+  - **Load Model** / **Eject**
+  - live RAM / VRAM bars, GPU utilization/temp, server RSS, API status
+- **Center**
+  - **Chat**: conversation document with code blocks, streaming status, token and
+    tok/s metadata, Clear/Send, Enter-to-send (Shift+Enter newline)
+  - **Agent**: workspace + task + max steps, live tool/observation trace, summary
+  - **Bench**: cards loaded from `results/*.json`
+- **Right panel**
+  - System Prompt, Temperature, Top P, Max Tokens
+  - Context usage, model details, license/note
+
+## Architecture
+
+```
+Hikari.Desktop.exe (WPF, net8.0-windows)
+        │  HTTP JSON on 127.0.0.1:8770
+        ▼
+hikari.gui  (Python stdlib API sidecar, launched automatically)
+        │  OpenAI-compatible HTTP on 127.0.0.1:8765
+        ▼
+llama-server.exe  (CUDA0 only, Q4 KV, low-memory flags)
+```
+
+- On launch, WPF checks `http://127.0.0.1:8770/`; if no sidecar is running it
+  starts `.venv\Scripts\python.exe -m hikari.gui` with `PYTHONPATH=<root>\src`.
+- On close, WPF calls `/api/server/stop` when it owns a loaded server and then
+  kills its sidecar process tree.
+- The sidecar has **no static HTML routes** anymore; `/` returns only a service
+  descriptor. The web UI files were removed.
+
+## API used by WPF
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/api/status` | server lifecycle + RAM/VRAM/GPU |
-| GET | `/api/profiles` | model profiles and availability |
+| GET | `/` | sidecar ping |
+| GET | `/api/status` | server state + RAM/VRAM/GPU/RSS |
+| GET | `/api/profiles` | model profiles + availability |
 | GET | `/api/benchmarks` | result cards from `results/` |
-| GET | `/api/logs` | server log tail |
+| GET | `/api/logs` | llama-server log tail |
 | POST | `/api/server/start` | `{profile, ctx}` |
 | POST | `/api/server/stop` | stop managed server |
-| POST | `/api/chat` | `{messages, max_tokens, temperature}` |
+| POST | `/api/chat` | chat completion proxy |
 | POST | `/api/agent/start` | `{task, workspace, max_steps}` |
 | GET | `/api/agent/<id>` | live steps/status/summary |
 
 ## Safety / limits
 
-- Binds to **127.0.0.1** only. There is no authentication; do not expose the port.
+- Both services bind **127.0.0.1** only. There is no authentication.
 - Agent workspaces must resolve inside the HIKARI project root.
-- The GUI is a convenience layer; the same scripts and CLI remain the source of
-  truth. A model that does not fit the hardware still fails, and the UI reports
-  the server log/error rather than hiding it.
-- Browser rendering is deliberately dependency-free; if JS is disabled, the API
-  still works with `curl`/PowerShell.
+- A model that does not fit 8GB still fails; the GUI shows the sidecar/server
+  error instead of hiding it.
+- `src/hikari/gui.py` is now only the API sidecar; the WPF client is the GUI.
+- If the sidecar fails to start, run it manually to see its output:
+  `$env:PYTHONPATH="$PWD\src"; .\.venv\Scripts\python.exe -m hikari.gui`

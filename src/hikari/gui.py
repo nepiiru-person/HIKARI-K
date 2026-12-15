@@ -1,4 +1,8 @@
-"""HIKARI GUI: a small local web UI for chat, models, benchmarks and agents."""
+"""HIKARI-K API sidecar for the WPF desktop client (no HTML UI).
+
+The WPF app launches this on 127.0.0.1:8770 and talks to the JSON endpoints:
+status/profiles/benchmarks/logs, server start/stop, chat, agent runs.
+"""
 from __future__ import annotations
 
 import argparse
@@ -8,7 +12,6 @@ import subprocess
 import threading
 import time
 import uuid
-import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
@@ -26,7 +29,6 @@ from .config import BASE_URL, LOGS_DIR, RESULTS_DIR, ROOT
 from .profiles import PROFILES, get_profile
 from .sandbox import Workspace
 
-WEB_DIR = Path(__file__).resolve().parent / "web"
 LLAMA_SERVER = ROOT / "vendor" / "llama" / "llama-server.exe"
 PORT = 8765
 
@@ -364,13 +366,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:  # noqa: N802
         path = urlparse(self.path).path
         if path == "/":
-            return self._file(WEB_DIR / "index.html", "text/html; charset=utf-8")
-        if path.startswith("/static/"):
-            rel = path[len("/static/"):]
-            target = (WEB_DIR / rel).resolve()
-            if WEB_DIR.resolve() not in target.parents and target != WEB_DIR.resolve():
-                return self._error("bad path", 404)
-            return self._file(target)
+            return self._json({"ok": True, "service": "HIKARI-K API sidecar", "ui": "WPF"})
         if path == "/api/status":
             return self._json({"ok": True, "server": MANAGER.status(), "system": system_status(MANAGER)})
         if path == "/api/profiles":
@@ -429,34 +425,15 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(start_agent(task, str(body.get("workspace", "")), steps))
         return self._error("not found", 404)
 
-    def _file(self, path: Path, content_type: str | None = None) -> None:
-        if not path.exists() or not path.is_file():
-            return self._error("not found", 404)
-        data = path.read_bytes()
-        ctype = content_type or {
-            ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8",
-            ".js": "application/javascript; charset=utf-8", ".svg": "image/svg+xml",
-            ".png": "image/png", ".json": "application/json",
-        }.get(path.suffix, "application/octet-stream")
-        self.send_response(200)
-        self.send_header("Content-Type", ctype)
-        self.send_header("Content-Length", str(len(data)))
-        self.end_headers()
-        self.wfile.write(data)
-
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="HIKARI-K local web GUI")
+    ap = argparse.ArgumentParser(description="HIKARI-K API sidecar (used by the WPF client)")
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=8770)
-    ap.add_argument("--open", action="store_true")
     args = ap.parse_args()
     httpd = ThreadingHTTPServer((args.host, args.port), Handler)
     httpd.daemon_threads = True
-    url = f"http://{args.host}:{args.port}"
-    print(f"HIKARI GUI: {url}")
-    if args.open:
-        threading.Timer(1.0, lambda: webbrowser.open(url)).start()
+    print(f"HIKARI API sidecar: http://{args.host}:{args.port}")
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:

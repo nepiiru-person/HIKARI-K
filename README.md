@@ -27,7 +27,7 @@ HIKARI-K は、Apache-2.0 / MIT のオープンウェイトモデルを切り替
 - ワークスペース封じ込め・コマンド許可リスト・タイムアウト付きの自律コーディングエージェント
 - 262k 超のための HIMA (BM25 + 近傍展開の階層メモリ、retrieval)
 - Needle / HumanEval / MBPP / GSM8K / 自作 agentic 7 タスクの再現可能な評価
-- ローカルWeb GUI（チャット、モデル切替、サーバー管理、エージェント実行、ベンチマーク閲覧）
+- WPFデスクトップGUI（LM Studio風3ペイン: チャット、モデル切替、サーバー管理、エージェント実行、ベンチマーク閲覧）
 - ライセンス台帳、環境ハッシュ、試行錯誤の記録
 
 **作っていないもの**
@@ -117,18 +117,25 @@ powershell -File scripts\serve_ornith.ps1 -Ctx 163840
 .\.venv\Scripts\python.exe scripts\run_suite.py humaneval --limit 0 --workers 1
 ```
 
-## GUI
+## GUI (WPF)
 
-![HIKARI-K GUI](docs/gui.png)
+![HIKARI-K WPF GUI](docs/gui.png)
 
 ```powershell
 powershell -File scripts\gui.ps1
-# http://127.0.0.1:8770
+# 初回は dotnet build → desktop\Hikari.Desktop\bin\Release\net8.0-windows\Hikari.Desktop.exe を起動
 ```
 
-ローカルWeb UIで、モデル/コンテキスト選択、サーバー起動・停止、チャット、
-エージェント実行（ツールログ付き）、ベンチマーク閲覧、RAM/VRAM監視ができます。
-Python標準ライブラリ + HTML/CSS/JSのみで、ビルドもCDNも不要です。
+**WPF (.NET 8 / `net8.0-windows`) のネイティブデスクトップアプリ**です。HTML/ブラウザは使いません。
+LM Studio 風の3ペイン構成で、左にモデル一覧・検索・コンテキスト選択・Load/Eject、
+中央にチャット / エージェント / ベンチマーク、右に System Prompt・Temperature・
+Top P・Max Tokens を配置しています。RAM/VRAM/GPU/RSS をライブ表示します。
+
+構成:
+- `desktop/Hikari.Desktop/` — WPF アプリ本体（XAML + C#）
+- `src/hikari/gui.py` — WPF が自動起動するローカルAPIサイドカー（`127.0.0.1:8770`）
+- `scripts/gui.ps1` — ビルド＋起動
+
 詳細は `docs/13_GUI.md`。
 
 ## 実測結果
@@ -170,6 +177,7 @@ Qwen3.5-4B の 262k は、260,166 tokens を 374.5秒で prefill（デスクト�
 
 ## 更新履歴
 
-- **2026-12-14**: **v0.3.0 GUI 追加**。ローカルWeb UI（チャット / モデル切替 / サーバー管理 / エージェント / ベンチマーク / RAM・VRAM監視）。スクリーンショット `docs/gui.png`。
+- **2026-12-15**: **v0.4.0 WPF GUI**。HTMLベースのGUIを廃止し、WPF (.NET 8) のLM Studio風ネイティブUIへ移行。左: モデル一覧/検索/コンテキスト/Load・Eject、中央: チャット/エージェント/ベンチマーク、右: System Prompt/Temperature/Top P/Max Tokens。PythonはAPIサイドカーのみ。
+- **2026-12-14**: **v0.3.0 GUI 追加**（初版はWeb UI、v0.4.0でWPFに置換）。スクリーンショット `docs/gui.png`。
 - **2026-12-14**: プロジェクト名を **HIKARI-K**（262K edition）に正式化。Ornith 9B の 131k / 163k / 262k 特性、マルチモデル検証（Qwen3.8-27B, Gemma4 12B/26B-A4B, Phi-4-mini, DeepSeek-R1-8B）を追記。
 - 2026-12-13: Ornith 1.5 9B / 131k、Qwen4 Q4/Q3 の事前判定、メモリ最適化。

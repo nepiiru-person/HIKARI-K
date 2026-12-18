@@ -23,7 +23,7 @@ import sys
 sys.path.insert(0, str(ROOT / "src"))
 from hikari.profiles import get_profile  # noqa: E402
 
-LLAMA = ROOT / "vendor" / "llama" / "llama-server.exe"
+LLAMA = Path(os.environ.get("HIKARI_LLAMA_SERVER", str(ROOT / "vendor" / "llama" / "llama-server.exe")))
 PORT = 8765
 
 
@@ -55,6 +55,7 @@ def main() -> None:
     ap.add_argument("--ngl", default="")
     ap.add_argument("--prompt-chars", type=int, default=56000)
     ap.add_argument("--max-tokens", type=int, default=64)
+    ap.add_argument("--timeout", type=int, default=1800)
     ap.add_argument("--out", default="")
     args = ap.parse_args()
     profile = get_profile(args.profile)
@@ -136,7 +137,7 @@ def main() -> None:
             "chat_template_kwargs": {"enable_thinking": False},
         }
         t1 = time.time()
-        r = requests.post(f"http://127.0.0.1:{PORT}/v1/chat/completions", json=body, timeout=1800)
+        r = requests.post(f"http://127.0.0.1:{PORT}/v1/chat/completions", json=body, timeout=args.timeout)
         elapsed = time.time() - t1
         stop.set()
         th.join(timeout=2)

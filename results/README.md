@@ -19,6 +19,8 @@
 | `memory_ornith_131k_*.json` | Ornith 9B host RAM / VRAM at 13k/109k/127k tokens |
 | `memory_ornith9b_163k.json` | Ornith 9B 163k: 161,971 tokens, 30.3 tok/s, 7.9GB VRAM |
 | `memory_ornith9b_262k_30k.json` | Ornith 9B 262k auto-fit: 28k, 12.5 tok/s, 6.95GB VRAM |
+| `memory_qwen4_q4_64k.json` | Qwen4-35B-A3B UD-Q4_K_XL at 64k (experiment) |
+| `memory_bonsai_*.json` | Bonsai 2.5 27B Q2_0/PTQ1_0 at 8k/32k/131k |
 | `agentic_ornith_smoke.json` | Ornith 9B agent smoke (bigrepo, csv, lru: 3/3) |
 | `fit_qwen4-*.json` | Qwen4-35B-A3B Q4/Q3 memory preflight (both infeasible on 8+4GB) |
 | `memory_gemma12_*.json` | Gemma4-12B Q4 at 32k/64k/262k-config |

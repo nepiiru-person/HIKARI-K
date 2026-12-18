@@ -1,0 +1,69 @@
+{
+  "mode": "mmap",
+  "profile": "bonsai-25-27b-ptq",
+  "model": "P:\\AI Program\\AI\\models\\bonsai-25-27b\\Ternary-Bonsai-2.5-27B-PTQ1_0.gguf",
+  "ctx": 131072,
+  "prompt_chars": 540000,
+  "before": {
+    "system_used_gb": 6.14,
+    "system_available_gb": 10.74,
+    "vram": [
+      {
+        "index": "0",
+        "used_mib": 6401,
+        "total_mib": 8192
+      },
+      {
+        "index": "1",
+        "used_mib": 956,
+        "total_mib": 4096
+      }
+    ]
+  },
+  "after_load": {
+    "rss_mb": 6958.3,
+    "private_mb": 8416.2,
+    "vms_mb": 8416.2,
+    "system_used_gb": 13.12,
+    "system_available_gb": 3.76,
+    "vram": [
+      {
+        "index": "0",
+        "used_mib": 6409,
+        "total_mib": 8192
+      },
+      {
+        "index": "1",
+        "used_mib": 970,
+        "total_mib": 4096
+      }
+    ],
+    "load_s": 6.6
+  },
+  "peak": {
+    "rss_mb": 7081.5,
+    "private_mb": 8562.8,
+    "system_used_gb": 13.83,
+    "vram": [
+      {
+        "index": "0",
+        "used_mib": 6409,
+        "total_mib": 8192
+      },
+      {
+        "index": "1",
+        "used_mib": 970,
+        "total_mib": 4096
+      }
+    ]
+  },
+  "request": {
+    "prompt_tokens": 130821,
+    "completion_tokens": 64,
+    "elapsed_s": 1070.13,
+    "status": 200,
+    "prefill_tok_s": 128.95,
+    "decode_tok_s": 1.14,
+    "decode_tokens": 64
+  }
+}

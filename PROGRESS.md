@@ -207,6 +207,21 @@
   - 全KVをVRAMに置く高速構成は約4万（表示あり）〜10万（表示なし）。
 - 詳細: `docs/14_QWEN4_BONSAI_CONTEXT.md`。
 
+### Qwen4 / Bonsai 実測 2026-12-18 (2)
+
+- Bonsai 2.5 27B:
+  - Q2_0 (7.67GB) 8k: prefill 138.9 / decode 6.60 tok/s, RSS 6.52GB。
+  - Q2_0 32k: prefill 61.5 / decode 5.61 tok/s, RSS 8.46GB（6GB超過）。
+  - **PTQ1_0 (5.99GB, PrismML fork) 131k Q4 KV**: 130,821 tokens、
+    prefill **128.95 tok/s**（約17分）、decode **1.14 tok/s**、
+    VRAM 6,409 MiB、RSS 7.08GB（6GB超過）。完走。
+  - PTQ1_0 8k: prefill 498 / decode 46.9 tok/s。
+- Qwen4-35B-A3B UD-Q4_K_XL: 64k/128k 実験。ubatch最適化で prefill が
+  9.5→約50 tok/s に改善。64k（実入力56,484）は完走: prefill 46.45 tok/s、
+  decode 1.80 tok/s、VRAM 5,530 MiB、RSS 11.47GB（6GB超過）。128kは測定中。
+  詳細は `docs/15_QWEN4_BONSAI_EXPERIMENTS.md`。
+- 詳細: `docs/15_QWEN4_BONSAI_EXPERIMENTS.md`。
+
 ### GUI v0.4 WPF (2026-12-15 追加)
 
 - HTMLベースのGUIを廃止し、**WPF (.NET 8 / net8.0-windows)** のネイティブGUIへ移行。

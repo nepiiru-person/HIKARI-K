@@ -193,6 +193,20 @@
 - **4GBシステムRAM固定なら全モデル不可**（最小Phi-4-miniでもRSS 4.3GB）。
 - 必要ハードと全測定は `docs/12_MULTI_MODEL_TESTS.md`。
 
+### コンテキスト容量調査 2026-12-18
+
+- 条件: RTX 2080 SUPER 8GB、RAM 6GB、SSD無制限。
+- Qwen4-35B-A3B: Unsloth UD-Q2/Q3/Q4_K_XL の GGUF shard1 ヘッダをRange取得し解析。
+  - 非エキスパート: Q2 2.43GB / Q3 2.76GB / Q4 2.76GB
+  - エキスパート: 13.72 / 16.59 / 21.94GB、Engram別シャード 11.52GB。
+  - Q4 KV (5.625KiB/token) で最大: Q2 約93万、Q3/Q4 約87万（表示を1650へ）。
+    埋め込み/出力CPU offloadでQ2は1,048,576、Q3/Q4は約1M（ギリギリ）。
+  - 262k/512kは全量子化で容量内。SSDストリーミングの速度は別問題（常用32k〜131k）。
+- Ternary Bonsai 2.5 27B: 三値 5.93GB(PTQ1_0)/7.67GB(Q2_0)、KV 64KiB/token FP16。
+  - Q4 KVで native上限 **262,144**（KV 4.5GiBをRAMへ）。Q8で約160k、FP16で約80k。
+  - 全KVをVRAMに置く高速構成は約4万（表示あり）〜10万（表示なし）。
+- 詳細: `docs/14_QWEN4_BONSAI_CONTEXT.md`。
+
 ### GUI v0.4 WPF (2026-12-15 追加)
 
 - HTMLベースのGUIを廃止し、**WPF (.NET 8 / net8.0-windows)** のネイティブGUIへ移行。

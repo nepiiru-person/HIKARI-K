@@ -74,6 +74,13 @@ Ornith 1.5 9B は 9B dense・Qwen3.5 ハイブリッド（24 GDN + 8 full attent
 **163k は 30 tok/s で実用。262k は全層GPUでは載らず、auto-fitでも 8〜10 tok/s 程度**（15+ は不可）。  
 **4GBシステムRAM制約でも 163k は RSS 1.33GB で成立**します（VRAMは7.91GBでギリギリ）。
 
+### コンテキスト容量調査 (2026-12-18)
+
+8GB VRAM / システムRAM 6GB / SSD無制限での **Qwen4-35B-A3B (Q2/Q3/Q4)** と
+**Ternary Bonsai 2.5 27B** の最大コンテキストを、GGUFヘッダの実サイズとKV式から算出。
+Qwen4 は Q2で約93万、Q3/Q4で約87万token（最適化で1M）、BonsaiはQ4 KVでnative上限の
+262,144 token。詳細は `docs/14_QWEN4_BONSAI_CONTEXT.md`。
+
 ### マルチモデル検証 (2026-12-13)
 
 | モデル | 実測点 | decode | 判定 |

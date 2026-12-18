@@ -1,5 +1,9 @@
 # 実験ログ: Qwen4-35B-A3B (64k/128k) と Bonsai 2.5 27B (131k, Q4 KV)
 
+> 追記（2026-12-18）: 64k Q4_K_XL は遅すぎたため、`docs/16_QWEN4_100K_SPEED.md` で
+> NTFS圧縮解除・b13435・Q2/IQ2量子化・MoEキャッシュ最適化を実施。
+> IQ2_XXS + cache3072 で 100k（100,439 tokens）decode 22.48 tok/s を達成（ただしRAM15.6GB使用）。
+
 日付: 2026-12-18 / 機材: RTX 2080 SUPER 8GB + i3-12100F + 15.72GB RAM
 （注: 本来の目標はシステムRAM 6GB。このマシンは15.7GBあるため、6GB制限は
 プロセスRSSで近似する。RSSが6GBを超えた計測は「6GB制限では未達」と扱う）

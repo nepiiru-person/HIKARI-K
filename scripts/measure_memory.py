@@ -56,23 +56,29 @@ def main() -> None:
     ap.add_argument("--prompt-chars", type=int, default=56000)
     ap.add_argument("--max-tokens", type=int, default=64)
     ap.add_argument("--timeout", type=int, default=1800)
+    ap.add_argument("--load-timeout", type=int, default=120)
+    ap.add_argument("--threads", type=int, default=4)
+    ap.add_argument("--extra", action="append", default=[], help="additional llama-server args (space-separated)")
     ap.add_argument("--out", default="")
     args = ap.parse_args()
     profile = get_profile(args.profile)
     ctx = args.ctx or profile.ctx
 
     before = psutil.virtual_memory()
+    before_vram = vram()
     cmd = [
         str(LLAMA), "-m", str(profile.gguf), "--host", "127.0.0.1", "--port", str(PORT),
         "--ctx-size", str(ctx), "-ngl", args.ngl or profile.ngl, "--device", "CUDA0",
         "--flash-attn", "on", "--cache-type-k", profile.kv, "--cache-type-v", profile.kv,
         "--batch-size", str(profile.batch), "--ubatch-size", str(profile.ubatch),
-        "--threads", "4",
+        "--threads", str(args.threads),
         "--parallel", str(profile.parallel), "--ctx-checkpoints", str(profile.checkpoints),
         "--cache-ram", str(profile.cache_ram),
         "--jinja", "--metrics", "--no-webui",
         *profile.extra,
     ]
+    for extra in args.extra:
+        cmd.extend(extra.split())
     if args.mode == "no-mmap" and profile.load_mode:
         cmd.extend(["--load-mode", profile.load_mode])
     logs = ROOT / "logs"
@@ -83,7 +89,7 @@ def main() -> None:
     t0 = time.time()
     proc = subprocess.Popen(cmd, cwd=ROOT, stdout=out, stderr=err, env=env)
     try:
-        for _ in range(120):
+        for _ in range(args.load_timeout):
             try:
                 if requests.get(f"http://127.0.0.1:{PORT}/health", timeout=2).status_code == 200:
                     break
@@ -109,7 +115,8 @@ def main() -> None:
         print("after_load", json.dumps(after_load), flush=True)
 
         peak = {"rss_mb": after_load["rss_mb"], "private_mb": after_load["private_mb"],
-                "system_used_gb": after_load["system_used_gb"], "vram": after_load["vram"]}
+                "system_used_gb": after_load["system_used_gb"],
+                "vram": [dict(g) for g in after_load["vram"]]}
         stop = threading.Event()
 
         def watch() -> None:
@@ -120,7 +127,9 @@ def main() -> None:
                     peak["private_mb"] = max(peak["private_mb"], round(m.private / 1e6, 1))
                     peak["system_used_gb"] = max(peak["system_used_gb"], round(psutil.virtual_memory().used / 1e9, 2))
                     for g in vram():
-                        peak["vram"][0]["used_mib"] = max(peak["vram"][0]["used_mib"], g["used_mib"])
+                        for pg in peak["vram"]:
+                            if pg["index"] == g["index"]:
+                                pg["used_mib"] = max(pg["used_mib"], g["used_mib"])
                 except Exception:
                     break
                 time.sleep(0.5)
@@ -156,7 +165,7 @@ def main() -> None:
             "model": str(profile.gguf),
             "ctx": ctx,
             "prompt_chars": args.prompt_chars,
-            "before": {"system_used_gb": round(before.used / 1e9, 2), "system_available_gb": round(before.available / 1e9, 2), "vram": vram()},
+            "before": {"system_used_gb": round(before.used / 1e9, 2), "system_available_gb": round(before.available / 1e9, 2), "vram": before_vram},
             "after_load": after_load,
             "peak": peak,
             "request": {

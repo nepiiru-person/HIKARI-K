@@ -216,11 +216,15 @@
     prefill **128.95 tok/s**（約17分）、decode **1.14 tok/s**、
     VRAM 6,409 MiB、RSS 7.08GB（6GB超過）。完走。
   - PTQ1_0 8k: prefill 498 / decode 46.9 tok/s。
-- Qwen4-35B-A3B UD-Q4_K_XL: 64k/128k 実験。ubatch最適化で prefill が
-  9.5→約50 tok/s に改善。64k（実入力56,484）は完走: prefill 46.45 tok/s、
-  decode 1.80 tok/s、VRAM 5,530 MiB、RSS 11.47GB（6GB超過）。128kは測定中。
+- Qwen4-35B-A3B UD-Q4_K_XL: 64k（実入力56,484）は完走: prefill 46.45 tok/s、
+  decode 1.80 tok/s、VRAM 5,530 MiB、RSS 11.47GB（6GB超過）。128k Q4は長時間のため未実施。
   詳細は `docs/15_QWEN4_BONSAI_EXPERIMENTS.md`。
-- 詳細: `docs/15_QWEN4_BONSAI_EXPERIMENTS.md`。
+- Qwen4-35B-A3B 100k 高速化（2026-12-18）:
+  NTFS圧縮解除 + llama.cpp b13435 + MoEキャッシュ3072MiB で 100k（約100,440 tokens）を実測。
+  - **UD-IQ2_XXS**: prefill 672.34 tok/s / decode **22.48 tok/s**、VRAM 7,460 MiB、RSS peak 6.81GB。
+  - **UD-Q2_K_XL**: prefill 577.12 tok/s / decode **15.62 tok/s**、VRAM 7,783 MiB、RSS peak 7.12GB。
+  - システムRAM peak 15.64〜16.32GB（16GB機のページキャッシュ依存）。6GB RAM制約では未再現。
+  詳細は `docs/16_QWEN4_100K_SPEED.md`。
 
 ### GUI v0.4 WPF (2026-12-15 追加)
 

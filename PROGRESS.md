@@ -228,7 +228,11 @@
 
 ### 低RAMアーキテクチャ設計 (2026-12-19)
 
-- システムRAM最大7GB（目標5〜7GB）のための新設計 `docs/22_LOW_RAM_ARCHITECTURE.md` を作成。
+- 予算確定: **モデル＋サーバーで目標6GB・最大7GB**、**150kコンテキスト（ctx 163,840）**を目標に
+  設計書 `docs/22_LOW_RAM_ARCHITECTURE.md` を改訂（初版は5〜7GB/128k目標）。
+  - 150k KV Q4_0 = 約0.9GiB（ctx163,840）。プロンプト約619,000文字。
+  - モデル＋サーバー目標: 通常2.5〜4GB、ピーク≤6GB、最大7GB。OS/常駐は専用最小環境で1〜1.5GB。
+  - 150k・RAM≤6GBでの性能目標: decode ≥10 tok/s（できれば13〜15+）、prefill ≥250〜300 tok/s（概算）。
   - 現状: Qwen4満杯時 system 15.5〜16.0GB、RSS 7.7〜7.9GB。ロード前からOS/常駐アプリで7.6〜9.3GB。
   - 追加検証: `--no-repack`・`LLAMA_MOE_CACHE_DIRECT_IO=1 + --load-mode mmap --no-host` は
     RAM削減効果なし（DirectIO満杯: RSS 7.67GB / system 15.88GB / decode 14.89）。

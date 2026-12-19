@@ -24,7 +24,7 @@ sys.path.insert(0, str(ROOT / "src"))
 from hikari.profiles import get_profile  # noqa: E402
 
 LLAMA = Path(os.environ.get("HIKARI_LLAMA_SERVER", str(ROOT / "vendor" / "llama" / "llama-server.exe")))
-PORT = 8765
+PORT = int(os.environ.get("HIKARI_LLAMA_PORT", "8765"))
 
 
 def vram() -> list[dict]:
@@ -57,17 +57,21 @@ def main() -> None:
     ap.add_argument("--max-tokens", type=int, default=64)
     ap.add_argument("--timeout", type=int, default=1800)
     ap.add_argument("--load-timeout", type=int, default=120)
+    ap.add_argument("--port", type=int, default=PORT)
     ap.add_argument("--threads", type=int, default=4)
     ap.add_argument("--extra", action="append", default=[], help="additional llama-server args (space-separated)")
     ap.add_argument("--out", default="")
     args = ap.parse_args()
     profile = get_profile(args.profile)
     ctx = args.ctx or profile.ctx
+    port = args.port
+    if not (1 <= port <= 65535):
+        raise SystemExit("--port must be 1..65535")
 
     before = psutil.virtual_memory()
     before_vram = vram()
     cmd = [
-        str(LLAMA), "-m", str(profile.gguf), "--host", "127.0.0.1", "--port", str(PORT),
+        str(LLAMA), "-m", str(profile.gguf), "--host", "127.0.0.1", "--port", str(port),
         "--ctx-size", str(ctx), "-ngl", args.ngl or profile.ngl, "--device", "CUDA0",
         "--flash-attn", "on", "--cache-type-k", profile.kv, "--cache-type-v", profile.kv,
         "--batch-size", str(profile.batch), "--ubatch-size", str(profile.ubatch),
@@ -91,7 +95,7 @@ def main() -> None:
     try:
         for _ in range(args.load_timeout):
             try:
-                if requests.get(f"http://127.0.0.1:{PORT}/health", timeout=2).status_code == 200:
+                if requests.get(f"http://127.0.0.1:{port}/health", timeout=2).status_code == 200:
                     break
             except Exception:
                 pass
@@ -146,7 +150,7 @@ def main() -> None:
             "chat_template_kwargs": {"enable_thinking": False},
         }
         t1 = time.time()
-        r = requests.post(f"http://127.0.0.1:{PORT}/v1/chat/completions", json=body, timeout=args.timeout)
+        r = requests.post(f"http://127.0.0.1:{port}/v1/chat/completions", json=body, timeout=args.timeout)
         elapsed = time.time() - t1
         stop.set()
         th.join(timeout=2)

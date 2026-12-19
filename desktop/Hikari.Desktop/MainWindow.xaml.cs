@@ -151,15 +151,15 @@ public partial class MainWindow : Window
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
-        SidecarText.Text = "API: starting sidecar…";
+        SidecarText.Text = $"API: starting :{Sidecar.GuiPort} / llama :{Sidecar.LlamaPort}…";
         _sidecarReady = await _sidecar.EnsureAsync();
         if (!_sidecarReady)
         {
-            SidecarText.Text = "API: failed to start";
-            SidebarNotice.Text = "Could not start the Python sidecar. Run from the project folder with .venv ready.";
+            SidecarText.Text = $"API: failed to start on :{Sidecar.GuiPort}";
+            SidebarNotice.Text = $"Could not start the Python sidecar (port {Sidecar.GuiPort}). Check that the port is free and .venv is ready.";
             return;
         }
-        SidecarText.Text = "API: ready · WPF native UI";
+        SidecarText.Text = $"API: :{Sidecar.GuiPort} · llama :{Sidecar.LlamaPort}";
         await LoadProfilesAsync();
         await RefreshStatusAsync();
         await LoadBenchmarksAsync();

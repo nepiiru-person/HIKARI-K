@@ -25,7 +25,7 @@ from hikari.profiles import get_profile  # noqa: E402
 LLAMA = ROOT / "vendor" / "llama" / "llama-server.exe"
 PROFILE = get_profile(os.environ.get("HIKARI_PROFILE", "qwen35-4b"))
 MODEL = PROFILE.gguf
-PORT = 8765
+PORT = int(os.environ.get("HIKARI_LLAMA_PORT", "8765"))
 CTX = int(os.environ.get("HIKARI_SUITE_CTX", str(PROFILE.ctx)))
 KV = os.environ.get("HIKARI_SUITE_KV", PROFILE.kv)
 BATCH = int(os.environ.get("HIKARI_SUITE_BATCH", str(PROFILE.batch)))
@@ -90,6 +90,8 @@ def main() -> int:
         print(f"server ready (ctx={CTX}, pid={proc.pid}); running {suite}", flush=True)
         env2 = {**env, "PYTHONPATH": str(ROOT / "src"), "HF_HOME": str(ROOT / "datasets" / "hf_cache")}
         env2.setdefault("HIKARI_CTX", str(CTX))
+        env2.setdefault("HIKARI_BASE_URL", f"http://127.0.0.1:{PORT}")
+        env2.setdefault("HIKARI_LLAMA_PORT", str(PORT))
         rc = subprocess.call([sys.executable, "-u", "-m", f"hikari.bench.{suite}", *extra], cwd=ROOT, env=env2)
         return rc
     finally:

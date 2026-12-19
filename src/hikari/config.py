@@ -15,7 +15,19 @@ BENCH_DIR = ROOT / "benchmarks"
 MODEL_GGUF = MODELS_DIR / "qwen35-4b" / "Qwen3.5-4B-Q4_K_M.gguf"
 LLAMA_SERVER = ROOT / "vendor" / "llama" / "llama-server.exe"
 
-BASE_URL = os.environ.get("HIKARI_BASE_URL", "http://127.0.0.1:8765")
+def _port_env(name: str, default: int) -> int:
+    raw = os.environ.get(name, "").strip()
+    try:
+        value = int(raw)
+    except ValueError:
+        return default
+    return value if 1 <= value <= 65535 else default
+
+
+LLAMA_PORT = _port_env("HIKARI_LLAMA_PORT", 8765)
+GUI_PORT = _port_env("HIKARI_GUI_PORT", 8770)
+
+BASE_URL = os.environ.get("HIKARI_BASE_URL", f"http://127.0.0.1:{LLAMA_PORT}")
 MODEL_NAME = os.environ.get("HIKARI_MODEL", "qwen3.5-4b")
 CTX_SIZE = int(os.environ.get("HIKARI_CTX", "262144"))
 

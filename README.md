@@ -133,8 +133,14 @@ powershell -File scripts\serve_ornith.ps1 -Ctx 163840
 ![HIKARI-K WPF GUI](docs/gui.png)
 
 ```powershell
+# GUI起動（初回は自動ビルド。API 8770 / llama 8765 が既定）
 powershell -File scripts\gui.ps1
-# 初回は dotnet build → desktop\Hikari.Desktop\bin\Release\net8.0-windows\Hikari.Desktop.exe を起動
+powershell -File scripts\gui.ps1 -Port 8780 -LlamaPort 8766
+
+# 単体サーバーのポート変更
+powershell -File scripts\serve.ps1 -Port 8766
+# クライアント側は HIKARI_BASE_URL か HIKARI_LLAMA_PORT で接続先を指定
+$env:HIKARI_BASE_URL = "http://127.0.0.1:8766"
 ```
 
 **WPF (.NET 8 / `net8.0-windows`) のネイティブデスクトップアプリ**です。HTML/ブラウザは使いません。
@@ -145,7 +151,7 @@ Top P・Max Tokens を配置しています。RAM/VRAM/GPU/RSS をライブ表�
 
 構成:
 - `desktop/Hikari.Desktop/` — WPF アプリ本体（XAML + C#）
-- `src/hikari/gui.py` — WPF が自動起動するローカルAPIサイドカー（`127.0.0.1:8770`）
+- `src/hikari/gui.py` — WPF が自動起動するローカルAPIサイドカー（既定 `127.0.0.1:8770`、`--port`/`HIKARI_GUI_PORT` で変更可）
 - `scripts/gui.ps1` — ビルド＋起動
 
 詳細は `docs/13_GUI.md`。

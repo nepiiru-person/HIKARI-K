@@ -1,7 +1,8 @@
 """HIKARI-K API sidecar for the WPF desktop client (no HTML UI).
 
-The WPF app launches this on 127.0.0.1:8770 and talks to the JSON endpoints:
-status/profiles/benchmarks/logs, server start/stop, chat, agent runs.
+The WPF app launches this on 127.0.0.1:8770 (or --port / HIKARI_GUI_PORT)
+and talks to the JSON endpoints: status/profiles/benchmarks/logs,
+server start/stop, model download/delete, chat, agent runs.
 """
 from __future__ import annotations
 
@@ -25,7 +26,7 @@ except Exception:  # noqa: BLE001
 
 from .agent import HikariAgent
 from .client import LlamaClient
-from .config import BASE_URL, LOGS_DIR, RESULTS_DIR, ROOT
+from .config import GUI_PORT, LLAMA_PORT, LOGS_DIR, RESULTS_DIR, ROOT
 from .model_store import (
     catalog_entry,
     delete_model,
@@ -53,14 +54,15 @@ def _default_llama_server() -> Path:
 
 
 LLAMA_SERVER = _default_llama_server()
-PORT = 8765
 
 
 # ---------------------------------------------------------------------------
 # llama-server lifecycle
 # ---------------------------------------------------------------------------
 class ServerManager:
-    def __init__(self) -> None:
+    def __init__(self, port: int = LLAMA_PORT) -> None:
+        self.port = port
+        self.base_url = f"http://127.0.0.1:{port}"
         self.proc: subprocess.Popen | None = None
         self.profile_name = ""
         self.ctx = 0
@@ -72,20 +74,20 @@ class ServerManager:
 
     def healthy(self) -> bool:
         try:
-            return requests.get(f"{BASE_URL}/health", timeout=2).status_code == 200
+            return requests.get(f"{self.base_url}/health", timeout=2).status_code == 200
         except Exception:
             return False
 
     def props(self) -> dict:
         try:
-            return requests.get(f"{BASE_URL}/props", timeout=3).json()
+            return requests.get(f"{self.base_url}/props", timeout=3).json()
         except Exception:
             return {}
 
     def _args(self, profile, ctx: int) -> list[str]:
         args = [
             str(LLAMA_SERVER), "-m", str(profile.gguf),
-            "--host", "127.0.0.1", "--port", str(PORT),
+            "--host", "127.0.0.1", "--port", str(self.port),
             "--ctx-size", str(ctx), "-ngl", str(profile.ngl),
             "--device", "CUDA0", "--flash-attn", "on",
             "--cache-type-k", profile.kv, "--cache-type-v", profile.kv,
@@ -317,11 +319,11 @@ AGENT_RUNS: dict[str, dict] = {}
 AGENT_LOCK = threading.Lock()
 
 
-def _agent_worker(run_id: str, task: str, workspace: Path, max_steps: int) -> None:
+def _agent_worker(run_id: str, task: str, workspace: Path, max_steps: int, base_url: str) -> None:
     run = AGENT_RUNS[run_id]
     try:
         agent = HikariAgent(
-            LlamaClient(timeout=1200), Workspace(workspace),
+            LlamaClient(base_url=base_url, timeout=1200), Workspace(workspace),
             max_steps=max_steps, max_tokens_per_step=700,
             on_step=lambda s: run["steps"].append(s.__dict__),
         )
@@ -351,7 +353,9 @@ def start_agent(task: str, workspace_text: str, max_steps: int) -> dict:
     }
     with AGENT_LOCK:
         AGENT_RUNS[rid] = run
-    threading.Thread(target=_agent_worker, args=(rid, task, path, max_steps), daemon=True).start()
+    threading.Thread(
+        target=_agent_worker, args=(rid, task, path, max_steps, MANAGER.base_url), daemon=True
+    ).start()
     return {"ok": True, "id": rid}
 
 
@@ -398,6 +402,8 @@ class Handler(BaseHTTPRequestHandler):
                 "server": MANAGER.status(),
                 "system": system_status(MANAGER),
                 "download": download_snapshot(),
+                "llama_port": MANAGER.port,
+                "llama_base_url": MANAGER.base_url,
             })
         if path == "/api/profiles":
             return self._json({"ok": True, "profiles": profiles_payload()})
@@ -444,7 +450,7 @@ class Handler(BaseHTTPRequestHandler):
             max_tokens = max(1, min(int(body.get("max_tokens", 768)), 8192))
             temperature = max(0.0, min(float(body.get("temperature", 0.2)), 2.0))
             try:
-                res = LlamaClient(timeout=1200).chat(
+                res = LlamaClient(base_url=MANAGER.base_url, timeout=1200).chat(
                     messages, max_tokens=max_tokens, temperature=temperature,
                     enable_thinking=bool(body.get("enable_thinking", False)),
                 )
@@ -468,13 +474,22 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main() -> None:
+    global MANAGER
     ap = argparse.ArgumentParser(description="HIKARI-K API sidecar (used by the WPF client)")
     ap.add_argument("--host", default="127.0.0.1")
-    ap.add_argument("--port", type=int, default=8770)
+    ap.add_argument("--port", type=int, default=GUI_PORT, help="GUI API sidecar port (default: HIKARI_GUI_PORT or 8770)")
+    ap.add_argument("--llama-port", type=int, default=LLAMA_PORT, help="llama-server port to launch (default: HIKARI_LLAMA_PORT or 8765)")
     args = ap.parse_args()
+    for label, value in (("--port", args.port), ("--llama-port", args.llama_port)):
+        if not (1 <= value <= 65535):
+            ap.error(f"{label} must be 1..65535")
+    MANAGER = ServerManager(args.llama_port)
     httpd = ThreadingHTTPServer((args.host, args.port), Handler)
     httpd.daemon_threads = True
-    print(f"HIKARI API sidecar: http://{args.host}:{args.port}")
+    print(
+        f"HIKARI API sidecar: http://{args.host}:{args.port} "
+        f"(llama-server port {args.llama_port})"
+    )
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:

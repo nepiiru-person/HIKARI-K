@@ -7,7 +7,9 @@ namespace Hikari.Desktop;
 /// <summary>Starts the local Python API sidecar if it is not already running.</summary>
 public sealed class Sidecar
 {
-    public const string BaseUrl = "http://127.0.0.1:8770";
+    public static int GuiPort { get; private set; } = 8770;
+    public static int LlamaPort { get; private set; } = 8765;
+    public static string BaseUrl => $"http://127.0.0.1:{GuiPort}";
     private Process? _proc;
     public bool Owned { get; private set; }
     public string? Root { get; private set; }
@@ -15,6 +17,34 @@ public sealed class Sidecar
     {
         Timeout = TimeSpan.FromSeconds(1.5),
     };
+
+    static Sidecar()
+    {
+        var args = Environment.GetCommandLineArgs();
+        GuiPort = ParsePortOption(args, "--gui-port") ?? ParsePortOption(args, "--port")
+                  ?? ParsePortEnv("HIKARI_GUI_PORT") ?? 8770;
+        LlamaPort = ParsePortOption(args, "--llama-port")
+                    ?? ParsePortEnv("HIKARI_LLAMA_PORT") ?? 8765;
+    }
+
+    private static int? ParsePortOption(string[] args, string name)
+    {
+        for (int i = 0; i < args.Length; i++)
+        {
+            string arg = args[i];
+            string? raw = null;
+            if (arg == name && i + 1 < args.Length) raw = args[i + 1];
+            else if (arg.StartsWith(name + "=", StringComparison.OrdinalIgnoreCase)) raw = arg[(name.Length + 1)..];
+            if (raw != null && int.TryParse(raw, out int value) && value is >= 1 and <= 65535) return value;
+        }
+        return null;
+    }
+
+    private static int? ParsePortEnv(string name)
+    {
+        string? raw = Environment.GetEnvironmentVariable(name);
+        return int.TryParse(raw, out int value) && value is >= 1 and <= 65535 ? value : null;
+    }
 
     public static async Task<bool> PingAsync()
     {
@@ -39,7 +69,7 @@ public sealed class Sidecar
         var psi = new ProcessStartInfo
         {
             FileName = py,
-            Arguments = "-m hikari.gui --host 127.0.0.1 --port 8770",
+            Arguments = $"-m hikari.gui --host 127.0.0.1 --port {GuiPort} --llama-port {LlamaPort}",
             WorkingDirectory = Root,
             UseShellExecute = false,
             CreateNoWindow = true,

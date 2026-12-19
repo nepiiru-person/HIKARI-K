@@ -78,6 +78,31 @@ llama-server.exe  (CUDA0 only, Q4 KV, low-memory flags)
 | POST | `/api/agent/start` | `{task, workspace, max_steps}` |
 | GET | `/api/agent/<id>` | live steps/status/summary |
 
+## Ports
+
+Defaults: **WPF API sidecar = 8770**, **llama-server = 8765**. Both are configurable.
+
+```powershell
+# GUI: change both ports (args / env are also supported)
+powershell -File scripts\gui.ps1 -Port 8780 -LlamaPort 8766
+# Direct exe: --gui-port (alias --port), --llama-port
+# Env: HIKARI_GUI_PORT, HIKARI_LLAMA_PORT
+
+# Sidecar directly
+.\.venv\Scripts\python.exe -m hikari.gui --port 8780 --llama-port 8766
+
+# Standalone llama-server scripts
+powershell -File scripts\serve.ps1 -Port 8766
+powershell -File scripts\serve_ornith.ps1 -Port 8766
+# Eval/CLI clients follow HIKARI_BASE_URL or HIKARI_LLAMA_PORT:
+$env:HIKARI_BASE_URL = "http://127.0.0.1:8766"
+```
+
+- `measure_memory.py` accepts `--port` (default: `HIKARI_LLAMA_PORT` or 8765).
+- `run_suite.py` uses `HIKARI_LLAMA_PORT` and passes `HIKARI_BASE_URL` to benchmark children.
+- `eval_all.ps1` accepts `-Port` and sets `HIKARI_BASE_URL` for the benchmark run.
+- The sidebar footer shows the active ports (`API: :<port> · llama :<port>`).
+
 ## Safety / limits
 
 - Both services bind **127.0.0.1** only. There is no authentication.

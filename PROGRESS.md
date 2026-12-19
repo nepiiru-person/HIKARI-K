@@ -226,6 +226,14 @@
   - システムRAM peak 15.64〜16.32GB（16GB機のページキャッシュ依存）。6GB RAM制約では未再現。
   詳細は `docs/16_QWEN4_100K_SPEED.md`。
 
+- ポート指定対応 (2026-12-19):
+  - GUI API sidecar（既定8770）と llama-server（既定8765）を指定可能に。
+    `gui.ps1 -Port 8780 -LlamaPort 8766`、exe の `--gui-port`/`--port`・`--llama-port`、
+    環境変数 `HIKARI_GUI_PORT`・`HIKARI_LLAMA_PORT`、`hikari.gui --port --llama-port`。
+  - `serve*.ps1` に `-Port`、`measure_memory.py` に `--port`、`run_suite.py` は
+    `HIKARI_LLAMA_PORT`/`HIKARI_BASE_URL` に対応。CLI クライアントは `HIKARI_BASE_URL`。
+  - 詳細: `docs/13_GUI.md`。
+
 ### モデル管理・整理 (2026-12-19)
 
 - Qwen4 の Q4_K_XL 本体（24.72GB, 64k実測用で低速）と MTP（1.09GB, 不採用）を削除し、

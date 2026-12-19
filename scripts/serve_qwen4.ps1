@@ -5,11 +5,13 @@ param(
     [ValidateSet("Q4", "Q3")]
     [string]$Quant = "Q4",
     [int]$Ctx = 131072,
+    [int]$Port = 0,
     [switch]$Force
 )
 $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $PSScriptRoot
 Set-Location $Root
+if ($Port -le 0) { $Port = if ($env:HIKARI_LLAMA_PORT) { [int]$env:HIKARI_LLAMA_PORT } else { 8765 } }
 $env:CUDA_DEVICE_ORDER = "PCI_BUS_ID"
 $env:CUDA_VISIBLE_DEVICES = "0"
 
@@ -31,7 +33,7 @@ if ($LASTEXITCODE -ne 0 -and -not $Force) {
 
 $args = @(
     "-m", $model,
-    "--host", "127.0.0.1", "--port", "8765",
+    "--host", "127.0.0.1", "--port", "$Port",
     "--ctx-size", "$Ctx",
     "-ngl", "99",
     "--device", "CUDA0",
@@ -52,4 +54,4 @@ $p = Start-Process -FilePath ".\vendor\llama\llama-server.exe" -ArgumentList $ar
     -RedirectStandardOutput "logs\server_qwen4.out.log" -RedirectStandardError "logs\server_qwen4.err.log" `
     -PassThru -WindowStyle Hidden
 $p.Id | Out-File -Encoding ascii logs\server.pid
-Write-Host "Qwen4 $Quant PID $($p.Id), ctx=$Ctx"
+Write-Host "Qwen4 $Quant PID $($p.Id), ctx=$Ctx, port=$Port"

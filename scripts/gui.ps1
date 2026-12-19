@@ -1,5 +1,9 @@
 # Build (if needed) and start the HIKARI-K WPF desktop GUI.
-param([switch]$Rebuild)
+param(
+    [switch]$Rebuild,
+    [int]$Port = 0,
+    [int]$LlamaPort = 0
+)
 $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $PSScriptRoot
 Set-Location $Root
@@ -9,5 +13,14 @@ if ($Rebuild -or -not (Test-Path $exe)) {
     dotnet build "desktop\Hikari.Desktop\Hikari.Desktop.csproj" -c Release --nologo | Out-Host
     if ($LASTEXITCODE -ne 0) { throw "dotnet build failed" }
 }
-Start-Process -FilePath $exe -WorkingDirectory $Root
-Write-Host "HIKARI-K WPF GUI started."
+$argList = @()
+if ($Port -gt 0) { $argList += "--gui-port"; $argList += "$Port" }
+if ($LlamaPort -gt 0) { $argList += "--llama-port"; $argList += "$LlamaPort" }
+if ($argList.Count -gt 0) {
+    Start-Process -FilePath $exe -WorkingDirectory $Root -ArgumentList $argList
+} else {
+    Start-Process -FilePath $exe -WorkingDirectory $Root
+}
+$portText = if ($Port -gt 0) { "$Port" } elseif ($env:HIKARI_GUI_PORT) { $env:HIKARI_GUI_PORT } else { "8770" }
+$llamaText = if ($LlamaPort -gt 0) { "$LlamaPort" } elseif ($env:HIKARI_LLAMA_PORT) { $env:HIKARI_LLAMA_PORT } else { "8765" }
+Write-Host "HIKARI-K WPF GUI started (API :$portText, llama :$llamaText)."

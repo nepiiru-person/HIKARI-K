@@ -226,6 +226,18 @@
   - システムRAM peak 15.64〜16.32GB（16GB機のページキャッシュ依存）。6GB RAM制約では未再現。
   詳細は `docs/16_QWEN4_100K_SPEED.md`。
 
+### 低RAMアーキテクチャ設計 (2026-12-19)
+
+- システムRAM最大7GB（目標5〜7GB）のための新設計 `docs/22_LOW_RAM_ARCHITECTURE.md` を作成。
+  - 現状: Qwen4満杯時 system 15.5〜16.0GB、RSS 7.7〜7.9GB。ロード前からOS/常駐アプリで7.6〜9.3GB。
+  - 追加検証: `--no-repack`・`LLAMA_MOE_CACHE_DIRECT_IO=1 + --load-mode mmap --no-host` は
+    RAM削減効果なし（DirectIO満杯: RSS 7.67GB / system 15.88GB / decode 14.89）。
+  - 提案「HIKARI-LR」: 最小Linux＋cgroup/Job Object 7GB上限、モデル/Engramをmmapせず
+    NVMe Direct I/Oの固定ステージング(64〜256MB)＋Engram行キャッシュ(0.5〜1GB)で処理。
+    OS 1.2〜2GB＋プロセス1.5〜3GBで合計5〜6.5GBを狙う。VRAMは単体2080S 8GBに集約し、
+    mmprojは画像時のみ動的ロード。128k KV Q4はVRAM。1Mは別設計。
+  - フォールバック: Ornith-1.5 35B-A3B Q2_K（Engramなし）で低RAM化難易度を下げる案も併記。
+
 ### Qwen4 速度実測（Vision対応・満杯コンテキスト）(2026-12-19)
 
 - 現行構成（mmproj-F16 + MoE cache2048MiB、ctx=131,072、b13435）で短文/約63k/満杯を実測。

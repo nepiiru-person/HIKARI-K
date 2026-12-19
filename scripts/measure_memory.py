@@ -58,6 +58,7 @@ def main() -> None:
     ap.add_argument("--timeout", type=int, default=1800)
     ap.add_argument("--load-timeout", type=int, default=120)
     ap.add_argument("--port", type=int, default=PORT)
+    ap.add_argument("--devices", default="", help="comma-separated CUDA devices, e.g. CUDA0,CUDA1")
     ap.add_argument("--threads", type=int, default=4)
     ap.add_argument("--extra", action="append", default=[], help="additional llama-server args (space-separated)")
     ap.add_argument("--out", default="")
@@ -68,11 +69,15 @@ def main() -> None:
     if not (1 <= port <= 65535):
         raise SystemExit("--port must be 1..65535")
 
+    devices = args.devices or getattr(profile, "devices", "CUDA0")
+    visible = ",".join(
+        d.strip()[4:] for d in devices.split(",") if d.strip().upper().startswith("CUDA")
+    ) or "0"
     before = psutil.virtual_memory()
     before_vram = vram()
     cmd = [
         str(LLAMA), "-m", str(profile.gguf), "--host", "127.0.0.1", "--port", str(port),
-        "--ctx-size", str(ctx), "-ngl", args.ngl or profile.ngl, "--device", "CUDA0",
+        "--ctx-size", str(ctx), "-ngl", args.ngl or profile.ngl, "--device", devices,
         "--flash-attn", "on", "--cache-type-k", profile.kv, "--cache-type-v", profile.kv,
         "--batch-size", str(profile.batch), "--ubatch-size", str(profile.ubatch),
         "--threads", str(args.threads),
@@ -92,7 +97,7 @@ def main() -> None:
     logs.mkdir(exist_ok=True)
     out = open(logs / f"mem_{args.mode}.out.log", "w", encoding="utf-8")
     err = open(logs / f"mem_{args.mode}.err.log", "w", encoding="utf-8")
-    env = {**os.environ, "CUDA_VISIBLE_DEVICES": "0", "CUDA_DEVICE_ORDER": "PCI_BUS_ID"}
+    env = {**os.environ, "CUDA_VISIBLE_DEVICES": visible, "CUDA_DEVICE_ORDER": "PCI_BUS_ID"}
     t0 = time.time()
     proc = subprocess.Popen(cmd, cwd=ROOT, stdout=out, stderr=err, env=env)
     try:

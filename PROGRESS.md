@@ -236,6 +236,9 @@
 - 満杯時 RSS peak 7.67〜7.86GB、private 約10.0〜10.4GB、システムRAM 15.47〜15.95GB。
 - 満杯では短文比で decode が約33〜35%低下。128kプロファイル上限を満杯にした結果であり、
   native 1Mは未計測。詳細: `docs/21_QWEN4_SPEED_VISION.md`。
+- GTX1650（VRAM2GB枠）に mmproj をオフロードする検証も実施: 追加使用約1.15GBで成功し
+  2080 SUPERのVRAMを約1.16GB空けられるが、満杯decodeは 14.45 tok/s（単体14.69）で
+  改善せず、private memoryは約11.56GBへ増加。プロファイルは単体GPUのまま。
 
 ### Qwen4 画像入力（Vision）対応 (2026-12-19)
 

@@ -1,0 +1,69 @@
+{
+  "mode": "mmap",
+  "profile": "qwen4-35b-a3b-iq2-xxs",
+  "model": "P:\\AI Program\\AI\\models\\qwen4-35b-a3b\\UD-IQ2_XXS\\Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf",
+  "ctx": 131072,
+  "prompt_chars": 268000,
+  "before": {
+    "system_used_gb": 7.69,
+    "system_available_gb": 9.19,
+    "vram": [
+      {
+        "index": "0",
+        "used_mib": 67,
+        "total_mib": 8192
+      },
+      {
+        "index": "1",
+        "used_mib": 1126,
+        "total_mib": 4096
+      }
+    ]
+  },
+  "after_load": {
+    "rss_mb": 3000.4,
+    "private_mb": 9823.8,
+    "vms_mb": 9823.8,
+    "system_used_gb": 10.5,
+    "system_available_gb": 6.37,
+    "vram": [
+      {
+        "index": "0",
+        "used_mib": 7404,
+        "total_mib": 8192
+      },
+      {
+        "index": "1",
+        "used_mib": 1129,
+        "total_mib": 4096
+      }
+    ],
+    "load_s": 8.5
+  },
+  "peak": {
+    "rss_mb": 5782.4,
+    "private_mb": 10055.9,
+    "system_used_gb": 13.5,
+    "vram": [
+      {
+        "index": "0",
+        "used_mib": 7498,
+        "total_mib": 8192
+      },
+      {
+        "index": "1",
+        "used_mib": 1129,
+        "total_mib": 4096
+      }
+    ]
+  },
+  "request": {
+    "prompt_tokens": 63219,
+    "completion_tokens": 128,
+    "elapsed_s": 100.32,
+    "status": 200,
+    "prefill_tok_s": 673.38,
+    "decode_tok_s": 19.9,
+    "decode_tokens": 128
+  }
+}

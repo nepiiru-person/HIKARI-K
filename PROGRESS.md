@@ -226,6 +226,17 @@
   - システムRAM peak 15.64〜16.32GB（16GB機のページキャッシュ依存）。6GB RAM制約では未再現。
   詳細は `docs/16_QWEN4_100K_SPEED.md`。
 
+### Qwen4 速度実測（Vision対応・満杯コンテキスト）(2026-12-19)
+
+- 現行構成（mmproj-F16 + MoE cache2048MiB、ctx=131,072、b13435）で短文/約63k/満杯を実測。
+  - **IQ2_XXS**: 1,958 tok: prefill 323.14 / decode 22.53 → 63,219: 673.38 / 19.90 →
+    **130,449（満杯99.5%）: prefill 646.55 / decode 14.69 tok/s**（206.15秒、VRAM 7,549MiB）。
+  - **Q2_K_XL**: 1,959: 298.20 / 16.95 → 63,220: 565.50 / 13.96 →
+    **130,449: prefill 569.67 / decode 11.43 tok/s**（234.61秒、VRAM 7,812MiB）。
+- 満杯時 RSS peak 7.67〜7.86GB、private 約10.0〜10.4GB、システムRAM 15.47〜15.95GB。
+- 満杯では短文比で decode が約33〜35%低下。128kプロファイル上限を満杯にした結果であり、
+  native 1Mは未計測。詳細: `docs/21_QWEN4_SPEED_VISION.md`。
+
 ### Qwen4 画像入力（Vision）対応 (2026-12-19)
 
 - `unsloth/Qwen4-35B-A3B-GGUF` の `mmproj-F16.gguf`（0.90GB, SHA256検証済み）を

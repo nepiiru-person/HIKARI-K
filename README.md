@@ -176,6 +176,8 @@ RAM/VRAM/GPU/RSS をライブ表示します。
 | Ornith9B 262k (auto) | 12.5 tok/s at 28k入力、推定8〜10（15+不可） |
 | Ornith 35B-A3B Q2_K 16k | **18.96 tok/s** (warm, 15,164 tokens, VRAM 7.81GB)。128kは13.10 tok/s |
 | Ornith 35B-A3B Q3/Q4 | 15.08 / 14.64 tok/s（18未達、モデルファイル削除） |
+| Qwen4 IQ2_XXS 130k満杯 | **14.69 tok/s**（prefill 646.55、VRAM 7.55GB、Vision mmproj込み） |
+| Qwen4 Q2_K_XL 130k満杯 | **11.43 tok/s**（prefill 569.67、VRAM 7.81GB、Vision mmproj込み） |
 
 `results/` に全 JSON、`docs/04_RESULTS.md` に詳細があります。
 これらは 4-bit 重み・greedy・1 sample の実測であり、frontier の複合スコアとは
@@ -203,6 +205,7 @@ Qwen3.5-4B の 262k は、260,166 tokens を 374.5秒で prefill（デスクト�
 
 ## 更新履歴
 
+- **2026-12-19**: Qwen4 実行速度実測（Vision対応・ctx131,072満杯130,449 tokens）: IQ2_XXS 14.69 tok/s / Q2_K_XL 11.43 tok/s。詳細 `docs/21_QWEN4_SPEED_VISION.md`。
 - **2026-12-19**: Qwen4 画像入力（Vision）対応。mmproj-F16 追加、WPF「画像を添付」、OpenAI互換 `image_url` 対応。詳細 `docs/20_QWEN4_VISION.md`。
 - **2026-12-19**: OpenAI互換APIゲートウェイ（既定 `:8765`、`/v1/models`、`/v1/chat/completions`、SSE、未ロード時502）、GUI設定画面でのポート変更・保存。詳細 `docs/18_OPENAI_COMPATIBLE_API.md`。
 - **2026-12-15**: **v0.4.0 WPF GUI**。HTMLベースのGUIを廃止し、WPF (.NET 8) のLM Studio風ネイティブUIへ移行。左: モデル一覧/検索/コンテキスト/Load・Eject、中央: チャット/エージェント/ベンチマーク、右: System Prompt/Temperature/Top P/Max Tokens。PythonはAPIサイドカーのみ。

@@ -53,7 +53,7 @@ Qwen4 の4量子化（IQ1_S / IQ2_XXS / Q2_K_XL / Q4_K_XL）は、共有 Engram 
   バックグラウンドDLし、プログレスバーと % を表示。完了後に一覧を自動更新。
 - **local のモデル** → `Delete local file` ボタン。確認ダイアログ後に削除。
   ロード中のモデルは削除不可（先に Eject）。削除中は llama-server 稼働も拒否。
-- 削除するのは原則そのプロファイルの主GGUFのみ。共有 Engram は残す。
+- 削除するのは原則そのプロファイルの主GGUFのみ。共有 Engram / Qwen4 vision mmproj は残す。
 - DL中は他モデルのDLボタンを無効化（同時1件）。中断したDLは `models/_downloads/`
   に部分ファイルが残り、次回 `hf_hub_download` が再開を試みる。
 - 空き容量が「必要量 + 0.5GB」未満の場合は開始前にエラー表示。

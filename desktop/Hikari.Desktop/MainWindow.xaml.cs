@@ -1,3 +1,4 @@
+using Microsoft.Win32;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
@@ -45,7 +46,7 @@ public partial class MainWindow : Window
     private sealed class ProfileDto
     {
         public string Name = "", Model = "", Quant = "", License = "", Note = "", Repo = "";
-        public bool Available, Downloadable;
+        public bool Available, Downloadable, Vision;
         public int Ctx;
         public double SizeGb, MissingGb;
     }
@@ -54,7 +55,7 @@ public partial class MainWindow : Window
     private readonly Sidecar _sidecar = new();
     private readonly ObservableCollection<ProfileVm> _modelItems = new();
     private readonly ObservableCollection<StepVm> _stepItems = new();
-    private readonly List<(string role, string content)> _history = new();
+    private readonly List<(string role, object content)> _history = new();
     private readonly DispatcherTimer _statusTimer = new();
     private readonly DispatcherTimer _agentTimer = new();
     private readonly List<ProfileDto> _profiles = new();
@@ -69,6 +70,8 @@ public partial class MainWindow : Window
     private double _downloadPct, _downloadBytes, _downloadTotal;
     private int _openaiPort;
     private bool _apiPortInitialized;
+    private string? _attachedImageDataUrl;
+    private string _attachedImageName = "";
 
     public MainWindow()
     {
@@ -214,6 +217,7 @@ public partial class MainWindow : Window
                         Note = JStr(p, "note"),
                         Available = JBool(p, "available"),
                         Downloadable = JBool(p, "downloadable"),
+                        Vision = JBool(p, "vision"),
                         Ctx = JInt(p, "ctx"),
                         SizeGb = JDouble(p, "size_gb"),
                         MissingGb = JDouble(p, "missing_gb"),
@@ -320,10 +324,12 @@ public partial class MainWindow : Window
         {
             ModelDetails.Text = "—";
             UpdateActionButton();
+            UpdateImageUi();
             return;
         }
         var p = _selected;
-        ModelDetails.Text = $"{PrettyName(p.Name)}\n{p.Model}\n\n{p.Quant} · {p.SizeGb:0.00} GB\nLicense: {p.License}\n\n{p.Note}";
+        string visionText = p.Vision ? "Vision: 対応（画像添付可）" : "Vision: 未対応";
+        ModelDetails.Text = $"{PrettyName(p.Name)}\n{p.Model}\n\n{p.Quant} · {p.SizeGb:0.00} GB\n{visionText}\nLicense: {p.License}\n\n{p.Note}";
         if (!_serverRunning && !_serverStarting && !_serverManaged)
         {
             TopModelTitle.Text = PrettyName(p.Name);
@@ -331,6 +337,7 @@ public partial class MainWindow : Window
             TopCtxText.Text = $"{p.Ctx:N0} ctx";
         }
         UpdateActionButton();
+        UpdateImageUi();
     }
 
     private void UpdateActionButton()
@@ -368,6 +375,66 @@ public partial class MainWindow : Window
         {
             ModelActionButton.Content = "No download source";
             ModelActionButton.IsEnabled = false;
+        }
+    }
+
+    private void UpdateImageUi()
+    {
+        if (AttachImageButton != null)
+            AttachImageButton.IsEnabled = !_busy && _selected?.Vision == true;
+        if (_selected == null || !_selected.Vision)
+            ClearAttachedImage();
+    }
+
+    private void ClearAttachedImage()
+    {
+        _attachedImageDataUrl = null;
+        _attachedImageName = "";
+        if (AttachmentBar != null) AttachmentBar.Visibility = Visibility.Collapsed;
+        if (ImageNameText != null) ImageNameText.Text = "";
+    }
+
+    private void ClearImage_Click(object sender, RoutedEventArgs e) => ClearAttachedImage();
+
+    private void AttachImage_Click(object sender, RoutedEventArgs e)
+    {
+        if (_selected == null || !_selected.Vision)
+        {
+            SidebarNotice.Text = "画像入力は Qwen4 ビジョン対応モデルでのみ利用できます。";
+            return;
+        }
+        var dlg = new OpenFileDialog
+        {
+            Title = "画像を選択",
+            Filter = "Images|*.png;*.jpg;*.jpeg;*.webp;*.gif;*.bmp|All files|*.*",
+        };
+        if (dlg.ShowDialog(this) != true) return;
+        try
+        {
+            var fi = new FileInfo(dlg.FileName);
+            if (fi.Length > 32 * 1024 * 1024)
+            {
+                SidebarNotice.Text = "画像が大きすぎます（最大32MB）。";
+                return;
+            }
+            string ext = fi.Extension.ToLowerInvariant();
+            string mime = ext switch
+            {
+                ".png" => "image/png",
+                ".webp" => "image/webp",
+                ".gif" => "image/gif",
+                ".bmp" => "image/bmp",
+                _ => "image/jpeg",
+            };
+            _attachedImageDataUrl = $"data:{mime};base64,{Convert.ToBase64String(File.ReadAllBytes(dlg.FileName))}";
+            _attachedImageName = fi.Name;
+            ImageNameText.Text = $"画像: {fi.Name} ({fi.Length / 1024.0:0} KB)";
+            AttachmentBar.Visibility = Visibility.Visible;
+            SidebarNotice.Text = "画像を添付しました。メッセージと一緒に送信してください。";
+        }
+        catch (Exception ex)
+        {
+            SidebarNotice.Text = "画像読み込み失敗: " + ex.Message;
         }
     }
 
@@ -448,6 +515,7 @@ public partial class MainWindow : Window
         LoadButton.IsEnabled = !busy && !_serverRunning && !_serverStarting && _selected?.Available == true;
         SendButton.IsEnabled = !busy;
         UpdateActionButton();
+        UpdateImageUi();
     }
 
     private async void LoadModel_Click(object sender, RoutedEventArgs e)
@@ -802,6 +870,7 @@ public partial class MainWindow : Window
     {
         _history.Clear();
         _lastPromptTokens = 0;
+        ClearAttachedImage();
         ChatBox.Document.Blocks.Clear();
         ChatMeta.Text = "Ready";
         UpdateContextInfo();
@@ -823,18 +892,40 @@ public partial class MainWindow : Window
     {
         if (_busy) return;
         string text = InputBox.Text.Trim();
-        if (text.Length == 0) return;
+        bool hasImage = !string.IsNullOrEmpty(_attachedImageDataUrl);
+        if (text.Length == 0 && !hasImage) return;
         if (!_serverRunning)
         {
             SidebarNotice.Text = "Load a model before sending a message.";
             return;
         }
+        if (hasImage && (_selected == null || !_selected.Vision))
+        {
+            SidebarNotice.Text = "画像入力は Qwen4 ビジョン対応モデルでのみ利用できます。";
+            return;
+        }
+        if (text.Length == 0) text = "この画像について説明してください。";
+        string? dataUrl = _attachedImageDataUrl;
+        string imageName = _attachedImageName;
+        object userContent = text;
+        string displayText = text;
+        if (hasImage && dataUrl != null)
+        {
+            userContent = new object[]
+            {
+                new { type = "text", text },
+                new { type = "image_url", image_url = new { url = dataUrl } },
+            };
+            displayText = text + $"\n[画像: {imageName}]";
+        }
         _busy = true;
         SendButton.IsEnabled = false;
         InputBox.IsEnabled = false;
-        _history.Add(("user", text));
-        AppendChat("user", text);
+        UpdateImageUi();
+        _history.Add(("user", userContent));
+        AppendChat("user", displayText);
         InputBox.Text = "";
+        ClearAttachedImage();
         ChatMeta.Text = "Generating…";
         try
         {
@@ -871,6 +962,7 @@ public partial class MainWindow : Window
             _busy = false;
             SendButton.IsEnabled = true;
             InputBox.IsEnabled = true;
+            UpdateImageUi();
             InputBox.Focus();
         }
     }

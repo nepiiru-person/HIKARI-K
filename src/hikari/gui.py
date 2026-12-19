@@ -97,6 +97,9 @@ class ServerManager:
         ]
         if profile.load_mode:
             args += ["--load-mode", profile.load_mode]
+        mmproj = getattr(profile, "mmproj", None)
+        if mmproj:
+            args += ["--mmproj", str(mmproj)]
         args += list(profile.extra)
         args += ["--jinja", "--metrics", "--no-webui"]
         return args
@@ -108,8 +111,8 @@ class ServerManager:
             if self.proc is not None and self.proc.poll() is None:
                 return {"ok": False, "error": "server process is still alive"}
             p = get_profile(profile_name)
-            if not p.gguf.exists():
-                return {"ok": False, "error": f"model file missing: {p.gguf}"}
+            if not is_profile_available(profile_name):
+                return {"ok": False, "error": f"model files missing for {profile_name}: {p.gguf}"}
             ctx = int(ctx or p.ctx)
             if not (4096 <= ctx <= p.ctx):
                 return {"ok": False, "error": f"context must be 4096..{p.ctx}"}
@@ -621,6 +624,7 @@ def profiles_payload() -> list[dict]:
             "downloadable": entry is not None,
             "missing_gb": round(missing_bytes(name) / 1e9, 2),
             "repo": entry.repo_id if entry is not None else "",
+            "vision": bool(getattr(p, "mmproj", None) and Path(p.mmproj).exists()),
             "license": p.license,
             "note": p.note,
             "ngl": p.ngl,
@@ -761,7 +765,7 @@ class Handler(BaseHTTPRequestHandler):
             length = int(self.headers.get("Content-Length", "0"))
         except ValueError:
             length = 0
-        if length > 12_000_000:
+        if length > 64 * 1024 * 1024:
             raise ValueError("request too large")
         raw = self.rfile.read(length) if length else b"{}"
         return json.loads(raw.decode("utf-8"))

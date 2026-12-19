@@ -81,6 +81,9 @@ def main() -> None:
         "--jinja", "--metrics", "--no-webui",
         *profile.extra,
     ]
+    mmproj = getattr(profile, "mmproj", None)
+    if mmproj:
+        cmd += ["--mmproj", str(mmproj)]
     for extra in args.extra:
         cmd.extend(extra.split())
     if args.mode == "no-mmap" and profile.load_mode:

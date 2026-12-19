@@ -5,6 +5,11 @@
 （前回の 64k 実測は `docs/15_QWEN4_BONSAI_EXPERIMENTS.md`。Q4_K_XL + 旧b13023では
 prefill 46.45 / decode 1.80 tok/s で実用外だった）
 
+> **追記（2026-12-19）**: Qwen4 に vision（mmproj-F16.gguf, 0.90GB）を追加した。
+> mmproj を GPU に載せるため、Qwen4 プロファイルの MoE キャッシュは 3072→2048MiB に変更している
+> （ctx=131,072 で VRAM 約7.8〜8.0GB）。以下の 100k 計測値は vision 追加前（cache3072）のもの。
+> 詳細は `docs/20_QWEN4_VISION.md`。
+
 > 本ファイルの数値はすべて **このマシンでのローカル実測**。Web情報ではない。
 > モデル仕様・量子化精度など外部情報は末尾の出典を参照。
 

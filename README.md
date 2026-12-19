@@ -152,7 +152,8 @@ RAM/VRAM/GPU/RSS をライブ表示します。
 
 **OpenAI互換API**: `http://127.0.0.1:8765/v1` に外部クライアントから接続可能。
 `/v1/models` は未ロードでも一覧を返し、モデル未ロード時の推論リクエストは **502** を返します。
-使い方の詳細は `docs/18_OPENAI_COMPATIBLE_API.md`、モデル管理は `docs/17_MODEL_MANAGEMENT.md`。
+**Qwen4は画像入力対応**（WPFの「画像を添付」または `image_url` data URL）。
+使い方の詳細は `docs/18_OPENAI_COMPATIBLE_API.md`・`docs/20_QWEN4_VISION.md`、モデル管理は `docs/17_MODEL_MANAGEMENT.md`。
 
 構成:
 - `desktop/Hikari.Desktop/` — WPF アプリ本体（XAML + C#）
@@ -202,6 +203,7 @@ Qwen3.5-4B の 262k は、260,166 tokens を 374.5秒で prefill（デスクト�
 
 ## 更新履歴
 
+- **2026-12-19**: Qwen4 画像入力（Vision）対応。mmproj-F16 追加、WPF「画像を添付」、OpenAI互換 `image_url` 対応。詳細 `docs/20_QWEN4_VISION.md`。
 - **2026-12-19**: OpenAI互換APIゲートウェイ（既定 `:8765`、`/v1/models`、`/v1/chat/completions`、SSE、未ロード時502）、GUI設定画面でのポート変更・保存。詳細 `docs/18_OPENAI_COMPATIBLE_API.md`。
 - **2026-12-15**: **v0.4.0 WPF GUI**。HTMLベースのGUIを廃止し、WPF (.NET 8) のLM Studio風ネイティブUIへ移行。左: モデル一覧/検索/コンテキスト/Load・Eject、中央: チャット/エージェント/ベンチマーク、右: System Prompt/Temperature/Top P/Max Tokens。PythonはAPIサイドカーのみ。
 - **2026-12-14**: **v0.3.0 GUI 追加**（初版はWeb UI、v0.4.0でWPFに置換）。スクリーンショット `docs/gui.png`。

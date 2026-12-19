@@ -209,6 +209,31 @@ print(r.status_code)
 print(r.json()["choices"][0]["message"]["content"])
 ```
 
+### 6.5b 画像入力（Qwen4 Vision）
+
+Qwen4 プロファイルをロード中は、`content` を配列にして `image_url`（data URL）を送れます。
+
+```python
+import base64, requests
+
+img_b64 = base64.b64encode(open("photo.png", "rb").read()).decode()
+payload = {
+    "model": "qwen4-35b-a3b-iq2-xxs",  # /v1/models のロード中ID
+    "messages": [{
+        "role": "user",
+        "content": [
+            {"type": "text", "text": "この画像を説明してください"},
+            {"type": "image_url", "image_url": {"url": f"data:image/png;base64,{img_b64}"}},
+        ],
+    }],
+    "max_tokens": 256,
+}
+r = requests.post("http://127.0.0.1:8765/v1/chat/completions", json=payload, timeout=600)
+print(r.status_code, r.json()["choices"][0]["message"]["content"])
+```
+
+詳細・制限は `docs/20_QWEN4_VISION.md` を参照。
+
 ### 6.6 OpenAI Python SDK
 
 ```python

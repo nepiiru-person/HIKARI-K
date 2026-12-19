@@ -23,6 +23,8 @@ def test_catalog_covers_profiles_and_qwen4_shares_engram():
         expected = str(ROOT / "models" / ms.SHARED_QWEN4_ENGRAM)
         assert expected in p.extra
         assert any(f.dest == ms.SHARED_QWEN4_ENGRAM for f in ms.CATALOG[name].files)
+        assert p.mmproj == ROOT / "models" / ms.SHARED_QWEN4_MMPROJ
+        assert any(f.dest == ms.SHARED_QWEN4_MMPROJ for f in ms.CATALOG[name].files)
 
 
 def test_download_and_delete_roundtrip(tmp_path, monkeypatch):

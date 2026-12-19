@@ -175,13 +175,24 @@
               <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
               </Grid.RowDefinitions>
-              <TextBox x:Name="InputBox" Grid.Row="0" Style="{StaticResource DarkTextBox}" AcceptsReturn="True"
+              <Grid x:Name="AttachmentBar" Grid.Row="0" Visibility="Collapsed" Margin="2,0,0,6">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="Auto"/>
+                  <ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <Button Grid.Column="0" Content="画像を外す" Style="{StaticResource GhostButton}" Click="ClearImage_Click" Padding="7,2" Margin="0,0,8,0"/>
+                <TextBlock x:Name="ImageNameText" Grid.Column="1" VerticalAlignment="Center" Foreground="{StaticResource Muted}" FontSize="11" TextTrimming="CharacterEllipsis"/>
+              </Grid>
+              <TextBox x:Name="InputBox" Grid.Row="1" Style="{StaticResource DarkTextBox}" AcceptsReturn="True"
                        TextWrapping="Wrap" MinHeight="46" MaxHeight="140" VerticalScrollBarVisibility="Auto"
                        PreviewKeyDown="InputBox_PreviewKeyDown" FontSize="13"/>
-              <Grid Grid.Row="1" Margin="2,8,0,0">
+              <Grid Grid.Row="2" Margin="2,8,0,0">
                 <TextBlock x:Name="ChatMeta" Text="Ready" FontSize="10.5" Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                  <Button x:Name="AttachImageButton" Content="画像を添付" Style="{StaticResource GhostButton}" Click="AttachImage_Click" Margin="0,0,6,0" ToolTip="Qwen4 ビジョン対応モデルで画像を送信"/>
                   <Button Content="Clear" Style="{StaticResource GhostButton}" Click="ClearChat_Click" Margin="0,0,6,0"/>
                   <Button x:Name="SendButton" Content="Send  ➤" Style="{StaticResource PrimaryButton}" Click="Send_Click" MinWidth="86"/>
                 </StackPanel>

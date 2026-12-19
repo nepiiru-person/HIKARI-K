@@ -47,6 +47,8 @@ SERVER_ARGS += [
     "--jinja", "--metrics", "--no-webui",
     *PROFILE.extra,
 ]
+if getattr(PROFILE, "mmproj", None):
+    SERVER_ARGS += ["--mmproj", str(PROFILE.mmproj)]
 
 
 def main() -> int:

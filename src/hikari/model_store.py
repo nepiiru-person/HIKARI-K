@@ -20,9 +20,11 @@ from .profiles import PROFILES, ROOT, get_profile
 MODELS_DIR = ROOT / "models"
 DISK_MARGIN_BYTES = 512 * 1024 * 1024
 SHARED_QWEN4_ENGRAM = "qwen4-35b-a3b/engram/Qwen4-35B-A3B-engram-IQ4_NL.gguf"
+SHARED_QWEN4_MMPROJ = "qwen4-35b-a3b/mmproj/mmproj-F16.gguf"
 _QWEN4_REPO = "unsloth/Qwen4-35B-A3B-GGUF"
 _QWEN4_ENGRAM_REPO_FILE = "UD-Q2_K_XL/Qwen4-35B-A3B-UD-Q2_K_XL-00002-of-00002.gguf"
 _QWEN4_ENGRAM_BYTES = 11_520_258_240
+_QWEN4_MMPROJ_BYTES = 899_283_200
 
 
 @dataclass(frozen=True)
@@ -48,6 +50,7 @@ def _qwen4(main_file: str, dest: str, size_bytes: int) -> CatalogEntry:
         (
             RemoteFile(main_file, dest, size_bytes),
             RemoteFile(_QWEN4_ENGRAM_REPO_FILE, SHARED_QWEN4_ENGRAM, _QWEN4_ENGRAM_BYTES),
+            RemoteFile("mmproj-F16.gguf", SHARED_QWEN4_MMPROJ, _QWEN4_MMPROJ_BYTES),
         ),
     )
 

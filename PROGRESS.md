@@ -226,6 +226,20 @@
   - システムRAM peak 15.64〜16.32GB（16GB機のページキャッシュ依存）。6GB RAM制約では未再現。
   詳細は `docs/16_QWEN4_100K_SPEED.md`。
 
+### Qwen4 画像入力（Vision）対応 (2026-12-19)
+
+- `unsloth/Qwen4-35B-A3B-GGUF` の `mmproj-F16.gguf`（0.90GB, SHA256検証済み）を
+  `models/qwen4-35b-a3b/mmproj/` に追加。Qwen4プロファイルで llama-server に `--mmproj` を自動付与。
+- WPF GUI チャット欄に **「画像を添付」**（PNG/JPEG/WebP/GIF/BMP, 最大32MB, data URL送信）を追加。
+  Qwen4 ビジョン対応モデル選択時のみ有効。Model details に `Vision: 対応` 表示。
+- OpenAI互換ゲートウェイ（`/v1/chat/completions` の `image_url`）とサイドカー `/api/chat` で画像入力対応。
+  body上限を64MBへ拡大。
+- 実測: Qwen4 IQ2_XXS + mmproj で青画像→「A solid blue square...」応答（HTTP 200、
+  画像込み7.57秒、VRAM 7,969MiB: ctx16k/cache3072）。サイドカー経由でも "Blue" 応答。
+- VRAM 8GBに収めるため Qwen4 Q2/IQ2 の MoEキャッシュを 2048MiB に変更
+  （ctx131072で Q2 VRAM 7,796MiB / IQ2 7,969MiB）。
+- 詳細: `docs/20_QWEN4_VISION.md`。
+
 ### Ornith-1.5 35B-A3B 高速化 (2026-12-19)
 
 - Q4_K_M / Q3_K_M を b13435 + CPU MoE + GPU MoEキャッシュで実測。

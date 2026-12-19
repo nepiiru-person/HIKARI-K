@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+QWEN4_MMPROJ = ROOT / "models" / "qwen4-35b-a3b" / "mmproj" / "mmproj-F16.gguf"
 
 
 @dataclass(frozen=True)
@@ -28,6 +29,7 @@ class ModelProfile:
     quant: str = ""
     weights_gb: float = 0.0
     url: str = ""
+    mmproj: Path | None = None
     kv_layers: int = 0
     kv_heads: int = 0
     head_dim: int = 0
@@ -226,9 +228,10 @@ PROFILES: dict[str, ModelProfile] = {
         ubatch=4096,
         load_mode="mmap",
         license="Apache-2.0",
-        note="Qwen4 35B-A3B UD-IQ1_S + shared Engram on SSD; experts CPU, MoE cache 512MiB; quality drops vs Q2/IQ2",
+        note="Qwen4 35B-A3B UD-IQ1_S + shared Engram + vision mmproj on SSD; experts CPU, MoE cache 512MiB; quality drops vs Q2/IQ2",
         quant="IQ1_S",
         weights_gb=9.75,
+        mmproj=QWEN4_MMPROJ,
         kv_layers=10,
         kv_heads=2,
         head_dim=256,
@@ -248,9 +251,10 @@ PROFILES: dict[str, ModelProfile] = {
         ubatch=4096,
         load_mode="mmap",
         license="Apache-2.0",
-        note="Qwen4-35B-A3B UD-Q4_K_XL: weights 24.72GB + shared Engram 11.52GB on SSD; experts CPU, 512MiB GPU MoE cache",
+        note="Qwen4-35B-A3B UD-Q4_K_XL: weights 24.72GB + shared Engram 11.52GB on SSD; vision mmproj 0.90GB; experts CPU, 512MiB GPU MoE cache",
         quant="Q4_K_XL",
         weights_gb=24.72,
+        mmproj=QWEN4_MMPROJ,
         kv_layers=10,
         kv_heads=2,
         head_dim=256,
@@ -270,9 +274,10 @@ PROFILES: dict[str, ModelProfile] = {
         ubatch=4096,
         load_mode="mmap",
         license="Apache-2.0",
-        note="Qwen4-35B-A3B UD-Q2_K_XL: weights 16.16GB + shared Engram 11.52GB on SSD; 100k decode 15.62 tok/s with MoE cache 3072MiB",
+        note="Qwen4-35B-A3B UD-Q2_K_XL: weights 16.16GB + shared Engram 11.52GB on SSD; vision mmproj; 100k decode 15.62 tok/s (text); image input対応",
         quant="Q2_K_XL",
         weights_gb=16.16,
+        mmproj=QWEN4_MMPROJ,
         kv_layers=10,
         kv_heads=2,
         head_dim=256,
@@ -280,7 +285,7 @@ PROFILES: dict[str, ModelProfile] = {
         extra=(
             "--ple", str(ROOT / "models" / "qwen4-35b-a3b" / "engram" / "Qwen4-35B-A3B-engram-IQ4_NL.gguf"),
             "--cpu-moe", "--lazy-mode", "on", "-ot", "per_layer_token_embd=CPU",
-            "--fit", "off", "--moe-cache-mib", "3072",
+            "--fit", "off", "--moe-cache-mib", "2048",
         ),
     ),
     "qwen4-35b-a3b-iq2-xxs": ModelProfile(
@@ -292,9 +297,10 @@ PROFILES: dict[str, ModelProfile] = {
         ubatch=4096,
         load_mode="mmap",
         license="Apache-2.0",
-        note="Qwen4-35B-A3B UD-IQ2_XXS: weights 11.88GB + shared Engram 11.52GB on SSD; 100k decode 22.48 tok/s with MoE cache 3072MiB",
+        note="Qwen4-35B-A3B UD-IQ2_XXS: weights 11.88GB + shared Engram 11.52GB on SSD; vision mmproj; 100k decode 22.48 tok/s (text); image input対応",
         quant="IQ2_XXS",
         weights_gb=11.88,
+        mmproj=QWEN4_MMPROJ,
         kv_layers=10,
         kv_heads=2,
         head_dim=256,
@@ -302,7 +308,7 @@ PROFILES: dict[str, ModelProfile] = {
         extra=(
             "--ple", str(ROOT / "models" / "qwen4-35b-a3b" / "engram" / "Qwen4-35B-A3B-engram-IQ4_NL.gguf"),
             "--cpu-moe", "--lazy-mode", "on", "-ot", "per_layer_token_embd=CPU",
-            "--fit", "off", "--moe-cache-mib", "3072",
+            "--fit", "off", "--moe-cache-mib", "2048",
         ),
     ),
     "bonsai-25-27b-q2": ModelProfile(

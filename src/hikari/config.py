@@ -24,10 +24,13 @@ def _port_env(name: str, default: int) -> int:
     return value if 1 <= value <= 65535 else default
 
 
-LLAMA_PORT = _port_env("HIKARI_LLAMA_PORT", 8765)
+LLAMA_PORT = _port_env("HIKARI_LLAMA_PORT", 8766)
+OPENAI_PORT = _port_env("HIKARI_OPENAI_PORT", 8765)
 GUI_PORT = _port_env("HIKARI_GUI_PORT", 8770)
 
-BASE_URL = os.environ.get("HIKARI_BASE_URL", f"http://127.0.0.1:{LLAMA_PORT}")
+# Clients can talk to either the standalone llama-server or the GUI OpenAI gateway
+# (both default to 8765; the GUI sidecar uses 8766 for its internal llama-server).
+BASE_URL = os.environ.get("HIKARI_BASE_URL", f"http://127.0.0.1:{OPENAI_PORT}")
 MODEL_NAME = os.environ.get("HIKARI_MODEL", "qwen3.5-4b")
 CTX_SIZE = int(os.environ.get("HIKARI_CTX", "262144"))
 

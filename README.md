@@ -133,25 +133,30 @@ powershell -File scripts\serve_ornith.ps1 -Ctx 163840
 ![HIKARI-K WPF GUI](docs/gui.png)
 
 ```powershell
-# GUI起動（初回は自動ビルド。API 8770 / llama 8765 が既定）
+# GUI起動（初回は自動ビルド）
+# 既定: OpenAI互換API 8765 / 内部llama-server 8766 / GUI制御API 8770
 powershell -File scripts\gui.ps1
-powershell -File scripts\gui.ps1 -Port 8780 -LlamaPort 8766
+powershell -File scripts\gui.ps1 -Port 8780 -OpenAiPort 8775 -LlamaPort 8767
 
-# 単体サーバーのポート変更
-powershell -File scripts\serve.ps1 -Port 8766
+# 単体サーバーのポート変更（既定 8765）
+powershell -File scripts\serve.ps1 -Port 8767
 # クライアント側は HIKARI_BASE_URL か HIKARI_LLAMA_PORT で接続先を指定
-$env:HIKARI_BASE_URL = "http://127.0.0.1:8766"
+$env:HIKARI_BASE_URL = "http://127.0.0.1:8765"
 ```
 
 **WPF (.NET 8 / `net8.0-windows`) のネイティブデスクトップアプリ**です。HTML/ブラウザは使いません。
 LM Studio 風の3ペイン構成で、左にモデル一覧・検索・コンテキスト選択・Load/Eject・
 **Download / Delete**、中央にチャット / エージェント / ベンチマーク、右に System Prompt・Temperature・
-Top P・Max Tokens を配置しています。RAM/VRAM/GPU/RSS をライブ表示します。
-モデル管理の詳細は `docs/17_MODEL_MANAGEMENT.md`。
+Top P・Max Tokens と **OpenAI-compatible API のURL・ポート設定** を配置しています。
+RAM/VRAM/GPU/RSS をライブ表示します。
+
+**OpenAI互換API**: `http://127.0.0.1:8765/v1` に外部クライアントから接続可能。
+`/v1/models` は未ロードでも一覧を返し、モデル未ロード時の推論リクエストは **502** を返します。
+使い方の詳細は `docs/18_OPENAI_COMPATIBLE_API.md`、モデル管理は `docs/17_MODEL_MANAGEMENT.md`。
 
 構成:
 - `desktop/Hikari.Desktop/` — WPF アプリ本体（XAML + C#）
-- `src/hikari/gui.py` — WPF が自動起動するローカルAPIサイドカー（既定 `127.0.0.1:8770`、`--port`/`HIKARI_GUI_PORT` で変更可）
+- `src/hikari/gui.py` — WPF が自動起動するローカルAPIサイドカー＋OpenAI互換ゲートウェイ
 - `scripts/gui.ps1` — ビルド＋起動
 
 詳細は `docs/13_GUI.md`。
@@ -195,6 +200,7 @@ Qwen3.5-4B の 262k は、260,166 tokens を 374.5秒で prefill（デスクト�
 
 ## 更新履歴
 
+- **2026-12-19**: OpenAI互換APIゲートウェイ（既定 `:8765`、`/v1/models`、`/v1/chat/completions`、SSE、未ロード時502）、GUI設定画面でのポート変更・保存。詳細 `docs/18_OPENAI_COMPATIBLE_API.md`。
 - **2026-12-15**: **v0.4.0 WPF GUI**。HTMLベースのGUIを廃止し、WPF (.NET 8) のLM Studio風ネイティブUIへ移行。左: モデル一覧/検索/コンテキスト/Load・Eject、中央: チャット/エージェント/ベンチマーク、右: System Prompt/Temperature/Top P/Max Tokens。PythonはAPIサイドカーのみ。
 - **2026-12-14**: **v0.3.0 GUI 追加**（初版はWeb UI、v0.4.0でWPFに置換）。スクリーンショット `docs/gui.png`。
 - **2026-12-14**: プロジェクト名を **HIKARI-K**（262K edition）に正式化。Ornith 9B の 131k / 163k / 262k 特性、マルチモデル検証（Qwen3.8-27B, Gemma4 12B/26B-A4B, Phi-4-mini, DeepSeek-R1-8B）を追記。

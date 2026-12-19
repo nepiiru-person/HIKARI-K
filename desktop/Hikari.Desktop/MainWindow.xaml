@@ -308,6 +308,24 @@
           <TextBlock Text="Model details" FontSize="10.5" Foreground="{StaticResource Muted}"/>
           <TextBlock x:Name="ModelDetails" Text="—" FontSize="11" Foreground="{StaticResource Text}" TextWrapping="Wrap" LineHeight="19" Margin="0,5,0,0"/>
 
+          <Border Height="1" Background="{StaticResource Border}" Margin="0,16,0,12"/>
+
+          <TextBlock Text="OpenAI-compatible API" FontSize="10.5" Foreground="{StaticResource Muted}"/>
+          <TextBlock x:Name="OpenAiUrlText" Text="http://127.0.0.1:8765/v1" FontSize="11" Foreground="{StaticResource AccentLight}" FontFamily="Consolas" TextWrapping="Wrap" Margin="0,5,0,8"/>
+          <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*"/>
+              <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <StackPanel>
+              <TextBlock Text="Port" FontSize="10" Foreground="{StaticResource Muted}" Margin="0,0,0,4"/>
+              <TextBox x:Name="ApiPortBox" Style="{StaticResource DarkTextBox}" Text="8765" Width="96" HorizontalAlignment="Left"/>
+            </StackPanel>
+            <Button x:Name="ApplyApiPortButton" Grid.Column="1" Content="Apply" Style="{StaticResource RoundedButton}" Click="ApplyApiPort_Click" VerticalAlignment="Bottom" Margin="8,0,0,0"/>
+          </Grid>
+          <TextBlock x:Name="ApiStatusText" Text="—" FontSize="10.5" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,7,0,0"/>
+          <TextBlock Text="/v1/models · /v1/chat/completions (streaming対応)。未ロード時は502。" FontSize="9.5" Foreground="#5F687B" TextWrapping="Wrap" Margin="0,5,0,0"/>
+
           <Border Background="#161A22" BorderBrush="{StaticResource Border}" BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,16,0,0">
             <TextBlock Text="Local only · 127.0.0.1 · no cloud" FontSize="10.5" Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
           </Border>

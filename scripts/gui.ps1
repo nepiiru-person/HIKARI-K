@@ -2,7 +2,8 @@
 param(
     [switch]$Rebuild,
     [int]$Port = 0,
-    [int]$LlamaPort = 0
+    [int]$LlamaPort = 0,
+    [int]$OpenAiPort = 0
 )
 $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $PSScriptRoot
@@ -16,11 +17,13 @@ if ($Rebuild -or -not (Test-Path $exe)) {
 $argList = @()
 if ($Port -gt 0) { $argList += "--gui-port"; $argList += "$Port" }
 if ($LlamaPort -gt 0) { $argList += "--llama-port"; $argList += "$LlamaPort" }
+if ($OpenAiPort -gt 0) { $argList += "--openai-port"; $argList += "$OpenAiPort" }
 if ($argList.Count -gt 0) {
     Start-Process -FilePath $exe -WorkingDirectory $Root -ArgumentList $argList
 } else {
     Start-Process -FilePath $exe -WorkingDirectory $Root
 }
 $portText = if ($Port -gt 0) { "$Port" } elseif ($env:HIKARI_GUI_PORT) { $env:HIKARI_GUI_PORT } else { "8770" }
-$llamaText = if ($LlamaPort -gt 0) { "$LlamaPort" } elseif ($env:HIKARI_LLAMA_PORT) { $env:HIKARI_LLAMA_PORT } else { "8765" }
-Write-Host "HIKARI-K WPF GUI started (API :$portText, llama :$llamaText)."
+$llamaText = if ($LlamaPort -gt 0) { "$LlamaPort" } elseif ($env:HIKARI_LLAMA_PORT) { $env:HIKARI_LLAMA_PORT } else { "8766" }
+$openaiText = if ($OpenAiPort -gt 0) { "$OpenAiPort" } elseif ($env:HIKARI_OPENAI_PORT) { $env:HIKARI_OPENAI_PORT } else { "8765 (or saved GUI setting)" }
+Write-Host "HIKARI-K WPF GUI started (API :$portText, OpenAI :$openaiText, llama :$llamaText)."

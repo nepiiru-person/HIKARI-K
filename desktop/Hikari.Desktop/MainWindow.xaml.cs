@@ -67,6 +67,8 @@ public partial class MainWindow : Window
     private string _downloadId = "", _downloadProfile = "", _downloadStatus = "", _downloadCurrent = "", _downloadError = "";
     private string _notifiedDownloadId = "";
     private double _downloadPct, _downloadBytes, _downloadTotal;
+    private int _openaiPort;
+    private bool _apiPortInitialized;
 
     public MainWindow()
     {
@@ -159,7 +161,7 @@ public partial class MainWindow : Window
             SidebarNotice.Text = $"Could not start the Python sidecar (port {Sidecar.GuiPort}). Check that the port is free and .venv is ready.";
             return;
         }
-        SidecarText.Text = $"API: :{Sidecar.GuiPort} · llama :{Sidecar.LlamaPort}";
+        SidecarText.Text = $"API :{Sidecar.GuiPort} · connecting…";
         await LoadProfilesAsync();
         await RefreshStatusAsync();
         await LoadBenchmarksAsync();
@@ -507,6 +509,22 @@ public partial class MainWindow : Window
             var d = await _api.GetAsync("/api/status");
             var s = d.GetProperty("server");
             var sys = d.GetProperty("system");
+            int openaiPort = JInt(d, "openai_port");
+            string openaiUrl = JStr(d, "openai_url");
+            bool openaiRunning = JBool(d, "openai_running");
+            string openaiError = JStr(d, "openai_error");
+            if (openaiPort > 0)
+            {
+                _openaiPort = openaiPort;
+                if (OpenAiUrlText != null)
+                    OpenAiUrlText.Text = openaiUrl.Length > 0 ? openaiUrl : $"http://127.0.0.1:{openaiPort}/v1";
+                if (!_apiPortInitialized && ApiPortBox != null)
+                {
+                    ApiPortBox.Text = openaiPort.ToString();
+                    _apiPortInitialized = true;
+                }
+                SidecarText.Text = $"API :{Sidecar.GuiPort} · OpenAI :{openaiPort}";
+            }
             bool downloadDone = false, downloadFailed = false;
             string downloadMsg = "";
             if (d.TryGetProperty("download", out var dl) && dl.ValueKind == JsonValueKind.Object)
@@ -587,6 +605,16 @@ public partial class MainWindow : Window
             if (downloadDone) { SidebarNotice.Text = downloadMsg; await LoadProfilesAsync(); }
             else if (downloadFailed) { SidebarNotice.Text = downloadMsg; }
 
+            if (ApiStatusText != null && _openaiPort > 0)
+            {
+                if (!openaiRunning)
+                    ApiStatusText.Text = "Port unavailable: " + (openaiError.Length > 0 ? openaiError : "gateway is not listening");
+                else if (running)
+                    ApiStatusText.Text = $"Listening on :{_openaiPort} · model loaded ({PrettyName(prof)})";
+                else
+                    ApiStatusText.Text = $"Listening on :{_openaiPort} · no model loaded (chat returns 502)";
+            }
+
             LoadButton.IsEnabled = !_busy && !running && !starting && _selected?.Available == true;
             EjectButton.IsEnabled = managed && (running || starting);
             UpdateActionButton();
@@ -650,6 +678,36 @@ public partial class MainWindow : Window
         bool visible = SettingsPanel.Visibility == Visibility.Visible;
         SettingsPanel.Visibility = visible ? Visibility.Collapsed : Visibility.Visible;
         SettingsColumn.Width = new GridLength(visible ? 0 : 300);
+    }
+
+    private async void ApplyApiPort_Click(object sender, RoutedEventArgs e)
+    {
+        if (!int.TryParse(ApiPortBox.Text.Trim(), out int port) || port < 1 || port > 65535)
+        {
+            SidebarNotice.Text = "Port must be an integer 1..65535.";
+            return;
+        }
+        ApplyApiPortButton.IsEnabled = false;
+        try
+        {
+            var d = await _api.PostAsync("/api/settings/openai_port", new { port });
+            int actual = JInt(d, "openai_port", port);
+            _openaiPort = actual;
+            _apiPortInitialized = true;
+            ApiPortBox.Text = actual.ToString();
+            string url = JStr(d, "openai_url", $"http://127.0.0.1:{actual}/v1");
+            OpenAiUrlText.Text = url;
+            SidebarNotice.Text = $"OpenAI API port set to {actual} ({url})";
+            await RefreshStatusAsync();
+        }
+        catch (Exception ex)
+        {
+            SidebarNotice.Text = "Port change failed: " + ex.Message;
+        }
+        finally
+        {
+            ApplyApiPortButton.IsEnabled = true;
+        }
     }
 
     private void TempSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)

@@ -15,7 +15,7 @@ import time
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import unquote, urlparse
 
 import requests
 
@@ -26,7 +26,7 @@ except Exception:  # noqa: BLE001
 
 from .agent import HikariAgent
 from .client import LlamaClient
-from .config import GUI_PORT, LLAMA_PORT, LOGS_DIR, RESULTS_DIR, ROOT
+from .config import GUI_PORT, LLAMA_PORT, LOGS_DIR, OPENAI_PORT, RESULTS_DIR, ROOT
 from .model_store import (
     catalog_entry,
     delete_model,
@@ -187,6 +187,380 @@ class ServerManager:
             "modalities": props.get("modalities"),
             "error": self.error,
         }
+
+
+# ---------------------------------------------------------------------------
+# OpenAI-compatible gateway (persistent listener, 502 when no model loaded)
+# ---------------------------------------------------------------------------
+GATEWAY_SERVER: ThreadingHTTPServer | None = None
+GATEWAY_THREAD: threading.Thread | None = None
+GATEWAY_PORT = OPENAI_PORT
+GATEWAY_HOST = "127.0.0.1"
+GATEWAY_ERROR = ""
+GATEWAY_LOCK = threading.Lock()
+GUI_LISTEN_PORT = GUI_PORT
+SETTINGS_PATH = LOGS_DIR / "gui_settings.json"
+
+
+def _valid_port(value: object) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool) and 1 <= value <= 65535
+
+
+def _load_settings() -> dict:
+    try:
+        data = json.loads(SETTINGS_PATH.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except Exception:  # noqa: BLE001
+        return {}
+
+
+def _save_settings(updates: dict) -> None:
+    data = _load_settings()
+    data.update(updates)
+    try:
+        LOGS_DIR.mkdir(exist_ok=True)
+        SETTINGS_PATH.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    except OSError:
+        pass
+
+
+def saved_openai_port() -> int | None:
+    value = _load_settings().get("openai_port")
+    return value if _valid_port(value) else None
+
+
+def _detect_loaded_name() -> str:
+    if not MANAGER.healthy():
+        return ""
+    if MANAGER.profile_name:
+        return MANAGER.profile_name
+    try:
+        props = MANAGER.props()
+        raw = props.get("model_path") or props.get("model_alias") or ""
+        if raw:
+            return Path(str(raw)).name
+    except Exception:  # noqa: BLE001
+        pass
+    return ""
+
+
+def _matches_loaded(requested: str, loaded: str) -> bool:
+    req = requested.strip().lower()
+    if not req:
+        return True
+    names = {loaded.strip().lower()}
+    profile = PROFILES.get(loaded)
+    if profile is not None:
+        names.add(profile.gguf.name.lower())
+        names.add(profile.gguf.stem.lower())
+        names.add(profile.name.lower())
+    return req in names
+
+
+def _model_object(name: str, loaded: bool) -> dict:
+    profile = PROFILES.get(name)
+    return {
+        "id": name,
+        "object": "model",
+        "created": int(time.time()),
+        "owned_by": "hikari-k",
+        "loaded": bool(loaded),
+        "status": "loaded" if loaded else "not_loaded",
+        "context_length": profile.ctx if profile else 0,
+        "quantization": profile.quant if profile else "",
+        "license": profile.license if profile else "",
+    }
+
+
+def _models_payload() -> dict:
+    loaded = _detect_loaded_name()
+    names: list[str] = []
+    if loaded:
+        names.append(loaded)
+    for name in PROFILES:
+        if name != loaded and is_profile_available(name):
+            names.append(name)
+    return {"object": "list", "data": [_model_object(name, name == loaded) for name in names]}
+
+
+def _openai_error(message: str, err_type: str = "server_error", code: str | None = None, param: str | None = None) -> dict:
+    return {"error": {"message": message, "type": err_type, "param": param, "code": code}}
+
+
+def _not_loaded_error(loaded: str = "") -> tuple[int, dict]:
+    return 502, _openai_error(
+        "No model is loaded in HIKARI-K. Load a model in the GUI first.",
+        "server_error", "model_not_loaded",
+    )
+
+
+class GatewayHTTPServer(ThreadingHTTPServer):
+    allow_reuse_address = os.name != "nt"
+    daemon_threads = True
+
+
+class GatewayHandler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+    server_version = "HIKARI-Gateway/1.0"
+
+    def log_message(self, fmt, *args):  # noqa: A003
+        print("[openai] " + fmt % args)
+
+    def _cors_headers(self) -> None:
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Headers", "*")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
+
+    def _send_json(self, status: int, payload: dict) -> None:
+        body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self._cors_headers()
+        self.end_headers()
+        if self.command != "HEAD":
+            try:
+                self.wfile.write(body)
+            except (BrokenPipeError, ConnectionAbortedError, ConnectionResetError):
+                pass
+
+    def _error(self, status: int, message: str, err_type: str = "server_error",
+               code: str | None = None, param: str | None = None) -> None:
+        self._send_json(status, _openai_error(message, err_type, code, param))
+
+    def _read_body(self) -> bytes:
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError as exc:
+            raise ValueError("invalid Content-Length") from exc
+        if length < 0:
+            raise ValueError("invalid Content-Length")
+        if length > 64 * 1024 * 1024:
+            raise ValueError("request body too large")
+        return self.rfile.read(length) if length else b""
+
+    def do_OPTIONS(self) -> None:  # noqa: N802
+        self.send_response(204)
+        self._cors_headers()
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def do_GET(self) -> None:  # noqa: N802
+        self._handle()
+
+    def do_HEAD(self) -> None:  # noqa: N802
+        self._handle()
+
+    def do_POST(self) -> None:  # noqa: N802
+        self._handle()
+
+    def do_PUT(self) -> None:  # noqa: N802
+        self._handle()
+
+    def do_PATCH(self) -> None:  # noqa: N802
+        self._handle()
+
+    def do_DELETE(self) -> None:  # noqa: N802
+        self._handle()
+
+    def _handle(self) -> None:
+        method = self.command
+        parsed = urlparse(self.path)
+        norm = (parsed.path or "/").rstrip("/") or "/"
+
+        if norm in ("/v1/models", "/models") and method in ("GET", "HEAD"):
+            self._send_json(200, _models_payload())
+            return
+
+        if norm.startswith("/v1/models/") and method in ("GET", "HEAD"):
+            model_id = unquote(norm[len("/v1/models/"):])
+            loaded = _detect_loaded_name()
+            if loaded and _matches_loaded(model_id, loaded):
+                self._send_json(200, _model_object(loaded, True))
+                return
+            if model_id in PROFILES and is_profile_available(model_id):
+                self._send_json(502, _openai_error(
+                    f"Model '{model_id}' is not loaded. Loaded model: {loaded or 'none'}. "
+                    "Load it in the HIKARI-K GUI first.",
+                    "server_error", "model_not_loaded",
+                ))
+                return
+            self._error(404, f"Model '{model_id}' not found.", "invalid_request_error", "model_not_found")
+            return
+
+        if norm == "/health":
+            if MANAGER.healthy():
+                self._send_json(200, {"status": "ok"})
+            else:
+                self._send_json(503, {"status": "no model loaded"})
+            return
+
+        body = b""
+        if method in ("POST", "PUT", "PATCH"):
+            try:
+                body = self._read_body()
+            except ValueError as exc:
+                self._error(400, str(exc), "invalid_request_error")
+                return
+
+        if norm.startswith("/v1"):
+            loaded = _detect_loaded_name()
+            if not loaded:
+                self._send_json(*_not_loaded_error())
+                return
+            payload = None
+            if body:
+                try:
+                    payload = json.loads(body.decode("utf-8"))
+                except Exception:  # noqa: BLE001
+                    self._error(400, "Request body must be valid JSON.", "invalid_request_error")
+                    return
+            if isinstance(payload, dict):
+                req_model = payload.get("model")
+                if isinstance(req_model, str) and req_model.strip() and not _matches_loaded(req_model, loaded):
+                    self._send_json(502, _openai_error(
+                        f"Model '{req_model}' is not loaded. Loaded model: {loaded}. "
+                        "Load it in the HIKARI-K GUI first.",
+                        "server_error", "model_not_loaded",
+                    ))
+                    return
+            stream_flag = bool(payload.get("stream")) if isinstance(payload, dict) else False
+            self._proxy(method, parsed, body, stream_flag)
+            return
+
+        if not MANAGER.healthy():
+            self._send_json(*_not_loaded_error())
+            return
+        self._proxy(method, parsed, body, False)
+
+    def _proxy(self, method: str, parsed, body: bytes, stream_flag: bool) -> None:
+        url = f"{MANAGER.base_url}{(parsed.path or '/')}"
+        if parsed.query:
+            url += "?" + parsed.query
+        headers = {}
+        if self.headers.get("Content-Type"):
+            headers["Content-Type"] = self.headers["Content-Type"]
+        if self.headers.get("Accept"):
+            headers["Accept"] = self.headers["Accept"]
+        try:
+            r = requests.request(
+                method, url, data=body if body else None, headers=headers,
+                stream=True, timeout=(10, 3600),
+            )
+        except requests.RequestException as exc:
+            self._error(502, f"Model backend is unavailable: {exc}", "server_error", "backend_unavailable")
+            return
+        try:
+            ctype = r.headers.get("Content-Type") or "application/json"
+            streaming = stream_flag and "text/event-stream" in ctype.lower()
+            if streaming:
+                self.send_response(r.status_code)
+                self.send_header("Content-Type", ctype)
+                self.send_header("Cache-Control", "no-cache")
+                self.send_header("Transfer-Encoding", "chunked")
+                self.send_header("Connection", "close")
+                self._cors_headers()
+                self.end_headers()
+                self.close_connection = True
+                try:
+                    for chunk in r.iter_content(chunk_size=None):
+                        if not chunk:
+                            continue
+                        self.wfile.write(f"{len(chunk):X}\r\n".encode("ascii"))
+                        self.wfile.write(chunk)
+                        self.wfile.write(b"\r\n")
+                        self.wfile.flush()
+                    self.wfile.write(b"0\r\n\r\n")
+                    self.wfile.flush()
+                except (BrokenPipeError, ConnectionAbortedError, ConnectionResetError):
+                    pass
+                return
+            content = r.content
+            self.send_response(r.status_code)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(content)))
+            self._cors_headers()
+            self.end_headers()
+            if method != "HEAD":
+                try:
+                    self.wfile.write(content)
+                except (BrokenPipeError, ConnectionAbortedError, ConnectionResetError):
+                    pass
+        finally:
+            r.close()
+
+
+def _bind_gateway(host: str, port: int) -> tuple[GatewayHTTPServer, threading.Thread]:
+    srv = GatewayHTTPServer((host, port), GatewayHandler)
+    th = threading.Thread(target=srv.serve_forever, name="openai-gateway", daemon=True)
+    th.start()
+    return srv, th
+
+
+def start_gateway(host: str, port: int) -> tuple[bool, str]:
+    global GATEWAY_SERVER, GATEWAY_THREAD, GATEWAY_PORT, GATEWAY_ERROR
+    with GATEWAY_LOCK:
+        try:
+            srv, th = _bind_gateway(host, port)
+        except OSError as exc:
+            GATEWAY_SERVER = None
+            GATEWAY_THREAD = None
+            GATEWAY_PORT = port
+            GATEWAY_ERROR = f"cannot bind 127.0.0.1:{port}: {exc}"
+            return False, GATEWAY_ERROR
+        GATEWAY_SERVER = srv
+        GATEWAY_THREAD = th
+        GATEWAY_PORT = port
+        GATEWAY_ERROR = ""
+        return True, ""
+
+
+def change_openai_port(port: int) -> tuple[bool, str]:
+    global GATEWAY_SERVER, GATEWAY_THREAD, GATEWAY_PORT, GATEWAY_ERROR
+    with GATEWAY_LOCK:
+        if GATEWAY_SERVER is not None and port == GATEWAY_PORT:
+            return True, ""
+        try:
+            srv, th = _bind_gateway(GATEWAY_HOST, port)
+        except OSError as exc:
+            return False, f"port {port} is unavailable: {exc}"
+        old = GATEWAY_SERVER
+        GATEWAY_SERVER = srv
+        GATEWAY_THREAD = th
+        GATEWAY_PORT = port
+        GATEWAY_ERROR = ""
+    if old is not None:
+        try:
+            old.shutdown()
+            old.server_close()
+        except Exception:  # noqa: BLE001
+            pass
+    return True, ""
+
+
+def settings_payload() -> dict:
+    return {
+        "openai_port": GATEWAY_PORT,
+        "openai_url": f"http://127.0.0.1:{GATEWAY_PORT}/v1",
+        "openai_running": GATEWAY_SERVER is not None,
+        "openai_error": GATEWAY_ERROR,
+        "gui_port": GUI_LISTEN_PORT,
+        "llama_port": MANAGER.port,
+    }
+
+
+def update_openai_port(port: int) -> dict:
+    if not _valid_port(port):
+        return {"ok": False, "error": "port must be 1..65535"}
+    if port == GUI_LISTEN_PORT:
+        return {"ok": False, "error": f"port {port} is used by the GUI control API"}
+    if port == MANAGER.port:
+        return {"ok": False, "error": f"port {port} is used by the internal llama-server"}
+    ok, err = change_openai_port(port)
+    if not ok:
+        return {"ok": False, "error": err}
+    _save_settings({"openai_port": port})
+    return {"ok": True, **settings_payload()}
 
 
 # ---------------------------------------------------------------------------
@@ -402,9 +776,11 @@ class Handler(BaseHTTPRequestHandler):
                 "server": MANAGER.status(),
                 "system": system_status(MANAGER),
                 "download": download_snapshot(),
-                "llama_port": MANAGER.port,
                 "llama_base_url": MANAGER.base_url,
+                **settings_payload(),
             })
+        if path == "/api/settings":
+            return self._json({"ok": True, **settings_payload()})
         if path == "/api/profiles":
             return self._json({"ok": True, "profiles": profiles_payload()})
         if path == "/api/benchmarks":
@@ -430,6 +806,16 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(MANAGER.start(body.get("profile", "qwen35-4b"), int(body.get("ctx") or 0)))
         if path == "/api/server/stop":
             return self._json(MANAGER.stop())
+        if path == "/api/settings/openai_port":
+            raw_port = body.get("port")
+            if isinstance(raw_port, bool) or not isinstance(raw_port, (int, str)):
+                return self._error("port must be an integer 1..65535", 400)
+            try:
+                port = int(raw_port)
+            except (TypeError, ValueError):
+                return self._error("port must be an integer 1..65535", 400)
+            res = update_openai_port(port)
+            return self._json(res, 200 if res.get("ok") else 400)
         if path == "/api/models/download":
             return self._json(start_download(str(body.get("profile", ""))))
         if path == "/api/models/delete":
@@ -474,21 +860,51 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main() -> None:
-    global MANAGER
+    global MANAGER, GUI_LISTEN_PORT, GATEWAY_HOST
     ap = argparse.ArgumentParser(description="HIKARI-K API sidecar (used by the WPF client)")
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=GUI_PORT, help="GUI API sidecar port (default: HIKARI_GUI_PORT or 8770)")
-    ap.add_argument("--llama-port", type=int, default=LLAMA_PORT, help="llama-server port to launch (default: HIKARI_LLAMA_PORT or 8765)")
+    ap.add_argument("--llama-port", type=int, default=LLAMA_PORT, help="internal llama-server port (default: HIKARI_LLAMA_PORT or 8766)")
+    ap.add_argument("--openai-port", type=int, default=None, help="OpenAI-compatible gateway port (default: HIKARI_OPENAI_PORT, saved GUI setting, or 8765)")
     args = ap.parse_args()
     for label, value in (("--port", args.port), ("--llama-port", args.llama_port)):
         if not (1 <= value <= 65535):
             ap.error(f"{label} must be 1..65535")
+    if args.openai_port is not None:
+        openai_port = args.openai_port
+    else:
+        env_port = os.environ.get("HIKARI_OPENAI_PORT", "").strip()
+        saved = saved_openai_port()
+        try:
+            env_value = int(env_port) if env_port else None
+        except ValueError:
+            env_value = None
+        if env_value is not None and 1 <= env_value <= 65535:
+            openai_port = env_value
+        elif saved is not None:
+            openai_port = saved
+        else:
+            openai_port = OPENAI_PORT
+    if not (1 <= openai_port <= 65535):
+        ap.error("--openai-port must be 1..65535")
+    GUI_LISTEN_PORT = args.port
+    GATEWAY_HOST = args.host
     MANAGER = ServerManager(args.llama_port)
+    gateway_ok = False
+    if openai_port in (args.port, args.llama_port):
+        globals()["GATEWAY_PORT"] = openai_port
+        globals()["GATEWAY_ERROR"] = (
+            f"OpenAI port {openai_port} conflicts with the GUI ({args.port}) or llama-server ({args.llama_port}) port"
+        )
+    else:
+        gateway_ok, gateway_err = start_gateway(args.host, openai_port)
+        if not gateway_ok:
+            print(f"WARNING: OpenAI gateway failed to start: {gateway_err}", flush=True)
     httpd = ThreadingHTTPServer((args.host, args.port), Handler)
     httpd.daemon_threads = True
     print(
         f"HIKARI API sidecar: http://{args.host}:{args.port} "
-        f"(llama-server port {args.llama_port})"
+        f"(OpenAI gateway :{openai_port}, llama-server :{args.llama_port})"
     )
     try:
         httpd.serve_forever()
@@ -497,6 +913,12 @@ def main() -> None:
     finally:
         MANAGER.stop()
         httpd.server_close()
+        if GATEWAY_SERVER is not None:
+            try:
+                GATEWAY_SERVER.shutdown()
+                GATEWAY_SERVER.server_close()
+            except Exception:  # noqa: BLE001
+                pass
 
 
 if __name__ == "__main__":

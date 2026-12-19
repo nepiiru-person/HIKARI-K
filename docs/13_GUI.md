@@ -41,21 +41,32 @@ the project's `.venv` (Python sidecar + llama.cpp).
 - **Right panel**
   - System Prompt, Temperature, Top P, Max Tokens
   - Context usage, model details, license/note
+  - **OpenAI-compatible API**: gateway URL, port setting + Apply, live status
+
+See `docs/18_OPENAI_COMPATIBLE_API.md` for the OpenAI-compatible API usage.
 
 ## Architecture
 
 ```
 Hikari.Desktop.exe (WPF, net8.0-windows)
-        │  HTTP JSON on 127.0.0.1:8770
+        │  control HTTP (default 8770)
         ▼
-hikari.gui  (Python stdlib API sidecar, launched automatically)
-        │  OpenAI-compatible HTTP on 127.0.0.1:8765
+hikari.gui  (Python stdlib API sidecar + OpenAI gateway)
+        │  OpenAI-compatible HTTP (default 8765, /v1/*)  ◀── external clients
+        │  internal proxy
         ▼
-llama-server.exe  (CUDA0 only, Q4 KV, low-memory flags)
+llama-server.exe  (default 8766, CUDA0 only, Q4 KV, low-memory flags)
 ```
 
-- On launch, WPF checks `http://127.0.0.1:8770/`; if no sidecar is running it
-  starts `.venv\Scripts\python.exe -m hikari.gui` with `PYTHONPATH=<root>\src`.
+- On launch, WPF checks the sidecar URL (`http://127.0.0.1:<GUI_PORT>/`, default
+  8770); if no sidecar is running it starts
+  `.venv\Scripts\python.exe -m hikari.gui` with `PYTHONPATH=<root>\src`.
+- The sidecar listens on the GUI control port (default 8770) **and** runs the
+  OpenAI-compatible gateway on a separate port (default 8765). The gateway
+  proxies `/v1/*` to the managed llama-server (default 8766).
+- When no model is loaded, `/v1/models` still returns 200 (with installed
+  models marked `loaded: false`); inference endpoints return **502** with an
+  OpenAI-style error (`code: "model_not_loaded"`).
 - On close, WPF calls `/api/server/stop` when it owns a loaded server and then
   kills its sidecar process tree.
 - The sidecar has **no static HTML routes** anymore; `/` returns only a service
@@ -70,6 +81,8 @@ llama-server.exe  (CUDA0 only, Q4 KV, low-memory flags)
 | GET | `/api/profiles` | model profiles + availability + `downloadable` / `missing_gb` / repo |
 | GET | `/api/benchmarks` | result cards from `results/` |
 | GET | `/api/logs` | llama-server log tail |
+| GET | `/api/settings` | gateway ports/URL/status (`openai_port`, `openai_url`, `gui_port`, `llama_port`) |
+| POST | `/api/settings/openai_port` | `{port}` change OpenAI gateway port live (persisted) |
 | POST | `/api/server/start` | `{profile, ctx}` |
 | POST | `/api/server/stop` | stop managed server |
 | POST | `/api/models/download` | `{profile}` start Hugging Face download job |
@@ -80,28 +93,36 @@ llama-server.exe  (CUDA0 only, Q4 KV, low-memory flags)
 
 ## Ports
 
-Defaults: **WPF API sidecar = 8770**, **llama-server = 8765**. Both are configurable.
+Defaults: **OpenAI-compatible gateway = 8765**, **internal llama-server = 8766**,
+**GUI control API (sidecar) = 8770**.
 
 ```powershell
-# GUI: change both ports (args / env are also supported)
-powershell -File scripts\gui.ps1 -Port 8780 -LlamaPort 8766
-# Direct exe: --gui-port (alias --port), --llama-port
-# Env: HIKARI_GUI_PORT, HIKARI_LLAMA_PORT
+# GUI: change all three ports (args / env are also supported)
+powershell -File scripts\gui.ps1 -Port 8780 -OpenAiPort 8775 -LlamaPort 8767
+# Direct exe: --gui-port (alias --port), --openai-port, --llama-port
+# Env: HIKARI_GUI_PORT, HIKARI_OPENAI_PORT, HIKARI_LLAMA_PORT
 
 # Sidecar directly
-.\.venv\Scripts\python.exe -m hikari.gui --port 8780 --llama-port 8766
+.\.venv\Scripts\python.exe -m hikari.gui --port 8780 --openai-port 8775 --llama-port 8767
 
-# Standalone llama-server scripts
-powershell -File scripts\serve.ps1 -Port 8766
-powershell -File scripts\serve_ornith.ps1 -Port 8766
-# Eval/CLI clients follow HIKARI_BASE_URL or HIKARI_LLAMA_PORT:
-$env:HIKARI_BASE_URL = "http://127.0.0.1:8766"
+# Runtime change from the GUI: Settings -> OpenAI-compatible API -> Port -> Apply
+# Saved to logs/gui_settings.json (priority: arg > env > saved > 8765)
+
+# Standalone llama-server scripts (default port 8765 unless -Port/env)
+powershell -File scripts\serve.ps1 -Port 8767
+powershell -File scripts\serve_ornith.ps1 -Port 8767
+# Clients (hikari CLI, benchmarks) use HIKARI_BASE_URL or HIKARI_LLAMA_PORT:
+$env:HIKARI_BASE_URL = "http://127.0.0.1:8765"
+$env:HIKARI_LLAMA_PORT = "8767"
 ```
 
+- OpenAI gateway endpoints: `/v1/models`, `/v1/models/{id}`,
+  `/v1/chat/completions` (SSE streaming supported), and proxied `/v1/*`.
+  See `docs/18_OPENAI_COMPATIBLE_API.md`.
 - `measure_memory.py` accepts `--port` (default: `HIKARI_LLAMA_PORT` or 8765).
 - `run_suite.py` uses `HIKARI_LLAMA_PORT` and passes `HIKARI_BASE_URL` to benchmark children.
 - `eval_all.ps1` accepts `-Port` and sets `HIKARI_BASE_URL` for the benchmark run.
-- The sidebar footer shows the active ports (`API: :<port> · llama :<port>`).
+- The sidebar footer shows the active ports (`API :<gui> · OpenAI :<openai>`).
 
 ## Safety / limits
 

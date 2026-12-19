@@ -226,6 +226,16 @@
   - システムRAM peak 15.64〜16.32GB（16GB機のページキャッシュ依存）。6GB RAM制約では未再現。
   詳細は `docs/16_QWEN4_100K_SPEED.md`。
 
+### OpenAI互換APIゲートウェイ (2026-12-19)
+
+- WPF GUI に OpenAI互換ゲートウェイ（既定 `127.0.0.1:8765`、`/v1/*`）を追加。
+  GUIの Settings からポート変更・即時再バインド・`logs/gui_settings.json` へ保存。
+  内部llama-serverは既定8766、GUI制御APIは8770。起動引数/環境変数でも指定可能。
+- `/v1/models` は未ロードでも200でローカルモデル一覧を返す。モデル未ロード時の
+  推論リクエストと未ロードモデル指定は502（`code: model_not_loaded`）。
+  `/v1/chat/completions` は通常JSONとSSEストリーミングに対応。
+- 使い方: `docs/18_OPENAI_COMPATIBLE_API.md`、設計: `docs/13_GUI.md`。
+
 - ポート指定対応 (2026-12-19):
   - GUI API sidecar（既定8770）と llama-server（既定8765）を指定可能に。
     `gui.ps1 -Port 8780 -LlamaPort 8766`、exe の `--gui-port`/`--port`・`--llama-port`、

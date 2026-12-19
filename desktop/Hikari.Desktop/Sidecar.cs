@@ -8,7 +8,8 @@ namespace Hikari.Desktop;
 public sealed class Sidecar
 {
     public static int GuiPort { get; private set; } = 8770;
-    public static int LlamaPort { get; private set; } = 8765;
+    public static int LlamaPort { get; private set; } = 8766;
+    private static readonly int? OpenAiPortArg;
     public static string BaseUrl => $"http://127.0.0.1:{GuiPort}";
     private Process? _proc;
     public bool Owned { get; private set; }
@@ -24,7 +25,8 @@ public sealed class Sidecar
         GuiPort = ParsePortOption(args, "--gui-port") ?? ParsePortOption(args, "--port")
                   ?? ParsePortEnv("HIKARI_GUI_PORT") ?? 8770;
         LlamaPort = ParsePortOption(args, "--llama-port")
-                    ?? ParsePortEnv("HIKARI_LLAMA_PORT") ?? 8765;
+                    ?? ParsePortEnv("HIKARI_LLAMA_PORT") ?? 8766;
+        OpenAiPortArg = ParsePortOption(args, "--openai-port");
     }
 
     private static int? ParsePortOption(string[] args, string name)
@@ -66,10 +68,12 @@ public sealed class Sidecar
         if (Root is null) return false;
         var py = Path.Combine(Root, ".venv", "Scripts", "python.exe");
         if (!File.Exists(py)) py = "python";
+        string sidecarArgs = $"-m hikari.gui --host 127.0.0.1 --port {GuiPort} --llama-port {LlamaPort}";
+        if (OpenAiPortArg is int openAiPort) sidecarArgs += $" --openai-port {openAiPort}";
         var psi = new ProcessStartInfo
         {
             FileName = py,
-            Arguments = $"-m hikari.gui --host 127.0.0.1 --port {GuiPort} --llama-port {LlamaPort}",
+            Arguments = sidecarArgs,
             WorkingDirectory = Root,
             UseShellExecute = false,
             CreateNoWindow = true,

@@ -90,14 +90,21 @@
           <ComboBox x:Name="ContextBox" Style="{StaticResource DarkCombo}" SelectionChanged="ContextBox_SelectionChanged"/>
         </StackPanel>
 
-        <Grid Grid.Row="7" Margin="0,10,0,0">
-          <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="*"/>
-            <ColumnDefinition Width="Auto"/>
-          </Grid.ColumnDefinitions>
-          <Button x:Name="LoadButton" Content="Load Model" Style="{StaticResource PrimaryButton}" Click="LoadModel_Click" Margin="0,0,6,0"/>
-          <Button x:Name="EjectButton" Grid.Column="1" Content="Eject" Style="{StaticResource RoundedButton}" Click="Eject_Click"/>
-        </Grid>
+        <StackPanel Grid.Row="7" Margin="0,10,0,0">
+          <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*"/>
+              <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <Button x:Name="LoadButton" Content="Load Model" Style="{StaticResource PrimaryButton}" Click="LoadModel_Click" Margin="0,0,6,0"/>
+            <Button x:Name="EjectButton" Grid.Column="1" Content="Eject" Style="{StaticResource RoundedButton}" Click="Eject_Click"/>
+          </Grid>
+          <Button x:Name="ModelActionButton" Content="Download" Style="{StaticResource RoundedButton}" Click="ModelAction_Click" Margin="0,7,0,0" IsEnabled="False"/>
+          <StackPanel x:Name="DownloadPanel" Margin="2,7,2,0" Visibility="Collapsed">
+            <TextBlock x:Name="DownloadText" FontSize="10.5" Foreground="{StaticResource Muted}" TextTrimming="CharacterEllipsis"/>
+            <ProgressBar x:Name="DownloadBar" Style="{StaticResource ProgressDark}" Maximum="100" Value="0" Margin="0,4,0,0"/>
+          </StackPanel>
+        </StackPanel>
 
         <TextBlock x:Name="SidebarNotice" Grid.Row="8" TextWrapping="Wrap" FontSize="10.5" Foreground="{StaticResource Muted}" Margin="2,8,2,0"/>
 

@@ -98,15 +98,18 @@ $env:HIKARI_LLAMA_SERVER="P:\AI Program\AI\vendor\llama-b13435\llama-server.exe"
 .\.venv\Scripts\python.exe -u scripts\measure_memory.py `
   --profile qwen4-35b-a3b-iq2-xxs --ctx 131072 --mode mmap `
   --prompt-chars 423000 --max-tokens 128 --timeout 3600 --load-timeout 300 `
-  --extra "--moe-cache-mib 3072" `
   --out memory_qwen4_iq2xxs_100k.json
 ```
 
+（`--moe-cache-mib 3072` はプロファイル `qwen4-35b-a3b-iq2-xxs` に設定済み）
+
 モデル配置:
 - `models/qwen4-35b-a3b/UD-IQ2_XXS/Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf`
-- Engram共有: `models/qwen4-35b-a3b/UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf`
+- Engram共有: `models/qwen4-35b-a3b/engram/Qwen4-35B-A3B-engram-IQ4_NL.gguf`
 - `models/qwen4-35b-a3b/UD-Q2_K_XL/...00001...gguf`（Q2_K_XL用）
 - `vendor/llama-b13435/llama-server.exe`（b13435, CUDA 12.4）
+- 2026-12-19 に Q4_K_XL本体とMTPファイルは削除。必要な場合はGUI/CLIから再ダウンロード可能
+  （`docs/17_MODEL_MANAGEMENT.md`）。
 
 ## 6. 出典（Web確認）
 

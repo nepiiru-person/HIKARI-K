@@ -44,10 +44,10 @@ public partial class MainWindow : Window
 {
     private sealed class ProfileDto
     {
-        public string Name = "", Model = "", Quant = "", License = "", Note = "";
-        public bool Available;
+        public string Name = "", Model = "", Quant = "", License = "", Note = "", Repo = "";
+        public bool Available, Downloadable;
         public int Ctx;
-        public double SizeGb;
+        public double SizeGb, MissingGb;
     }
 
     private readonly ApiClient _api = new();
@@ -64,6 +64,9 @@ public partial class MainWindow : Window
     private bool _serverRunning, _serverManaged, _serverStarting, _busy, _refreshing, _sidecarReady, _suppressSelection;
     private int _lastPromptTokens;
     private string _lastAgentStatus = "";
+    private string _downloadId = "", _downloadProfile = "", _downloadStatus = "", _downloadCurrent = "", _downloadError = "";
+    private string _notifiedDownloadId = "";
+    private double _downloadPct, _downloadBytes, _downloadTotal;
 
     public MainWindow()
     {
@@ -116,8 +119,14 @@ public partial class MainWindow : Window
         "phi4-mini" => "Phi-4-mini",
         "qwen38-27b-q3" => "Qwen3.8-27B Q3",
         "ornith-35b-a3b-q4" => "Ornith 1.5 35B-A3B",
+        "qwen4-35b-a3b-131k" => "Qwen4-35B-A3B IQ1_S",
+        "qwen4-35b-a3b-q4-xl" => "Qwen4-35B-A3B Q4_K_XL",
+        "qwen4-35b-a3b-q2-xl" => "Qwen4-35B-A3B Q2_K_XL",
+        "qwen4-35b-a3b-iq2-xxs" => "Qwen4-35B-A3B IQ2_XXS",
         "qwen4-35b-a3b-q4" => "Qwen4-35B-A3B Q4",
         "qwen4-35b-a3b-q3" => "Qwen4-35B-A3B Q3",
+        "bonsai-25-27b-q2" => "Bonsai 2.5 27B Q2_0",
+        "bonsai-25-27b-ptq" => "Bonsai 2.5 27B PTQ1_0",
         _ => name,
     };
 
@@ -200,12 +209,17 @@ public partial class MainWindow : Window
                         License = JStr(p, "license"),
                         Note = JStr(p, "note"),
                         Available = JBool(p, "available"),
+                        Downloadable = JBool(p, "downloadable"),
                         Ctx = JInt(p, "ctx"),
                         SizeGb = JDouble(p, "size_gb"),
+                        MissingGb = JDouble(p, "missing_gb"),
+                        Repo = JStr(p, "repo"),
                     });
                 }
             }
-            _selected = _profiles.FirstOrDefault(p => p.Name == "qwen35-4b" && p.Available)
+            string keepSelected = _selected?.Name ?? "";
+            _selected = _profiles.FirstOrDefault(p => p.Name == keepSelected)
+                        ?? _profiles.FirstOrDefault(p => p.Name == "qwen35-4b" && p.Available)
                         ?? _profiles.FirstOrDefault(p => p.Available)
                         ?? _profiles.FirstOrDefault();
             RebuildModelList();
@@ -301,6 +315,7 @@ public partial class MainWindow : Window
         if (_selected == null)
         {
             ModelDetails.Text = "—";
+            UpdateActionButton();
             return;
         }
         var p = _selected;
@@ -310,6 +325,102 @@ public partial class MainWindow : Window
             TopModelTitle.Text = PrettyName(p.Name);
             TopModelSub.Text = $"{p.Quant} · {p.Ctx:N0} context · {p.SizeGb:0.00} GB";
             TopCtxText.Text = $"{p.Ctx:N0} ctx";
+        }
+        UpdateActionButton();
+    }
+
+    private void UpdateActionButton()
+    {
+        if (ModelActionButton == null) return;
+        bool downloading = _downloadStatus == "downloading";
+        if (downloading)
+        {
+            DownloadPanel.Visibility = Visibility.Visible;
+            DownloadText.Text = $"{PrettyName(_downloadProfile)} · {_downloadPct:0}% · {_downloadBytes / 1e9:0.0}/{_downloadTotal / 1e9:0.0} GB";
+            DownloadBar.Value = Math.Clamp(_downloadPct, 0, 100);
+            ModelActionButton.Content = "Downloading…";
+            ModelActionButton.IsEnabled = false;
+            return;
+        }
+        DownloadPanel.Visibility = Visibility.Collapsed;
+        if (_selected == null)
+        {
+            ModelActionButton.Content = "Download";
+            ModelActionButton.IsEnabled = false;
+            return;
+        }
+        if (_selected.Available)
+        {
+            bool loaded = _loadedProfile == _selected.Name && (_serverRunning || _serverStarting);
+            ModelActionButton.Content = loaded ? "Delete (eject first)" : "Delete local file";
+            ModelActionButton.IsEnabled = !_busy && !loaded;
+        }
+        else if (_selected.Downloadable)
+        {
+            ModelActionButton.Content = _selected.MissingGb > 0 ? $"Download ({_selected.MissingGb:0.0} GB)" : "Download";
+            ModelActionButton.IsEnabled = !_busy;
+        }
+        else
+        {
+            ModelActionButton.Content = "No download source";
+            ModelActionButton.IsEnabled = false;
+        }
+    }
+
+    private void SetDownloadFields(JsonElement dl)
+    {
+        _downloadId = JStr(dl, "id");
+        _downloadProfile = JStr(dl, "profile");
+        _downloadStatus = JStr(dl, "status");
+        _downloadPct = JDouble(dl, "pct");
+        _downloadBytes = JDouble(dl, "bytes");
+        _downloadTotal = JDouble(dl, "total_bytes");
+        _downloadCurrent = JStr(dl, "current_file");
+        _downloadError = JStr(dl, "error");
+    }
+
+    private async void ModelAction_Click(object sender, RoutedEventArgs e)
+    {
+        if (_selected == null || _busy) return;
+        if (_selected.Available)
+        {
+            bool loaded = _loadedProfile == _selected.Name && (_serverRunning || _serverStarting);
+            if (loaded)
+            {
+                SidebarNotice.Text = "Eject the model before deleting it.";
+                return;
+            }
+            var confirm = MessageBox.Show(
+                this,
+                $"Delete {PrettyName(_selected.Name)} ({_selected.SizeGb:0.00} GB)?\n\n{_selected.Model}",
+                "Delete model file",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Warning);
+            if (confirm != MessageBoxResult.Yes) return;
+            try
+            {
+                var d = await _api.PostAsync("/api/models/delete", new { profile = _selected.Name });
+                SidebarNotice.Text = $"Deleted {PrettyName(_selected.Name)} · freed {JDouble(d, "freed_gb"):0.00} GB";
+                await LoadProfilesAsync();
+            }
+            catch (Exception ex)
+            {
+                SidebarNotice.Text = "Delete failed: " + ex.Message;
+            }
+        }
+        else if (_selected.Downloadable)
+        {
+            try
+            {
+                var d = await _api.PostAsync("/api/models/download", new { profile = _selected.Name });
+                if (d.TryGetProperty("download", out var dl)) SetDownloadFields(dl);
+                SidebarNotice.Text = $"Downloading {PrettyName(_selected.Name)}…";
+                UpdateActionButton();
+            }
+            catch (Exception ex)
+            {
+                SidebarNotice.Text = "Download failed: " + ex.Message;
+            }
         }
     }
 
@@ -332,6 +443,7 @@ public partial class MainWindow : Window
         _busy = busy;
         LoadButton.IsEnabled = !busy && !_serverRunning && !_serverStarting && _selected?.Available == true;
         SendButton.IsEnabled = !busy;
+        UpdateActionButton();
     }
 
     private async void LoadModel_Click(object sender, RoutedEventArgs e)
@@ -395,6 +507,28 @@ public partial class MainWindow : Window
             var d = await _api.GetAsync("/api/status");
             var s = d.GetProperty("server");
             var sys = d.GetProperty("system");
+            bool downloadDone = false, downloadFailed = false;
+            string downloadMsg = "";
+            if (d.TryGetProperty("download", out var dl) && dl.ValueKind == JsonValueKind.Object)
+            {
+                SetDownloadFields(dl);
+                if (_downloadStatus == "done" && _downloadId.Length > 0 && _downloadId != _notifiedDownloadId)
+                {
+                    _notifiedDownloadId = _downloadId;
+                    downloadDone = true;
+                    downloadMsg = $"Downloaded: {PrettyName(_downloadProfile)}";
+                }
+                else if (_downloadStatus == "error" && _downloadId.Length > 0 && _downloadId != _notifiedDownloadId)
+                {
+                    _notifiedDownloadId = _downloadId;
+                    downloadFailed = true;
+                    downloadMsg = "Download failed: " + _downloadError;
+                }
+            }
+            else
+            {
+                _downloadStatus = "";
+            }
             bool running = JBool(s, "running");
             bool managed = JBool(s, "managed");
             bool starting = JBool(s, "starting");
@@ -450,8 +584,12 @@ public partial class MainWindow : Window
             else if (_selected != null && !_selected.Available) SidebarNotice.Text = "Model file is missing.";
             else if (_selected != null) SidebarNotice.Text = "Ready. Press Load Model.";
 
+            if (downloadDone) { SidebarNotice.Text = downloadMsg; await LoadProfilesAsync(); }
+            else if (downloadFailed) { SidebarNotice.Text = downloadMsg; }
+
             LoadButton.IsEnabled = !_busy && !running && !starting && _selected?.Available == true;
             EjectButton.IsEnabled = managed && (running || starting);
+            UpdateActionButton();
 
             double ramTotal = JDouble(sys, "ram_total_gb");
             double ramUsed = JDouble(sys, "ram_used_gb");

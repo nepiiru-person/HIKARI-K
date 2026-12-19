@@ -11,6 +11,8 @@ All licenses below were read from the Hugging Face API / model cards on
 | Qwen3.5-4B (`unsloth/Qwen3.5-4B-GGUF`, Q4_K_M) | **Apache-2.0** | inference | upstream `Qwen/Qwen3.5-4B` also Apache-2.0 |
 | Ornith-1.5-9B (`ornith-ai/Ornith-1.5-9B-GGUF`, Q4_K_M) | **MIT** | inference | 9B dense, Qwen3.5 hybrid architecture, 131k profile; vision `mmproj` not loaded |
 | Qwen4-35B-A3B GGUF (`bartowski/Qwen4-35B-A3B-GGUF`, Q4_K_M / Q3_K_M) | **Apache-2.0** | configuration only | 35B-A3B MoE; ~35.5GB / ~28.5GB; does not fit 8GB VRAM + 4GB RAM, so not downloaded/run |
+| Qwen4-35B-A3B GGUF (`unsloth/Qwen4-35B-A3B-GGUF`, UD-IQ2_XXS / UD-Q2_K_XL / UD-Q4_K_XL) | **Apache-2.0** | inference / experiments | 35B-A3B MoE, 1M native context; shared Engram shard 11.52GB; Q4_K_XL/MTP removed in 2026-12-19 cleanup, re-downloadable via model manager |
+| Ternary Bonsai 2.5 27B (`prism-ml/Ternary-Bonsai-2.5-27B-GGUF`, Q2_0 / PTQ1_0) | **Apache-2.0** | evaluation | ternary 27B; Q2_0 uses upstream llama.cpp, PTQ1_0 uses PrismML fork |
 | Qwen3.8-27B (`unsloth/Qwen3.8-27B-GGUF`, UD-Q3_K_XL) | **Apache-2.0** | evaluation | 27B dense, 262k native, Q3 file 12.2GB |
 | Ornith-1.5-35B-A3B (`ornith-ai/Ornith-1.5-35B-A3B-GGUF`, Q4_K_M) | **MIT** | evaluation | 35B-A3B MoE, 163k profile, Q4 20.2GB |
 | Gemma4-12B QAT (`google/gemma-4-12B-it-qat-q4_0-gguf`) | **Apache-2.0** | evaluation | official QAT Q4_0, 6.5GB |

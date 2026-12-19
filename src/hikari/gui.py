@@ -26,10 +26,33 @@ except Exception:  # noqa: BLE001
 from .agent import HikariAgent
 from .client import LlamaClient
 from .config import BASE_URL, LOGS_DIR, RESULTS_DIR, ROOT
+from .model_store import (
+    catalog_entry,
+    delete_model,
+    download_snapshot,
+    is_profile_available,
+    missing_bytes,
+    profile_size_bytes,
+    start_download,
+)
 from .profiles import PROFILES, get_profile
 from .sandbox import Workspace
 
-LLAMA_SERVER = ROOT / "vendor" / "llama" / "llama-server.exe"
+
+def _default_llama_server() -> Path:
+    env = os.environ.get("HIKARI_LLAMA_SERVER", "").strip()
+    candidates = [Path(env)] if env else []
+    candidates += [
+        ROOT / "vendor" / "llama-b13435" / "llama-server.exe",
+        ROOT / "vendor" / "llama" / "llama-server.exe",
+    ]
+    for candidate in candidates:
+        if candidate.exists():
+            return candidate
+    return candidates[-1]
+
+
+LLAMA_SERVER = _default_llama_server()
 PORT = 8765
 
 
@@ -211,15 +234,17 @@ def profiles_payload() -> list[dict]:
     preferred = {"qwen35-4b": 0, "ornith-15-9b-163k": 1, "ornith-15-9b": 2}
     out = []
     for name, p in PROFILES.items():
-        shards = sorted(p.gguf.parent.glob("*.gguf")) if p.gguf.parent.exists() else []
-        size = round(sum(f.stat().st_size for f in shards) / 1e9, 2) if shards else p.weights_gb
+        entry = catalog_entry(name)
         out.append({
             "name": name,
             "model": p.gguf.name,
-            "available": p.gguf.exists(),
+            "available": is_profile_available(name),
             "ctx": p.ctx,
             "quant": p.quant,
-            "size_gb": size,
+            "size_gb": round(profile_size_bytes(name) / 1e9, 2),
+            "downloadable": entry is not None,
+            "missing_gb": round(missing_bytes(name) / 1e9, 2),
+            "repo": entry.repo_id if entry is not None else "",
             "license": p.license,
             "note": p.note,
             "ngl": p.ngl,
@@ -368,7 +393,12 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/":
             return self._json({"ok": True, "service": "HIKARI-K API sidecar", "ui": "WPF"})
         if path == "/api/status":
-            return self._json({"ok": True, "server": MANAGER.status(), "system": system_status(MANAGER)})
+            return self._json({
+                "ok": True,
+                "server": MANAGER.status(),
+                "system": system_status(MANAGER),
+                "download": download_snapshot(),
+            })
         if path == "/api/profiles":
             return self._json({"ok": True, "profiles": profiles_payload()})
         if path == "/api/benchmarks":
@@ -394,6 +424,17 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(MANAGER.start(body.get("profile", "qwen35-4b"), int(body.get("ctx") or 0)))
         if path == "/api/server/stop":
             return self._json(MANAGER.stop())
+        if path == "/api/models/download":
+            return self._json(start_download(str(body.get("profile", ""))))
+        if path == "/api/models/delete":
+            running = MANAGER.healthy() or (MANAGER.proc is not None and MANAGER.proc.poll() is None)
+            if running:
+                return self._error("stop the loaded model before deleting model files", 409)
+            try:
+                res = delete_model(str(body.get("profile", "")))
+            except KeyError as exc:
+                return self._error(str(exc), 400)
+            return self._json(res, 200 if res.get("ok") else 400)
         if path == "/api/chat":
             if not MANAGER.healthy():
                 return self._error("llama-server is not running", 503)

@@ -106,6 +106,10 @@ Q3は約28.5GBの重みが必要で、131k KVを足すと38GB/31GB必要です�
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 
 # 2. モデルと llama.cpp は vendor/ models/ に配置済み (scripts/bootstrap.ps1 参照)
+#    モデルの一覧・追加DL・削除は GUI の Download / Delete か:
+.\.venv\Scripts\python.exe scripts\models.py list
+.\.venv\Scripts\python.exe scripts\models.py download <profile>
+.\.venv\Scripts\python.exe scripts\models.py delete <profile> --yes
 
 # 3. サーバ起動 (262k context)
 powershell -File scripts\serve.ps1
@@ -134,9 +138,10 @@ powershell -File scripts\gui.ps1
 ```
 
 **WPF (.NET 8 / `net8.0-windows`) のネイティブデスクトップアプリ**です。HTML/ブラウザは使いません。
-LM Studio 風の3ペイン構成で、左にモデル一覧・検索・コンテキスト選択・Load/Eject、
-中央にチャット / エージェント / ベンチマーク、右に System Prompt・Temperature・
+LM Studio 風の3ペイン構成で、左にモデル一覧・検索・コンテキスト選択・Load/Eject・
+**Download / Delete**、中央にチャット / エージェント / ベンチマーク、右に System Prompt・Temperature・
 Top P・Max Tokens を配置しています。RAM/VRAM/GPU/RSS をライブ表示します。
+モデル管理の詳細は `docs/17_MODEL_MANAGEMENT.md`。
 
 構成:
 - `desktop/Hikari.Desktop/` — WPF アプリ本体（XAML + C#）

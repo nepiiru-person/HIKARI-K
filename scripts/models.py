@@ -1,0 +1,108 @@
+"""List, download, and delete models from the HIKARI-K catalog.
+
+Examples:
+  python scripts/models.py list
+  python scripts/models.py download qwen4-35b-a3b-iq2-xxs
+  python scripts/models.py delete qwen4-35b-a3b-iq2-xxs --yes
+"""
+from __future__ import annotations
+
+import argparse
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+
+from hikari.model_store import (  # noqa: E402
+    CATALOG,
+    delete_model,
+    download_snapshot,
+    is_profile_available,
+    missing_bytes,
+    profile_size_bytes,
+    start_download,
+)
+from hikari.profiles import PROFILES  # noqa: E402
+
+
+def cmd_list(_args: argparse.Namespace) -> int:
+    print(f"{'PROFILE':28} {'STATUS':9} {'SIZE':>8} {'MISSING':>8}  REPO")
+    for name in sorted(PROFILES):
+        p = PROFILES[name]
+        avail = is_profile_available(name)
+        entry = CATALOG.get(name)
+        repo = entry.repo_id if entry else "(no catalog source)"
+        print(
+            f"{name:28} {'local' if avail else 'missing':9} "
+            f"{profile_size_bytes(name) / 1e9:7.2f}G "
+            f"{missing_bytes(name) / 1e9:7.2f}G  {repo}"
+        )
+    return 0
+
+
+def cmd_download(args: argparse.Namespace) -> int:
+    res = start_download(args.profile)
+    if not res.get("ok"):
+        print("ERROR:", res.get("error", "download failed"), file=sys.stderr)
+        return 1
+    last = -1
+    while True:
+        snap = download_snapshot() or {}
+        if snap.get("status") != "downloading":
+            if snap.get("status") == "done":
+                print(f"\nDone: {args.profile} ({snap.get('total_bytes', 0) / 1e9:.2f} GB)")
+                return 0
+            print("\nERROR:", snap.get("error", "download failed"), file=sys.stderr)
+            return 1
+        pct = int(snap.get("pct", 0))
+        if pct != last or args.verbose:
+            last = pct
+            print(
+                f"\r{pct:3d}%  {snap.get('bytes', 0) / 1e9:6.2f} / "
+                f"{snap.get('total_bytes', 0) / 1e9:6.2f} GB  {snap.get('current_file', '')}",
+                end="", flush=True,
+            )
+        time.sleep(1.0)
+
+
+def cmd_delete(args: argparse.Namespace) -> int:
+    if args.profile not in PROFILES:
+        print(f"ERROR: unknown profile {args.profile!r}", file=sys.stderr)
+        return 1
+    if not args.yes:
+        try:
+            answer = input(f"Delete {args.profile}? [y/N] ").strip().lower()
+        except EOFError:
+            answer = ""
+        if answer not in ("y", "yes"):
+            print("Cancelled.")
+            return 1
+    res = delete_model(args.profile)
+    if not res.get("ok"):
+        print("ERROR:", res.get("error", "delete failed"), file=sys.stderr)
+        return 1
+    print(f"Deleted {res['path']} (freed {res['freed_gb']:.2f} GB)")
+    return 0
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="HIKARI-K model manager")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    p_list = sub.add_parser("list", help="show profiles, local/missing status and sizes")
+    p_list.set_defaults(func=cmd_list)
+    p_dl = sub.add_parser("download", help="download a profile from Hugging Face")
+    p_dl.add_argument("profile")
+    p_dl.add_argument("-v", "--verbose", action="store_true")
+    p_dl.set_defaults(func=cmd_download)
+    p_del = sub.add_parser("delete", help="delete a local model's primary GGUF")
+    p_del.add_argument("profile")
+    p_del.add_argument("--yes", action="store_true")
+    p_del.set_defaults(func=cmd_delete)
+    args = ap.parse_args()
+    return args.func(args)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

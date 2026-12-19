@@ -226,6 +226,20 @@
   - システムRAM peak 15.64〜16.32GB（16GB機のページキャッシュ依存）。6GB RAM制約では未再現。
   詳細は `docs/16_QWEN4_100K_SPEED.md`。
 
+### モデル管理・整理 (2026-12-19)
+
+- Qwen4 の Q4_K_XL 本体（24.72GB, 64k実測用で低速）と MTP（1.09GB, 不採用）を削除し、
+  共有 Engram（11.52GB）を `models/qwen4-35b-a3b/engram/` へ移動。
+  `models/` 115.19GB → 89.39GB、P: 空き 37.67GB → 79.07GB。
+- GUI/CLI にモデル管理を追加:
+  - missing プロファイルを選択して **Download**（`hf_hub_download`、進捗バー、ディスク空き確認）
+  - local プロファイルを **Delete local file**（確認ダイアログ、ロード中は不可）
+  - CLI: `scripts/models.py list|download|delete`
+  - 全17プロファイルに Hugging Face のダウンロード元を定義（`src/hikari/model_store.py`）。
+    Qwen4 は共有 Engram を自動で一緒にDL/再利用。
+  - GUI sidecar は b13435 を優先使用。Q2_K_XL/IQ2_XXS の既定 MoE キャッシュを 3072MiB に更新。
+- 詳細: `docs/17_MODEL_MANAGEMENT.md`、`docs/13_GUI.md`。
+
 ### GUI v0.4 WPF (2026-12-15 追加)
 
 - HTMLベースのGUIを廃止し、**WPF (.NET 8 / net8.0-windows)** のネイティブGUIへ移行。

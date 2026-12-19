@@ -226,6 +226,27 @@
   - システムRAM peak 15.64〜16.32GB（16GB機のページキャッシュ依存）。6GB RAM制約では未再現。
   詳細は `docs/16_QWEN4_100K_SPEED.md`。
 
+### Qwen4 150k/20tok/s/6GB RAM 徹底調査 (2026-12-19)
+
+- 調査レポート `docs/23_QWEN4_150K_20TPS_RESEARCH.md` を作成。Web/GitHub/HF APIで
+  Qwen4 QSA sparse attention、Engramページキャッシュ、ClassLRU/適応専門家キャッシュ、
+  DFlash2/MTP、KV/FAカーネル、ik_llama.cpp/Strata/qwen4-turing-lab等を調査。
+- 主な知見:
+  - Qwen4は10層のQSA（top-k 2048=512プール）で本来attentionは疎だが、indexer/mask処理がcontext長で重い。
+    Unsloth/ik_llamaには長文QSA最適化（141Kで2.5〜3.1倍、PP+15%@128k等）の未マージ/別実装がある。
+  - Engramは16行/token、4KiBページで128k時3.55GBにページ到達（mmap lazyがRSS増の主因）。
+    direct PLE読み（ik_llama `-dple`/`--defer-ple`、Strata `--ple-io direct`同期）が有効。
+  - 専門家キャッシュは強い偏り（10%で50%超ヒット）。ClassLRU/per-layer化で大幅改善の報告。
+    Turing向けik_llama+ClassLRU構成はGTX1660S 6GB VRAMで128K 37.9〜39.3 tok/s（ただし約20GB RAM）。
+  - DFlash2/MTPはGPU常駐時1.3〜1.6倍（PR#33695でcode 210→434 tok/s）。CPU/SSDオフロード時は
+    受入率低下・verify batchで専門家読み増のため効果減。b13435は#33695修正を含む。
+- ローカル追試:
+  - **Q8_0 KV フル130k**: decode 14.78 tok/s（Q4_0 14.69とほぼ同等、VRAM+0.7GiB）。
+  - **DFlash2 Q4_K_M ショート（散文1959tok）**: acceptance 37.3%、decode 18.81 tok/s（通常より低下）。
+- 結論: 現行b13435の延長では20 tok/s@150k/6GBは無理。既存エンジンの組合せ
+  （direct Engram + ClassLRU + QSA最適化 + DFlash2 + 最小OS/cgroup）なら可能性はあるが未実証。
+  次はDFlash2フル150k、ik_llama/Strataの低RAM検証を推奨。
+
 ### 低RAMアーキテクチャ設計 (2026-12-19)
 
 - 予算確定: **モデル＋サーバーで目標6GB・最大7GB**、**150kコンテキスト（ctx 163,840）**を目標に

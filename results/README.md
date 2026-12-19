@@ -30,6 +30,8 @@
 | `memory_qwen4_*_vision_2k/64k/full128k.json` | Qwen4 Vision対応後（mmproj+cache2048）の短文/63k/130,449 tokens満杯の速度実測（`docs/21_QWEN4_SPEED_VISION.md`） |
 | `memory_qwen4_iq2xxs_dual_*.json` | Qwen4 IQ2_XXS + mmprojをGTX1650へオフロードした2GPU検証（満杯decode 14.45 tok/s、改善なし） |
 | `memory_qwen4_iq2xxs_directio_full128k.json` | DirectIO env + mmap/no-host 満杯検証: RSS 7.67GB/system 15.88GBで削減効果なし |
+| `memory_qwen4_iq2xxs_q8kv_full128k.json` | Q8_0 KV フル130k: decode 14.78 tok/s（Q4_0 14.69とほぼ同等） |
+| `memory_qwen4_iq2xxs_dflash2_short.json` | DFlash2 Q4_K_M ショート（散文）: acceptance 37.3%、decode 18.81 tok/s |
 | `memory_bonsai_*.json` | Bonsai 2.5 27B Q2_0/PTQ1_0 at 8k/32k/131k |
 | `agentic_ornith_smoke.json` | Ornith 9B agent smoke (bigrepo, csv, lru: 3/3) |
 | `fit_qwen4-*.json` | Qwen4-35B-A3B Q4/Q3 memory preflight (both infeasible on 8+4GB) |

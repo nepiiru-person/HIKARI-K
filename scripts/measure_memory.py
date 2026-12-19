@@ -59,6 +59,7 @@ def main() -> None:
     ap.add_argument("--load-timeout", type=int, default=120)
     ap.add_argument("--port", type=int, default=PORT)
     ap.add_argument("--devices", default="", help="comma-separated CUDA devices, e.g. CUDA0,CUDA1")
+    ap.add_argument("--no-mmproj", action="store_true", help="do not pass the profile's vision projector (text-only test)")
     ap.add_argument("--threads", type=int, default=4)
     ap.add_argument("--extra", action="append", default=[], help="additional llama-server args (space-separated)")
     ap.add_argument("--out", default="")
@@ -87,7 +88,7 @@ def main() -> None:
         *profile.extra,
     ]
     mmproj = getattr(profile, "mmproj", None)
-    if mmproj:
+    if mmproj and not args.no_mmproj:
         cmd += ["--mmproj", str(mmproj)]
     for extra in args.extra:
         cmd.extend(extra.split())

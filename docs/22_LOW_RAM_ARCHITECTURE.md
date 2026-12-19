@@ -256,6 +256,10 @@
 「MTP/DFlash＋Q8 KV＋IQ1系」の組み合わせ検証で狙うストレッチ目標とする。
 まずは現行構成でMTP/DFlashとQ8 KVの150k実測を行い、伸びしろを確認する価値がある。
 
+- **実装・調査の詳細な研究レポート**: `docs/23_QWEN4_150K_20TPS_RESEARCH.md`
+  に、QSA・Engram direct streaming・ClassLRU・DFlash2・KVカーネル・ik_llama.cpp/Strata等の
+  Web調査とローカル追試、150k/20tok/s/6GBへの統合提案・実験計画を記載。
+
 ## 5. 段階的ロードマップ
 
 1. **Phase 0: 予算の確定とベースライン削減**

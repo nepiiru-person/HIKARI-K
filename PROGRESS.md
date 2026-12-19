@@ -226,6 +226,19 @@
   - システムRAM peak 15.64〜16.32GB（16GB機のページキャッシュ依存）。6GB RAM制約では未再現。
   詳細は `docs/16_QWEN4_100K_SPEED.md`。
 
+### Ornith-1.5 35B-A3B 高速化 (2026-12-19)
+
+- Q4_K_M / Q3_K_M を b13435 + CPU MoE + GPU MoEキャッシュで実測。
+  - Q3_K_M: 最良 **15.08 tok/s**（128k設定・cache3584MiB・threads8）、16k設定 13.81 tok/s。
+  - Q4_K_M: 最良 **14.64 tok/s**（16k設定・cache5120MiB）、128k設定 12.59 tok/s。
+  - いずれも 18 tok/s 未達。MTP内蔵は 4.88 tok/s と悪化。
+- 代替手法 **Q2_K**:
+  - 16kフル入力（15,163〜15,164 tokens）: prefill 550〜578 / **decode 18.54〜18.96 tok/s**（達成）。
+  - 128kフル入力（128,235 tokens）: prefill 464.11 / decode **13.10 tok/s**（未達）。
+- 判断: 16k + Q2_K で目標達成。Q3/Q4のモデルファイルは削除し、Q2_K（13.09GB）のみ残した
+  （P: 空き 66.43GB）。プロファイル `ornith-35b-a3b-q2` を ctx16384/cache5120 に最適化。
+- 詳細: `docs/19_ORNITH35_SPEED.md`。
+
 ### OpenAI互換APIゲートウェイ (2026-12-19)
 
 - WPF GUI に OpenAI互換ゲートウェイ（既定 `127.0.0.1:8765`、`/v1/*`）を追加。

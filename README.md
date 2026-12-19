@@ -173,6 +173,8 @@ RAM/VRAM/GPU/RSS をライブ表示します。
 | HIMA 1.14M (retrieval) | **exact** (6.55s, 5.2GB peak) |
 | Ornith9B 163k | **30.3 tok/s**, 161,971 tokens, 7.91GB VRAM |
 | Ornith9B 262k (auto) | 12.5 tok/s at 28k入力、推定8〜10（15+不可） |
+| Ornith 35B-A3B Q2_K 16k | **18.96 tok/s** (warm, 15,164 tokens, VRAM 7.81GB)。128kは13.10 tok/s |
+| Ornith 35B-A3B Q3/Q4 | 15.08 / 14.64 tok/s（18未達、モデルファイル削除） |
 
 `results/` に全 JSON、`docs/04_RESULTS.md` に詳細があります。
 これらは 4-bit 重み・greedy・1 sample の実測であり、frontier の複合スコアとは

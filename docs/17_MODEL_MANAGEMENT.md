@@ -24,6 +24,7 @@ Qwen4 の Q2_K_XL / IQ2_XXS は共有 Engram を参照するよう `src/hikari/p
 | フォルダ | サイズ | 備考 |
 |---|---:|---|
 | `qwen4-35b-a3b` | 39.56 GB | Q2_K_XL 16.16 + IQ2_XXS 11.88 + 共有Engram 11.52 |
+| `ornith-15-35b-a3b` | 13.09 GB | Q2_K のみ（16kで18.96 tok/s）。Q3/Q4は18 tok/s未達のため削除、再DL可 |
 | `bonsai-25-27b` | 13.67 GB | Q2_0 + PTQ1_0 |
 | `qwen3.8-27b` | 13.15 GB | Q3_K_XL |
 | `gemma4-12b` | 6.98 GB | QAT Q4_0 |

@@ -14,7 +14,7 @@ All licenses below were read from the Hugging Face API / model cards on
 | Qwen4-35B-A3B GGUF (`unsloth/Qwen4-35B-A3B-GGUF`, UD-IQ2_XXS / UD-Q2_K_XL / UD-Q4_K_XL) | **Apache-2.0** | inference / experiments | 35B-A3B MoE, 1M native context; shared Engram shard 11.52GB; Q4_K_XL/MTP removed in 2026-12-19 cleanup, re-downloadable via model manager |
 | Ternary Bonsai 2.5 27B (`prism-ml/Ternary-Bonsai-2.5-27B-GGUF`, Q2_0 / PTQ1_0) | **Apache-2.0** | evaluation | ternary 27B; Q2_0 uses upstream llama.cpp, PTQ1_0 uses PrismML fork |
 | Qwen3.8-27B (`unsloth/Qwen3.8-27B-GGUF`, UD-Q3_K_XL) | **Apache-2.0** | evaluation | 27B dense, 262k native, Q3 file 12.2GB |
-| Ornith-1.5-35B-A3B (`ornith-ai/Ornith-1.5-35B-A3B-GGUF`, Q4_K_M) | **MIT** | evaluation | 35B-A3B MoE, 163k profile, Q4 20.2GB |
+| Ornith-1.5-35B-A3B (`ornith-ai/Ornith-1.5-35B-A3B-GGUF` Q4_K_M / `bartowski/Ornith-1.5-35B-A3B-GGUF` Q2_K, Q3_K_M) | **MIT** | evaluation | 35B-A3B MoE; Q2_K 13.09GB retained (16k 18.96 tok/s warm); Q3_K_M/Q4_K_M tested <18 tok/s and deleted (re-downloadable) |
 | Gemma4-12B QAT (`google/gemma-4-12B-it-qat-q4_0-gguf`) | **Apache-2.0** | evaluation | official QAT Q4_0, 6.5GB |
 | Gemma4-26B-A4B QAT (`google/gemma-4-26B-A4B-it-qat-q4_0-gguf`) | **Apache-2.0** | evaluation | official QAT Q4_0, 13.45GB |
 | Phi-4-mini-instruct (`unsloth/Phi-4-mini-instruct-GGUF`, Q4_K_M) | **MIT** | evaluation | 3.8B dense, 128k |

@@ -19,6 +19,11 @@
 | `memory_ornith_131k_*.json` | Ornith 9B host RAM / VRAM at 13k/109k/127k tokens |
 | `memory_ornith9b_163k.json` | Ornith 9B 163k: 161,971 tokens, 30.3 tok/s, 7.9GB VRAM |
 | `memory_ornith9b_262k_30k.json` | Ornith 9B 262k auto-fit: 28k, 12.5 tok/s, 6.95GB VRAM |
+| `memory_ornith35_q2_16k.json` | Ornith 1.5 35B-A3B Q2_K 16k full input: 15,163 tokens, decode 18.54 tok/s |
+| `memory_ornith35_q2_16k_warm.json` | Same, repeat warm: 15,164 tokens, prefill 577.83 / decode 18.96 tok/s |
+| `memory_ornith35_q2_128k.json` | Ornith 1.5 35B-A3B Q2_K 128k full input: 128,235 tokens, decode 13.10 tok/s (target missed at 128k) |
+| `memory_ornith35_q3_short128k.json` | Ornith 35B Q3_K_M, 128k config short prompt: decode 15.08 tok/s (<18; file deleted) |
+| `memory_ornith35_q4_short128k.json` / `memory_ornith35_q4_short16k.json` | Ornith 35B Q4_K_M short prompt: 12.59 / 14.64 tok/s (<18; file deleted) |
 | `memory_qwen4_q4_64k.json` | Qwen4-35B-A3B UD-Q4_K_XL at 64k (prefill 46.45 / decode 1.80 tok/s) |
 | `memory_qwen4_iq2xxs_100k.json` | Qwen4-35B-A3B UD-IQ2_XXS + b13435 + MoE cache 3072MiB at 100k (prefill 672.34 / decode 22.48 tok/s) |
 | `memory_qwen4_q2_100k.json` | Qwen4-35B-A3B UD-Q2_K_XL + b13435 + MoE cache 3072MiB at 100k: 100,440 tokens, prefill 577.12 / decode 15.62 tok/s |

@@ -89,6 +89,14 @@ CATALOG: dict[str, CatalogEntry] = {
         "ornith-ai/Ornith-1.5-35B-A3B-GGUF", "Ornith-1.5-35B-Q4_K_M.gguf",
         "ornith-15-35b-a3b/Ornith-1.5-35B-Q4_K_M.gguf", 21_713_463_040,
     ),
+    "ornith-35b-a3b-q3": _single(
+        "bartowski/Ornith-1.5-35B-A3B-GGUF", "Ornith-1.5-35B-A3B-Q3_K_M.gguf",
+        "ornith-15-35b-a3b/Ornith-1.5-35B-A3B-Q3_K_M.gguf", 16_696_952_480,
+    ),
+    "ornith-35b-a3b-q2": _single(
+        "bartowski/Ornith-1.5-35B-A3B-GGUF", "Ornith-1.5-35B-A3B-Q2_K.gguf",
+        "ornith-15-35b-a3b/Ornith-1.5-35B-A3B-Q2_K.gguf", 13_085_779_616,
+    ),
     "qwen4-35b-a3b-131k": _qwen4(
         "UD-IQ1_S/Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf",
         "qwen4-35b-a3b/UD-IQ1_S/Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf",

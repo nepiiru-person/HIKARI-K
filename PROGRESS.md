@@ -352,6 +352,30 @@
 - 詳細: `docs/28_QWEN4_LOOPED_NATIVE_ARCH.md`、JSON:
   `results/memory_qwen4_native_loop_*.json`。
 
+### Looped-Qwen4 loop3 ベンチマーク（前回loopなし比較, 2026-12-20）
+
+- 同一ハーネス・同一サブセット（HumanEval 164、MMLU 114、MBPP 20、GSM8K 10）、
+  ctx16384、cache3840、no-mmproj、parallel6/workers6、trim7000MB、greedy、
+  `enable_thinking=False`。HumanEvalは前回同様「先頭30問 parallel1/workers1 + 残り134問 parallel6/workers6」を統合。
+- **IQ2_XXS loop3**:
+  - HumanEval **149/164 = 90.9%**（loopなし 147/164 = 89.6%、+2問）
+  - MMLU **96/114 = 84.2%**（loopなし 95/114 = 83.3%、+1問）
+  - MBPP **15/20 = 75.0%**（loopなし 16/20 = 80.0%、-1問）
+  - GSM8K **10/10 = 100%**（loopなしと同点・天井）
+  - 3ベンチ平均 83.4点（loopなし 84.3点、-0.9点）/ 4ベンチ平均 87.5点（88.2点、-0.7点）
+  - HumanEval修正5問（10,50,93,109,129）・悪化3問（32,83,127）。平均生成トークン170.1→165.5、384上限5問で同数。
+- **IQ1_S loop3**:
+  - HumanEval **144/164 = 87.8%**（loopなしと同点、95修正・132悪化）
+  - MMLU **88/114 = 77.2%**（loopなし 80/114 = 70.2%、**+8問/+7.0点**。12問改善・4問悪化）
+  - MBPP **14/20 = 70.0%**（loopなしと同点）
+  - GSM8K **10/10 = 100%**（loopなしと同点・天井）
+  - 3ベンチ平均 78.3点（loopなし 76.0点、+2.3点）/ 4ベンチ平均 83.7点（82.0点、+1.7点）
+- 3モデル比較では IQ2_XXS loop3 が HumanEval/MMLU/3ベンチ平均で1位。IQ1_S loop3 は MMLUでQ2_K_XL（75.4）を上回った。
+- ベンチ時間はloop3で約1.8〜3倍（HumanEval IQ2 614.8→1689.0s、IQ1 360.9→903.6s）。
+- 注意: MMLU 114問・MBPP 20問・GSM8K 10問の固定小サブセット、greedy 1サンプル。MBPPは1問=5点。
+  Q2_K_XLのloop3は未計測。モデル/ハーネスエラーは0件。
+- 詳細: `docs/29_QWEN4_LOOP3_BENCHMARKS.md`、JSON: `results/loop3_*.json`。
+
 ### Qwen4 150k/20tok/s/6GB RAM 徹底調査 (2026-12-19)
 
 - 調査レポート `docs/23_QWEN4_150K_20TPS_RESEARCH.md` を作成。Web/GitHub/HF APIで

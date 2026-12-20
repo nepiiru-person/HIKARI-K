@@ -47,6 +47,7 @@
   → **3モデルとも 10/10 (100%、天井で識別力なし)**
 
 結果の詳細は §2。判別できた3ベンチ（HumanEvalフル・MMLU・MBPP）では **IQ2_XXSが全て1位**。
+- loop3版の比較は `docs/29_QWEN4_LOOP3_BENCHMARKS.md` を参照。
 
 ## 1. フルHumanEvalの詳細
 

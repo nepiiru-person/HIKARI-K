@@ -58,6 +58,10 @@
 | `memory_qwen4_native_loop_iq1s_loop3_c2048_trim5g_full150k.json` | **Looped-Qwen4 native Windows (loop3) IQ1_S, ctx163840, 151,121 tokens, cache2048+compact+trim5G**: prefill 521.68 / decode **23.46 tok/s**, VRAM 7,608MiB, RSS peak 4,987.3MB, hit 95.2% |
 | `memory_qwen4_native_loop_iq2xxs_loop3_8k_c2048_trim5g.json` / `memory_qwen4_native_loop_iq1s_loop3_8k_c2048_trim5g.json` | Looped-Qwen4 native Windows loop3 short (~1,958 tokens, ctx131072, 64 gen): IQ2 226.83/18.58 tok/s, IQ1_S 335.51/26.77 tok/s, RSS peak 3.42/2.95GB |
 | `memory_bonsai_*.json` | Bonsai 2.5 27B Q2_0/PTQ1_0 at 8k/32k/131k |
+| `loop3_<model>_humaneval164.json` | **Looped-Qwen4 loop3 フルHumanEval 164**: IQ2_XXS 149/164 (90.9%)、IQ1_S 144/164 (87.8%)（先頭30+残り134統合） |
+| `loop3_<model>_mmlu114.json` | Looped-Qwen4 loop3 MMLU 114: IQ2_XXS 96/114 (84.2%)、IQ1_S 88/114 (77.2%) |
+| `loop3_<model>_mbpp20.json` | Looped-Qwen4 loop3 MBPP 20: IQ2_XXS 15/20 (75%)、IQ1_S 14/20 (70%) |
+| `loop3_<model>_gsm8k10.json` | Looped-Qwen4 loop3 GSM8K 10: 両モデル 10/10 (100%) |
 | `agentic_ornith_smoke.json` | Ornith 9B agent smoke (bigrepo, csv, lru: 3/3) |
 | `fit_qwen4-*.json` | Qwen4-35B-A3B Q4/Q3 memory preflight (both infeasible on 8+4GB) |
 | `memory_gemma12_*.json` | Gemma4-12B Q4 at 32k/64k/262k-config |

@@ -1,0 +1,138 @@
+{
+  "mode": "mmap",
+  "profile": "qwen4-35b-a3b-iq2-xxs",
+  "model": "P:\\AI Program\\AI\\models\\qwen4-35b-a3b\\UD-IQ2_XXS\\Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf",
+  "ctx": 131072,
+  "prompt_chars": 8000,
+  "before": {
+    "system_used_gb": 7.55,
+    "system_available_gb": 9.33,
+    "vram": [
+      {
+        "index": "0",
+        "used_mib": 36,
+        "total_mib": 8192
+      },
+      {
+        "index": "1",
+        "used_mib": 779,
+        "total_mib": 4096
+      }
+    ]
+  },
+  "after_load": {
+    "rss_mb": 6282.9,
+    "private_mb": 13987.6,
+    "vms_mb": 13987.6,
+    "system_used_gb": 13.86,
+    "system_available_gb": 3.02,
+    "vram": [
+      {
+        "index": "0",
+        "used_mib": 6733,
+        "total_mib": 8192
+      },
+      {
+        "index": "1",
+        "used_mib": 773,
+        "total_mib": 4096
+      }
+    ],
+    "load_s": 12.1
+  },
+  "peak": {
+    "rss_mb": 6282.9,
+    "private_mb": 14123.8,
+    "system_used_gb": 14.97,
+    "vram": [
+      {
+        "index": "0",
+        "used_mib": 6827,
+        "total_mib": 8192
+      },
+      {
+        "index": "1",
+        "used_mib": 773,
+        "total_mib": 4096
+      }
+    ]
+  },
+  "peak_raw": {
+    "rss_mb": 6282.9,
+    "private_mb": 14123.8,
+    "system_used_gb": 14.96,
+    "vram": [
+      {
+        "index": "0",
+        "used_mib": 6827,
+        "total_mib": 8192
+      },
+      {
+        "index": "1",
+        "used_mib": 773,
+        "total_mib": 4096
+      }
+    ]
+  },
+  "trim": {
+    "above_mb": 5000.0,
+    "interval_s": 0.25,
+    "mode": "all",
+    "count": 2,
+    "mapped_regions": 0,
+    "mapped_bytes": 0,
+    "enabled": true
+  },
+  "job": {
+    "max_ws_mb": 0.0,
+    "status": "disabled",
+    "ws_cap_mb": 0.0,
+    "ws_cap_status": "disabled"
+  },
+  "after_request": {
+    "rss_mb": 3301.1,
+    "private_mb": 14079.2,
+    "system_used_gb": 14.97,
+    "system_available_gb": 1.9,
+    "vram": [
+      {
+        "index": "0",
+        "used_mib": 6827,
+        "total_mib": 8192
+      },
+      {
+        "index": "1",
+        "used_mib": 759,
+        "total_mib": 4096
+      }
+    ]
+  },
+  "request": {
+    "prompt_tokens": 1958,
+    "completion_tokens": 128,
+    "elapsed_s": 12.48,
+    "status": 200,
+    "prefill_tok_s": 215.51,
+    "decode_tok_s": 38.12,
+    "decode_tokens": 128
+  },
+  "timings": {
+    "cache_n": 0,
+    "prompt_n": 1958,
+    "prompt_ms": 9085.446,
+    "prompt_per_token_ms": 4.640166496424923,
+    "prompt_per_second": 215.50950828390813,
+    "predicted_n": 128,
+    "predicted_ms": 3331.702,
+    "predicted_per_token_ms": 26.233874015748032,
+    "predicted_per_second": 38.118655269889075,
+    "moe_cache_hits": 38562,
+    "moe_cache_misses": 2086
+  },
+  "metrics_moe": {
+    "llamacpp:moe_cache_hits_total": 38817.0,
+    "llamacpp:moe_cache_misses_total": 2322.0,
+    "llamacpp:moe_cache_uploaded_bytes_total": 2073770000.0
+  },
+  "response_preview": "The ocean stretches beyond the horizon in an endless expanse of shifting blue and grey, its surface alive with ceaseless motion. Waves rise and fall in rhythmic swells, cresting with white foam before collapsing into the deep. Beneath the water lies a world of crushing darkness, where pressure builds with every fathom and strange creatures drift through lightless corridors. The sea breathes in tid"
+}

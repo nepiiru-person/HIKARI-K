@@ -1,0 +1,137 @@
+{
+  "mode": "mmap",
+  "profile": "qwen4-35b-a3b-iq2-xxs",
+  "model": "P:\\AI Program\\AI\\models\\qwen4-35b-a3b\\UD-IQ2_XXS\\Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf",
+  "ctx": 131072,
+  "prompt_chars": 8000,
+  "before": {
+    "system_used_gb": 9.26,
+    "system_available_gb": 7.62,
+    "vram": [
+      {
+        "index": "0",
+        "used_mib": 36,
+        "total_mib": 8192
+      },
+      {
+        "index": "1",
+        "used_mib": 776,
+        "total_mib": 4096
+      }
+    ]
+  },
+  "after_load": {
+    "rss_mb": 5002.5,
+    "private_mb": 12179.2,
+    "vms_mb": 12179.2,
+    "system_used_gb": 14.26,
+    "system_available_gb": 2.61,
+    "vram": [
+      {
+        "index": "0",
+        "used_mib": 5959,
+        "total_mib": 8192
+      },
+      {
+        "index": "1",
+        "used_mib": 766,
+        "total_mib": 4096
+      }
+    ],
+    "load_s": 9.6
+  },
+  "peak": {
+    "rss_mb": 5297.0,
+    "private_mb": 12316.8,
+    "system_used_gb": 14.59,
+    "vram": [
+      {
+        "index": "0",
+        "used_mib": 6055,
+        "total_mib": 8192
+      },
+      {
+        "index": "1",
+        "used_mib": 766,
+        "total_mib": 4096
+      }
+    ]
+  },
+  "peak_raw": {
+    "rss_mb": 5297.0,
+    "private_mb": 12316.8,
+    "system_used_gb": 14.57,
+    "vram": [
+      {
+        "index": "0",
+        "used_mib": 6055,
+        "total_mib": 8192
+      },
+      {
+        "index": "1",
+        "used_mib": 766,
+        "total_mib": 4096
+      }
+    ]
+  },
+  "trim": {
+    "above_mb": 0.0,
+    "interval_s": 0.25,
+    "mode": "all",
+    "count": 0,
+    "mapped_regions": 0,
+    "mapped_bytes": 0,
+    "enabled": false
+  },
+  "job": {
+    "max_ws_mb": 0.0,
+    "status": "disabled",
+    "ws_cap_mb": 0.0,
+    "ws_cap_status": "disabled"
+  },
+  "after_request": {
+    "rss_mb": 5297.1,
+    "private_mb": 12271.3,
+    "system_used_gb": 14.56,
+    "system_available_gb": 2.32,
+    "vram": [
+      {
+        "index": "0",
+        "used_mib": 6055,
+        "total_mib": 8192
+      },
+      {
+        "index": "1",
+        "used_mib": 758,
+        "total_mib": 4096
+      }
+    ]
+  },
+  "request": {
+    "prompt_tokens": 1957,
+    "completion_tokens": 128,
+    "elapsed_s": 8.54,
+    "status": 200,
+    "prefill_tok_s": 485.29,
+    "decode_tok_s": 28.39,
+    "decode_tokens": 128
+  },
+  "timings": {
+    "cache_n": 0,
+    "prompt_n": 1957,
+    "prompt_ms": 4032.622,
+    "prompt_per_token_ms": 2.060614205416454,
+    "prompt_per_second": 485.29219946724487,
+    "predicted_n": 128,
+    "predicted_ms": 4473.527,
+    "predicted_per_token_ms": 35.2246220472441,
+    "predicted_per_second": 28.389232925161732,
+    "moe_cache_hits": 37143,
+    "moe_cache_misses": 3505
+  },
+  "metrics_moe": {
+    "llamacpp:moe_cache_hits_total": 37398.0,
+    "llamacpp:moe_cache_misses_total": 3741.0,
+    "llamacpp:moe_cache_uploaded_bytes_total": 3341180000.0
+  }
+}

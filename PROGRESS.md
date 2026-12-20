@@ -226,6 +226,27 @@
   - システムRAM peak 15.64〜16.32GB（16GB機のページキャッシュ依存）。6GB RAM制約では未再現。
   詳細は `docs/16_QWEN4_100K_SPEED.md`。
 
+### Qwen4 150k 20tok/s 目標達成（Unsloth prebuilt + compact indexer + MoE cache + RSS trim, 2026-12-20）
+
+- `vendor/llama-unsloth-older/llama-server.exe`（b13171-mix-ed41b12, Windows CUDA12-older/sm75）を検証。
+- **UD-IQ2_XXS, ctx163840, prompt 151,121 tokens, `--no-mmproj`, `LLAMA_QSA_COMPACT_INDEXER=1`,
+  MoEキャッシュ2816MiB, RSS 5000MB超でEmptyWorkingSetトリム**:
+  - **prefill 1,012.54 tok/s / decode 36.11 tok/s（128 tokens生成）**
+  - **プロセスRSSピーク 6,286.7MB（終了時 4,120.7MB）**、VRAMピーク 7,109MiB、
+    MoE hit 92.2%（37,466/40,648）、システムRAMピーク 15.57GB（before 7.37GB）。
+  - 応答は正常な英文（"The ocean is a vast, untamed expanse..."）。
+- 参考1（RAM優先）: 同条件で MoEキャッシュ2048MiB → prefill 897.58 / decode **27.58 tok/s**、
+  RSSピーク 6,065.8MB（終了時 4,842.1MB）、VRAM 6,341MiB、hit 87.7%。
+- 参考2（UD-IQ1_S, 1-bit, cache2048）: prefill 1,229.48 / decode **39.81 tok/s**、
+  RSSピーク 6,597.8MB、VRAM 6,159MiB、hit 90.2%。品質リスクあり。
+- 参考3（trimなし IQ2_XXS cache2048）: prefill 895.29 / decode 21.13 tok/s、RSSピーク 8,583.4MB（RAM超過）。
+- 不採用: 内蔵MTP n-max2（acceptance 43.7%、短文decode 22.1 tok/sへ低下、VRAM 7,795MiB）、
+  `--no-repack`（prefill 222）、cache0（decode 16.6）、DEVICE=0/MATERIALIZE=0（prefill 134〜151）、
+  Job Object/SetProcessWorkingSetSize/VirtualUnlock（制御不能）。
+- 計測注意: WSL2起動中のホストRAM約5GB保持を `wsl --shutdown` で解放。他アプリ使用時は
+  ロード時ウォーム量が減り速度低下（before used 11GBでtrim5G runが15.72 tok/sになった例）。
+- 詳細: `docs/24_QWEN4_UNSLOTH_150K_20TPS.md`、JSON: `results/memory_qwen4_*_unsloth_*.json`。
+
 ### Qwen4 150k/20tok/s/6GB RAM 徹底調査 (2026-12-19)
 
 - 調査レポート `docs/23_QWEN4_150K_20TPS_RESEARCH.md` を作成。Web/GitHub/HF APIで

@@ -1,0 +1,110 @@
+{
+  "mode": "mmap",
+  "profile": "qwen4-35b-a3b-iq2-xxs",
+  "model": "P:\\AI Program\\AI\\models\\qwen4-35b-a3b\\UD-IQ2_XXS\\Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf",
+  "ctx": 131072,
+  "prompt_chars": 8000,
+  "before": {
+    "system_used_gb": 7.99,
+    "system_available_gb": 8.89,
+    "vram": [
+      {
+        "index": "0",
+        "used_mib": 77,
+        "total_mib": 8192
+      },
+      {
+        "index": "1",
+        "used_mib": 1185,
+        "total_mib": 4096
+      }
+    ]
+  },
+  "after_load": {
+    "rss_mb": 6326.7,
+    "private_mb": 13855.4,
+    "vms_mb": 13855.4,
+    "system_used_gb": 14.15,
+    "system_available_gb": 2.73,
+    "vram": [
+      {
+        "index": "0",
+        "used_mib": 6330,
+        "total_mib": 8192
+      },
+      {
+        "index": "1",
+        "used_mib": 1192,
+        "total_mib": 4096
+      }
+    ],
+    "load_s": 11.6
+  },
+  "peak": {
+    "rss_mb": 6326.7,
+    "private_mb": 13991.5,
+    "system_used_gb": 14.15,
+    "vram": [
+      {
+        "index": "0",
+        "used_mib": 6462,
+        "total_mib": 8192
+      },
+      {
+        "index": "1",
+        "used_mib": 1192,
+        "total_mib": 4096
+      }
+    ]
+  },
+  "peak_raw": {
+    "rss_mb": 6326.7,
+    "private_mb": 13991.5,
+    "system_used_gb": 14.15,
+    "vram": [
+      {
+        "index": "0",
+        "used_mib": 6444,
+        "total_mib": 8192
+      },
+      {
+        "index": "1",
+        "used_mib": 1192,
+        "total_mib": 4096
+      }
+    ]
+  },
+  "trim": {
+    "above_mb": 6000.0,
+    "interval_s": 0.25,
+    "count": 1,
+    "enabled": true
+  },
+  "request": {
+    "prompt_tokens": 1957,
+    "completion_tokens": 128,
+    "elapsed_s": 7.58,
+    "status": 200,
+    "prefill_tok_s": 442.7,
+    "decode_tok_s": 40.39,
+    "decode_tokens": 128
+  },
+  "timings": {
+    "cache_n": 0,
+    "prompt_n": 1957,
+    "prompt_ms": 4420.582,
+    "prompt_per_token_ms": 2.2588564128768525,
+    "prompt_per_second": 442.7018885748528,
+    "predicted_n": 128,
+    "predicted_ms": 3144.586,
+    "predicted_per_token_ms": 24.76051968503937,
+    "predicted_per_second": 40.38687445660574,
+    "moe_cache_hits": 37682,
+    "moe_cache_misses": 2966
+  },
+  "metrics_moe": {
+    "llamacpp:moe_cache_hits_total": 37939.0,
+    "llamacpp:moe_cache_misses_total": 3203.0,
+    "llamacpp:moe_cache_uploaded_bytes_total": 2842700000.0
+  }
+}

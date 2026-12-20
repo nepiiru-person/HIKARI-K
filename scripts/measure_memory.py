@@ -1,12 +1,21 @@
-"""Measure host RAM and VRAM for the HIKARI server, with and without mmap.
+"""Measure host RAM, VRAM, speed and MoE-cache stats for the HIKARI server.
 
 Usage:
   python scripts/measure_memory.py --mode mmap --ctx 262144 --prompt-chars 56000
   python scripts/measure_memory.py --mode no-mmap --ctx 262144 --prompt-chars 56000
+  python scripts/measure_memory.py --profile qwen4-35b-a3b-iq2-xxs --ctx 163840 \
+      --no-mmproj --prompt-chars 619000 --max-tokens 128 \
+      --extra="--moe-cache-mib 2816" --trim-above-mb 5000
+
+On Windows, --trim-above-mb releases the server's working set with
+psapi.EmptyWorkingSet whenever its RSS exceeds the threshold. This keeps a
+memory-mapped model within a physical RAM budget at the cost of some re-faults
+(useful for tight-RAM Qwen4 experiments; off by default).
 """
 from __future__ import annotations
 
 import argparse
+import ctypes
 import json
 import os
 import subprocess
@@ -62,6 +71,10 @@ def main() -> None:
     ap.add_argument("--no-mmproj", action="store_true", help="do not pass the profile's vision projector (text-only test)")
     ap.add_argument("--threads", type=int, default=4)
     ap.add_argument("--extra", action="append", default=[], help="additional llama-server args (space-separated)")
+    ap.add_argument("--trim-above-mb", type=float, default=0.0,
+                    help="on Windows, call EmptyWorkingSet when server RSS exceeds this (0 = off)")
+    ap.add_argument("--trim-interval", type=float, default=0.25,
+                    help="seconds between memory samples / trimming checks")
     ap.add_argument("--out", default="")
     args = ap.parse_args()
     profile = get_profile(args.profile)
@@ -130,22 +143,43 @@ def main() -> None:
         peak = {"rss_mb": after_load["rss_mb"], "private_mb": after_load["private_mb"],
                 "system_used_gb": after_load["system_used_gb"],
                 "vram": [dict(g) for g in after_load["vram"]]}
+        peak_raw = json.loads(json.dumps(peak))
         stop = threading.Event()
+        trim_handle = None
+        trim_count = 0
+        if args.trim_above_mb > 0 and os.name == "nt":
+            k32 = ctypes.windll.kernel32
+            k32.OpenProcess.restype = ctypes.c_void_p
+            k32.OpenProcess.argtypes = [ctypes.c_uint32, ctypes.c_bool, ctypes.c_uint32]
+            k32.CloseHandle.argtypes = [ctypes.c_void_p]
+            ctypes.windll.psapi.EmptyWorkingSet.argtypes = [ctypes.c_void_p]
+            trim_handle = k32.OpenProcess(0x1F0FFF, False, proc.pid)
+            if not trim_handle:
+                print("warning: OpenProcess failed; working-set trimming disabled", flush=True)
+
+        def update_peaks(mem_info, target: dict) -> None:
+            target["rss_mb"] = max(target["rss_mb"], round(mem_info.rss / 1e6, 1))
+            target["private_mb"] = max(target["private_mb"], round(mem_info.private / 1e6, 1))
+            target["system_used_gb"] = max(target["system_used_gb"], round(psutil.virtual_memory().used / 1e9, 2))
+            for g in vram():
+                for pg in target["vram"]:
+                    if pg["index"] == g["index"]:
+                        pg["used_mib"] = max(pg["used_mib"], g["used_mib"])
 
         def watch() -> None:
+            nonlocal trim_count
             while not stop.is_set():
                 try:
-                    m = ps.memory_info()
-                    peak["rss_mb"] = max(peak["rss_mb"], round(m.rss / 1e6, 1))
-                    peak["private_mb"] = max(peak["private_mb"], round(m.private / 1e6, 1))
-                    peak["system_used_gb"] = max(peak["system_used_gb"], round(psutil.virtual_memory().used / 1e9, 2))
-                    for g in vram():
-                        for pg in peak["vram"]:
-                            if pg["index"] == g["index"]:
-                                pg["used_mib"] = max(pg["used_mib"], g["used_mib"])
+                    mem_info = ps.memory_info()
+                    update_peaks(mem_info, peak_raw)
+                    if trim_handle and mem_info.rss / 1e6 > args.trim_above_mb:
+                        if ctypes.windll.psapi.EmptyWorkingSet(trim_handle):
+                            trim_count += 1
+                            mem_info = ps.memory_info()
+                    update_peaks(mem_info, peak)
                 except Exception:
                     break
-                time.sleep(0.5)
+                time.sleep(max(0.05, args.trim_interval))
 
         th = threading.Thread(target=watch, daemon=True)
         th.start()
@@ -163,7 +197,42 @@ def main() -> None:
         elapsed = time.time() - t1
         stop.set()
         th.join(timeout=2)
-        usage = (r.json().get("usage") or {}) if r.ok else {}
+        if trim_handle:
+            ctypes.windll.kernel32.CloseHandle(trim_handle)
+        after_request = {}
+        try:
+            fmi = ps.memory_info()
+            after_request = {
+                "rss_mb": round(fmi.rss / 1e6, 1),
+                "private_mb": round(fmi.private / 1e6, 1),
+                "system_used_gb": round(psutil.virtual_memory().used / 1e9, 2),
+                "system_available_gb": round(psutil.virtual_memory().available / 1e9, 2),
+                "vram": vram(),
+            }
+        except Exception:
+            pass
+        payload = {}
+        try:
+            payload = r.json()
+        except Exception:
+            pass
+        usage = payload.get("usage") or {}
+        timings = payload.get("timings") or {}
+        response_preview = ""
+        try:
+            response_preview = ((payload.get("choices") or [{}])[0].get("message", {}).get("content") or "")[:400]
+        except Exception:
+            pass
+        metrics_moe: dict[str, float] = {}
+        try:
+            mtxt = requests.get(f"http://127.0.0.1:{port}/metrics", timeout=2).text
+            for line in mtxt.splitlines():
+                if line.startswith("llamacpp:") and "moe_cache" in line:
+                    parts = line.split()
+                    if len(parts) >= 2:
+                        metrics_moe[parts[0]] = float(parts[-1])
+        except Exception:
+            pass
         import re
         logtext = ""
         try:
@@ -181,6 +250,14 @@ def main() -> None:
             "before": {"system_used_gb": round(before.used / 1e9, 2), "system_available_gb": round(before.available / 1e9, 2), "vram": before_vram},
             "after_load": after_load,
             "peak": peak,
+            "peak_raw": peak_raw,
+            "trim": {
+                "above_mb": args.trim_above_mb,
+                "interval_s": args.trim_interval,
+                "count": trim_count,
+                "enabled": trim_handle is not None,
+            },
+            "after_request": after_request,
             "request": {
                 "prompt_tokens": usage.get("prompt_tokens"),
                 "completion_tokens": usage.get("completion_tokens"),
@@ -190,6 +267,9 @@ def main() -> None:
                 "decode_tok_s": float(em[-1][2]) if em else None,
                 "decode_tokens": int(em[-1][1]) if em else None,
             },
+            "timings": timings,
+            "metrics_moe": metrics_moe,
+            "response_preview": response_preview,
         }
         print(json.dumps(result, indent=2), flush=True)
         path = ROOT / "results" / (args.out or f"memory_{args.mode}.json")

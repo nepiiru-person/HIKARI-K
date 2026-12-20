@@ -1,0 +1,140 @@
+{
+  "mode": "mmap",
+  "profile": "qwen4-35b-a3b-iq2-xxs",
+  "model": "P:\\AI Program\\AI\\models\\qwen4-35b-a3b\\UD-IQ2_XXS\\Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf",
+  "ctx": 131072,
+  "prompt_chars": 8000,
+  "before": {
+    "system_used_gb": 12.54,
+    "system_available_gb": 4.34,
+    "vram": [
+      {
+        "index": "0",
+        "used_mib": 36,
+        "total_mib": 8192
+      },
+      {
+        "index": "1",
+        "used_mib": 768,
+        "total_mib": 4096
+      }
+    ]
+  },
+  "after_load": {
+    "rss_mb": 6410.5,
+    "private_mb": 15852.2,
+    "vms_mb": 15852.2,
+    "system_used_gb": 14.0,
+    "system_available_gb": 2.87,
+    "vram": [
+      {
+        "index": "0",
+        "used_mib": 7655,
+        "total_mib": 8192
+      },
+      {
+        "index": "1",
+        "used_mib": 759,
+        "total_mib": 4096
+      }
+    ],
+    "load_s": 11.6
+  },
+  "peak": {
+    "rss_mb": 6410.5,
+    "private_mb": 16176.8,
+    "system_used_gb": 15.92,
+    "vram": [
+      {
+        "index": "0",
+        "used_mib": 7795,
+        "total_mib": 8192
+      },
+      {
+        "index": "1",
+        "used_mib": 759,
+        "total_mib": 4096
+      }
+    ]
+  },
+  "peak_raw": {
+    "rss_mb": 6410.5,
+    "private_mb": 16176.8,
+    "system_used_gb": 15.92,
+    "vram": [
+      {
+        "index": "0",
+        "used_mib": 7795,
+        "total_mib": 8192
+      },
+      {
+        "index": "1",
+        "used_mib": 759,
+        "total_mib": 4096
+      }
+    ]
+  },
+  "trim": {
+    "above_mb": 5000.0,
+    "interval_s": 0.25,
+    "mode": "all",
+    "count": 2,
+    "mapped_regions": 0,
+    "mapped_bytes": 0,
+    "enabled": true
+  },
+  "job": {
+    "max_ws_mb": 0.0,
+    "status": "disabled",
+    "ws_cap_mb": 0.0,
+    "ws_cap_status": "disabled"
+  },
+  "after_request": {
+    "rss_mb": 4789.6,
+    "private_mb": 16188.9,
+    "system_used_gb": 15.85,
+    "system_available_gb": 1.03,
+    "vram": [
+      {
+        "index": "0",
+        "used_mib": 7795,
+        "total_mib": 8192
+      },
+      {
+        "index": "1",
+        "used_mib": 759,
+        "total_mib": 4096
+      }
+    ]
+  },
+  "request": {
+    "prompt_tokens": 1959,
+    "completion_tokens": 128,
+    "elapsed_s": 14.96,
+    "status": 200,
+    "prefill_tok_s": 214.87,
+    "decode_tok_s": 22.11,
+    "decode_tokens": 128
+  },
+  "timings": {
+    "cache_n": 0,
+    "prompt_n": 1959,
+    "prompt_ms": 9117.172,
+    "prompt_per_token_ms": 4.653992853496682,
+    "prompt_per_second": 214.86925989769634,
+    "predicted_n": 128,
+    "predicted_ms": 5743.42,
+    "predicted_per_token_ms": 45.22377952755905,
+    "predicted_per_second": 22.112260639131385,
+    "draft_n": 135,
+    "draft_n_accepted": 59,
+    "moe_cache_hits": 36320,
+    "moe_cache_misses": 4145
+  },
+  "metrics_moe": {
+    "llamacpp:moe_cache_hits_total": 36320.0,
+    "llamacpp:moe_cache_misses_total": 4145.0,
+    "llamacpp:moe_cache_uploaded_bytes_total": 3675550000.0
+  },
+  "response_preview": "The ocean sprawls across the Earth's surface in a vast, undulating expanse of saltwater, its depths concealing mysteries that have eluded human comprehension for centuries. Its surface shifts between serene glassiness and violent fury, whipped into towering crests by tempestuous winds or calmed into gentle swells beneath equatorial stillness. Beneath the waves lie coral gardens teeming with irides"
+}

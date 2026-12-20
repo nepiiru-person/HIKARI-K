@@ -1,0 +1,138 @@
+{
+  "mode": "mmap",
+  "profile": "qwen4-35b-a3b-131k",
+  "model": "P:\\AI Program\\AI\\models\\qwen4-35b-a3b\\UD-IQ1_S\\Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf",
+  "ctx": 131072,
+  "prompt_chars": 1000,
+  "before": {
+    "system_used_gb": 7.93,
+    "system_available_gb": 8.95,
+    "vram": [
+      {
+        "index": "0",
+        "used_mib": 36,
+        "total_mib": 8192
+      },
+      {
+        "index": "1",
+        "used_mib": 786,
+        "total_mib": 4096
+      }
+    ]
+  },
+  "after_load": {
+    "rss_mb": 6595.0,
+    "private_mb": 13448.7,
+    "vms_mb": 13448.7,
+    "system_used_gb": 14.41,
+    "system_available_gb": 2.47,
+    "vram": [
+      {
+        "index": "0",
+        "used_mib": 5763,
+        "total_mib": 8192
+      },
+      {
+        "index": "1",
+        "used_mib": 776,
+        "total_mib": 4096
+      }
+    ],
+    "load_s": 11.2
+  },
+  "peak": {
+    "rss_mb": 6595.0,
+    "private_mb": 13613.2,
+    "system_used_gb": 15.11,
+    "vram": [
+      {
+        "index": "0",
+        "used_mib": 5857,
+        "total_mib": 8192
+      },
+      {
+        "index": "1",
+        "used_mib": 776,
+        "total_mib": 4096
+      }
+    ]
+  },
+  "peak_raw": {
+    "rss_mb": 6595.0,
+    "private_mb": 13613.2,
+    "system_used_gb": 15.09,
+    "vram": [
+      {
+        "index": "0",
+        "used_mib": 5857,
+        "total_mib": 8192
+      },
+      {
+        "index": "1",
+        "used_mib": 776,
+        "total_mib": 4096
+      }
+    ]
+  },
+  "trim": {
+    "above_mb": 5000.0,
+    "interval_s": 0.25,
+    "mode": "all",
+    "count": 1,
+    "mapped_regions": 0,
+    "mapped_bytes": 0,
+    "enabled": true
+  },
+  "job": {
+    "max_ws_mb": 0.0,
+    "status": "disabled",
+    "ws_cap_mb": 0.0,
+    "ws_cap_status": "disabled"
+  },
+  "after_request": {
+    "rss_mb": 3981.2,
+    "private_mb": 13548.1,
+    "system_used_gb": 15.11,
+    "system_available_gb": 1.77,
+    "vram": [
+      {
+        "index": "0",
+        "used_mib": 5857,
+        "total_mib": 8192
+      },
+      {
+        "index": "1",
+        "used_mib": 769,
+        "total_mib": 4096
+      }
+    ]
+  },
+  "request": {
+    "prompt_tokens": 350,
+    "completion_tokens": 96,
+    "elapsed_s": 5.33,
+    "status": 200,
+    "prefill_tok_s": 108.33,
+    "decode_tok_s": 45.96,
+    "decode_tokens": 96
+  },
+  "timings": {
+    "cache_n": 0,
+    "prompt_n": 350,
+    "prompt_ms": 3230.937,
+    "prompt_per_token_ms": 9.231248571428571,
+    "prompt_per_second": 108.3277080302092,
+    "predicted_n": 96,
+    "predicted_ms": 2067.236,
+    "predicted_per_token_ms": 21.76037894736842,
+    "predicted_per_second": 45.95508205158966,
+    "moe_cache_hits": 27913,
+    "moe_cache_misses": 2495
+  },
+  "metrics_moe": {
+    "llamacpp:moe_cache_hits_total": 28168.0,
+    "llamacpp:moe_cache_misses_total": 2738.0,
+    "llamacpp:moe_cache_uploaded_bytes_total": 1960590000.0
+  },
+  "response_preview": "The ocean stretches beyond human comprehension, a vast and ever-changing tapestry of life and mystery. Its surface shifts between serene calm and violent storms, reflecting the moods of the sky above. Beneath the waves lies a world of coral reefs, deep-sea creatures, and ancient ecosystems that have flourished for millions of years. The ocean regulates Earth's climate, produces a significant porti"
+}

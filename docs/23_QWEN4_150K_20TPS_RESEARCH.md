@@ -5,6 +5,12 @@
 目標: **Qwen4-35B-A3B を 150kコンテキストで 20 tok/s**、**モデル＋サーバーのRAM 6GB程度（最大7GB）**。
 本レポートは「ローカル実測」「Web/HFで確認した事実」「私の設計判断・優先順位」を分けて記録する。
 
+> **2026-12-20 追記（達成）**: Unsloth prebuilt `b13171-mix-ed41b12`（Windows CUDA12-older/sm75）＋
+> IQ2_XXS ＋ `LLAMA_QSA_COMPACT_INDEXER=1` ＋ MoEキャッシュ2816MiB ＋ RSS 5GBトリムで、
+> **151,121トークン・prefill 1012.54 tok/s・decode 36.11 tok/s・RSSピーク6.29GB（終了時4.12GB）・VRAM 7109MiB**
+> を実測。RAM優先のcache2048構成でも **decode 27.58 tok/s・RSSピーク6.07GB**。
+> IQ1_Sでは **decode 39.81 tok/s**。詳細と再現手順は `docs/24_QWEN4_UNSLOTH_150K_20TPS.md`。
+
 ---
 
 ## 0. 結論サマリー

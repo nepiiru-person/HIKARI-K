@@ -32,6 +32,15 @@
 | `memory_qwen4_iq2xxs_directio_full128k.json` | DirectIO env + mmap/no-host 満杯検証: RSS 7.67GB/system 15.88GBで削減効果なし |
 | `memory_qwen4_iq2xxs_q8kv_full128k.json` | Q8_0 KV フル130k: decode 14.78 tok/s（Q4_0 14.69とほぼ同等） |
 | `memory_qwen4_iq2xxs_dflash2_short.json` | DFlash2 Q4_K_M ショート（散文）: acceptance 37.3%、decode 18.81 tok/s |
+| `memory_qwen4_iq2xxs_unsloth_short.json` | Unsloth b13171-mix-ed41b12 短文基準: prefill 543.63 / decode 41.34 tok/s（RSS peak 6.64GB, VRAM 6438MiB） |
+| `memory_qwen4_iq2xxs_unsloth_full150k.json` | Unsloth IQ2_XXS 151,122tok（trimなし, cache2048）: prefill 895.29 / decode 21.13 tok/s、RSS peak 8.58GB |
+| `memory_qwen4_iq2xxs_unsloth_compact_trim5g_full150k.json` | **compact indexer + cache2048 + RSS5GB trim, 151,120tok**: prefill 897.58 / decode **27.58 tok/s**、RSS peak 6.07GB (終了4.84GB)、VRAM 6341MiB |
+| `memory_qwen4_iq2xxs_unsloth_compact_cache2816_trim5g_full150k.json` | **最終候補: compact + cache2816 + trim5G, 151,121tok**: prefill **1012.54** / decode **36.11 tok/s**、RSS peak **6.29GB** (終了4.12GB)、VRAM 7109MiB、hit 92.2% |
+| `memory_qwen4_iq1s_unsloth_compact_trim5g_full150k.json` | IQ1_S(1-bit) 151,122tok: prefill 1229.48 / decode 39.81 tok/s、RSS peak 6.60GB、VRAM 6159MiB |
+| `memory_qwen4_iq2xxs_unsloth_compact_2k.json` / `..._cache2816_trim5g_2k.json` / `..._cache3328_trim5g_2k.json` | compact indexer・MoEキャッシュ増量の短文A/B（cache2816: hit 94.9% / decode 38.1、cache3328: hit 95.8% / decode 41.6） |
+| `memory_qwen4_iq2xxs_unsloth_mtp_trim5g_2k.json` | 内蔵MTP(n-max2)短文: acceptance 43.7%、decode 22.1 tok/s（通常より低下）、VRAM 7795MiB |
+| `memory_qwen4_iq1s_unsloth_compact_2k.json` / `..._trim5g_2k.json` / `memory_qwen4_iq1s_quality.json` | IQ1_S短文（trimなし/trim5G）と品質プレビュー（正常な英文） |
+| `memory_qwen4_iq2xxs_unsloth_cache0_2k.json` / `..._norepack_2k.json` / `..._trim6g_2k.json` / `..._combo_2k.json` | 不採用A/B: cache0 (decode 16.6)、no-repack (prefill 222)、trim6G、host_fast+HC fuse |
 | `memory_bonsai_*.json` | Bonsai 2.5 27B Q2_0/PTQ1_0 at 8k/32k/131k |
 | `agentic_ornith_smoke.json` | Ornith 9B agent smoke (bigrepo, csv, lru: 3/3) |
 | `fit_qwen4-*.json` | Qwen4-35B-A3B Q4/Q3 memory preflight (both infeasible on 8+4GB) |

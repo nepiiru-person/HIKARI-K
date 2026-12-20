@@ -1,0 +1,138 @@
+{
+  "mode": "mmap",
+  "profile": "qwen4-35b-a3b-iq2-xxs",
+  "model": "P:\\AI Program\\AI\\models\\qwen4-35b-a3b\\UD-IQ2_XXS\\Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf",
+  "ctx": 163840,
+  "prompt_chars": 619000,
+  "before": {
+    "system_used_gb": 7.37,
+    "system_available_gb": 9.51,
+    "vram": [
+      {
+        "index": "0",
+        "used_mib": 36,
+        "total_mib": 8192
+      },
+      {
+        "index": "1",
+        "used_mib": 781,
+        "total_mib": 4096
+      }
+    ]
+  },
+  "after_load": {
+    "rss_mb": 6286.7,
+    "private_mb": 14236.3,
+    "vms_mb": 14236.3,
+    "system_used_gb": 13.74,
+    "system_available_gb": 3.14,
+    "vram": [
+      {
+        "index": "0",
+        "used_mib": 6967,
+        "total_mib": 8192
+      },
+      {
+        "index": "1",
+        "used_mib": 775,
+        "total_mib": 4096
+      }
+    ],
+    "load_s": 11.6
+  },
+  "peak": {
+    "rss_mb": 6286.7,
+    "private_mb": 14642.9,
+    "system_used_gb": 15.57,
+    "vram": [
+      {
+        "index": "0",
+        "used_mib": 7109,
+        "total_mib": 8192
+      },
+      {
+        "index": "1",
+        "used_mib": 775,
+        "total_mib": 4096
+      }
+    ]
+  },
+  "peak_raw": {
+    "rss_mb": 6286.7,
+    "private_mb": 14642.9,
+    "system_used_gb": 15.58,
+    "vram": [
+      {
+        "index": "0",
+        "used_mib": 7109,
+        "total_mib": 8192
+      },
+      {
+        "index": "1",
+        "used_mib": 775,
+        "total_mib": 4096
+      }
+    ]
+  },
+  "trim": {
+    "above_mb": 5000.0,
+    "interval_s": 0.25,
+    "mode": "all",
+    "count": 17,
+    "mapped_regions": 0,
+    "mapped_bytes": 0,
+    "enabled": true
+  },
+  "job": {
+    "max_ws_mb": 0.0,
+    "status": "disabled",
+    "ws_cap_mb": 0.0,
+    "ws_cap_status": "disabled"
+  },
+  "after_request": {
+    "rss_mb": 4120.7,
+    "private_mb": 14413.1,
+    "system_used_gb": 13.5,
+    "system_available_gb": 3.37,
+    "vram": [
+      {
+        "index": "0",
+        "used_mib": 7109,
+        "total_mib": 8192
+      },
+      {
+        "index": "1",
+        "used_mib": 759,
+        "total_mib": 4096
+      }
+    ]
+  },
+  "request": {
+    "prompt_tokens": 151121,
+    "completion_tokens": 128,
+    "elapsed_s": 152.99,
+    "status": 200,
+    "prefill_tok_s": 1012.54,
+    "decode_tok_s": 36.11,
+    "decode_tokens": 128
+  },
+  "timings": {
+    "cache_n": 0,
+    "prompt_n": 151121,
+    "prompt_ms": 149250.102,
+    "prompt_per_token_ms": 0.9876198675233754,
+    "prompt_per_second": 1012.5353214163968,
+    "predicted_n": 128,
+    "predicted_ms": 3517.46,
+    "predicted_per_token_ms": 27.696535433070867,
+    "predicted_per_second": 36.1055989264981,
+    "moe_cache_hits": 37466,
+    "moe_cache_misses": 3182
+  },
+  "metrics_moe": {
+    "llamacpp:moe_cache_hits_total": 37721.0,
+    "llamacpp:moe_cache_misses_total": 3418.0,
+    "llamacpp:moe_cache_uploaded_bytes_total": 3097610000.0
+  },
+  "response_preview": "The ocean is a vast, untamed expanse that has inspired both terror and fascination throughout human history. It stretches across the majority of Earth's surface, connecting distant continents and harboring mysteries that remain largely unexplored. From the gentle lapping of waves against shorelines to the violent fury of hurricanes, the sea displays every conceivable manifestation of power and bea"
+}

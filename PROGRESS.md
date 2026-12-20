@@ -240,6 +240,13 @@
 - 参考2（UD-IQ1_S, 1-bit, cache2048）: prefill 1,229.48 / decode **39.81 tok/s**、
   RSSピーク 6,597.8MB、VRAM 6,159MiB、hit 90.2%。品質リスクあり。
 - 参考3（trimなし IQ2_XXS cache2048）: prefill 895.29 / decode 21.13 tok/s、RSSピーク 8,583.4MB（RAM超過）。
+- **画像入力＋150k満杯（2026-12-20追加）**: IQ2_XXS + mmproj-F16 + cache2048 + compact + trim5G、
+  `docs/gui.png`（1440x900）添付、prompt 152,376 tokens →
+  - **prefill 847.73 tok/s / decode 19.68 tok/s（128生成）**、合計186.56秒、
+    VRAMピーク 7,543MiB、RSSピーク 6,291.8MB、MoE hit 74.3%（upload 9.91GB）。
+  - テキスト専用cache2048（prefill 897.58 / decode 27.58）よりdecode約29%減。
+    混雑環境（before used 9.32GB, system peak 16.80GB）では decode 13.50 tok/s まで低下。
+  - cache2816 + mmproj は短文でもVRAMピーク 7,931MiBのため、Vision併用はcache2048推奨。
 - 不採用: 内蔵MTP n-max2（acceptance 43.7%、短文decode 22.1 tok/sへ低下、VRAM 7,795MiB）、
   `--no-repack`（prefill 222）、cache0（decode 16.6）、DEVICE=0/MATERIALIZE=0（prefill 134〜151）、
   Job Object/SetProcessWorkingSetSize/VirtualUnlock（制御不能）。

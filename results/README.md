@@ -39,6 +39,8 @@
 | `memory_qwen4_iq1s_unsloth_compact_trim5g_full150k.json` | IQ1_S(1-bit) 151,122tok: prefill 1229.48 / decode 39.81 tok/s、RSS peak 6.60GB、VRAM 6159MiB |
 | `memory_qwen4_iq2xxs_unsloth_compact_2k.json` / `..._cache2816_trim5g_2k.json` / `..._cache3328_trim5g_2k.json` | compact indexer・MoEキャッシュ増量の短文A/B（cache2816: hit 94.9% / decode 38.1、cache3328: hit 95.8% / decode 41.6） |
 | `memory_qwen4_iq2xxs_unsloth_mtp_trim5g_2k.json` | 内蔵MTP(n-max2)短文: acceptance 43.7%、decode 22.1 tok/s（通常より低下）、VRAM 7795MiB |
+| `memory_qwen4_iq2xxs_unsloth_vision_cache2048_trim5g_full150k.json` | **画像入力+150k満杯**: `docs/gui.png`添付、152,376 tokens、prefill 847.73 / decode **19.68 tok/s**、VRAM 7543MiB、RSS peak 6.29GB、MoE hit 74.3% |
+| `memory_qwen4_iq2xxs_unsloth_vision_cache2816_short_2k.json` | Vision短文（image 1,608 tokens, cache2816+mmproj）: VRAM peak 7931MiB（ほぼ満杯）、decode 22.06 |
 | `memory_qwen4_iq1s_unsloth_compact_2k.json` / `..._trim5g_2k.json` / `memory_qwen4_iq1s_quality.json` | IQ1_S短文（trimなし/trim5G）と品質プレビュー（正常な英文） |
 | `memory_qwen4_iq2xxs_unsloth_cache0_2k.json` / `..._norepack_2k.json` / `..._trim6g_2k.json` / `..._combo_2k.json` | 不採用A/B: cache0 (decode 16.6)、no-repack (prefill 222)、trim6G、host_fast+HC fuse |
 | `memory_bonsai_*.json` | Bonsai 2.5 27B Q2_0/PTQ1_0 at 8k/32k/131k |

@@ -6,6 +6,9 @@ Usage:
   python scripts/measure_memory.py --profile qwen4-35b-a3b-iq2-xxs --ctx 163840 \
       --no-mmproj --prompt-chars 619000 --max-tokens 128 \
       --extra="--moe-cache-mib 2816" --trim-above-mb 5000
+  python scripts/measure_memory.py --profile qwen4-35b-a3b-iq2-xxs --ctx 163840 \
+      --prompt-chars 619000 --max-tokens 128 --image docs/gui.png \
+      --question "Briefly describe the attached image." --trim-above-mb 5000
 
 On Windows, --trim-above-mb releases the server's working set with
 psapi.EmptyWorkingSet whenever its RSS exceeds the threshold. This keeps a
@@ -15,8 +18,10 @@ memory-mapped model within a physical RAM budget at the cost of some re-faults
 from __future__ import annotations
 
 import argparse
+import base64
 import ctypes
 import json
+import mimetypes
 import os
 import subprocess
 import threading
@@ -63,6 +68,8 @@ def main() -> None:
     ap.add_argument("--load-mode", default="")
     ap.add_argument("--ngl", default="")
     ap.add_argument("--prompt-chars", type=int, default=56000)
+    ap.add_argument("--question", default="Write a detailed 100-word paragraph about the ocean.")
+    ap.add_argument("--image", default="", help="optional image path attached as an image_url data URL")
     ap.add_argument("--max-tokens", type=int, default=64)
     ap.add_argument("--timeout", type=int, default=1800)
     ap.add_argument("--load-timeout", type=int, default=120)
@@ -184,9 +191,22 @@ def main() -> None:
         th = threading.Thread(target=watch, daemon=True)
         th.start()
         nonce = uuid.uuid4().hex[:10]
+        text = f"Nonce {nonce}\n" + filler(args.prompt_chars) + "\n\n" + args.question
+        image_bytes = 0
+        if args.image:
+            image_path = Path(args.image)
+            image_bytes = image_path.stat().st_size
+            mime = mimetypes.guess_type(image_path.name)[0] or "image/png"
+            data_url = f"data:{mime};base64," + base64.b64encode(image_path.read_bytes()).decode("ascii")
+            content = [
+                {"type": "text", "text": text},
+                {"type": "image_url", "image_url": {"url": data_url}},
+            ]
+        else:
+            content = text
         body = {
             "model": "q",
-            "messages": [{"role": "user", "content": f"Nonce {nonce}\n" + filler(args.prompt_chars) + "\n\nWrite a detailed 100-word paragraph about the ocean."}],
+            "messages": [{"role": "user", "content": content}],
             "max_tokens": args.max_tokens,
             "temperature": 0.0,
             "stream": False,
@@ -247,6 +267,9 @@ def main() -> None:
             "model": str(profile.gguf),
             "ctx": ctx,
             "prompt_chars": args.prompt_chars,
+            "question": args.question,
+            "image": str(args.image) if args.image else None,
+            "image_bytes": image_bytes,
             "before": {"system_used_gb": round(before.used / 1e9, 2), "system_available_gb": round(before.available / 1e9, 2), "vram": before_vram},
             "after_load": after_load,
             "peak": peak,

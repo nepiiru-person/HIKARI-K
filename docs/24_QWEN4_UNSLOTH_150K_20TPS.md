@@ -37,6 +37,10 @@
   prefill **1,229.48 tok/s**、decode **39.81 tok/s**、RSSピーク **6,597.8MB**（終了時4,254.1MB）、VRAM 6,159MiB、
   hit 90.2%。ただし1-bit量子化のため品質リスクがあり、簡単な英文生成は正常でも本採用は品質評価次第。
 
+- **画像入力＋150k満杯（mmproj有効、cache2048、2026-12-20追加実測）**: `docs/gui.png`（1440x900）添付で
+  prompt **152,376 tokens**、prefill **847.73 tok/s**、decode **19.68 tok/s**、合計186.56秒、VRAMピーク7,543MiB、
+  RSSピーク6.29GB。テキスト専用（27.58 tok/s）より約29%低下。混雑環境では13.50 tok/sまで低下した。
+
 > 注: `空きRAM`は他アプリ・WSLの状態で大きく変動する。上記の数値は before used 7.5〜8.4GB の
 > 比較的クリーンな状態で取得した。WSL2が起動しているだけでホストRAMを約5GB保持していたため、
 > 計測前に `wsl --shutdown` で解放した。他アプリ起動中（before used 11〜13GB）の計測は
@@ -128,6 +132,31 @@ temperature 0.0、`enable_thinking=False`、生成128トークン。同一プロ
 - `LLAMA_LM_HOST_FAST=1` + `GGML_CUDA_HC_PROMPT_FUSE=1`（compact併用）: 短文では prefill 485 / decode 28.4 で明確な改善なし。
 - Windows Job Object / `SetProcessWorkingSetSize` / `VirtualUnlock` による選択的トリム: 割当拒否・未強制・未ロックページに無効で不採用。
 
+### 2.3 画像入力＋150k満杯（Vision mmproj有効・2026-12-20追加実測）
+
+条件: IQ2_XXS、ctx 163,840、`docs/gui.png`（1440×900、148,585 bytes）を data URL で添付、
+619,000文字の英文＋「Briefly describe the attached image.」、128 tokens生成（greedy）。
+`mmproj-F16.gguf`（0.90GB）を有効化（GPUオフロード）、`LLAMA_QSA_COMPACT_INDEXER=1`、RSS 5GBトリム。
+キャッシュは **cache2048**（cache2816はVRAM不足のため不採用）。
+
+| 構成 | prompt tokens | Prefill | Decode | 合計時間 | VRAM peak | RSS peak / 終了時 | MoE hit | 備考 |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| **cache2048 + mmproj（クリーン環境）** | **152,376** | **847.73** | **19.68** | **186.56 s** | **7,543 MiB** | **6,291.8 MB / 93.8 MB** | 74.3% | before 7.79GB、system peak 15.68GB |
+| cache2048 + mmproj（混雑環境・参考） | 152,377 | 822.11 | 13.50 | 195.08 s | 7,547 MiB | 5,010 MB / 594 MB | 75.8% | before 9.32GB、system peak 16.80GB |
+| cache2816 + mmproj 短文 | 1,608 | 98.93 | 22.06 | 18.46 s | 7,931 MiB | 5,340 MB / 523 MB | - | 短文でVRAMほぼ満杯（フルは危険） |
+
+- 画像込みの prompt は **152,376 tokens**（テキスト約151.1k＋画像由来 約1.25k tokens）。
+  画像の最大トークンは既定で2116にキャップされる（ログに表示。`--image-max-tokens` で変更可、メモリ増）。
+- **テキストのみ**（cache2048、151,120 tokens）は prefill 897.58 / decode 27.58 tok/s、VRAM 6,341MiB。
+  画像＋満杯では **decode 27.58→19.68 tok/s（約29%低下）**、prefill 897.58→847.73（約6%低下）。
+  合計時間は 173.15s → 186.56s（+13.4秒）。
+- 低下の主因（私の分析・一部推測）:
+  - mmproj-F16がVRAMを約1.1〜1.2GiB使用し、MoEキャッシュを2816→2048MiBに制限（VRAMピーク7,543MiB/8,192MiB）。
+  - 画像＋長文で専門家の利用が分散し、MoE hit率が87.7%→74.3%、uploadが4.71GB→9.91GBに増加。
+  - prefillは長文テキスト処理が支配的なため影響が小さい。
+- 応答は画像の内容（HIKARI-KのUI、左パネルのモデル一覧など）を正しく説明した。
+- 混雑環境（他アプリがRAM/GPUを使用）では decode 13.50 tok/s まで低下した。RAM/GPUの空き状況に敏感。
+
 ---
 
 ## 3. 何が効いたか（実測ベースの分析）
@@ -177,8 +206,9 @@ temperature 0.0、`enable_thinking=False`、生成128トークン。同一プロ
   他アプリが11GB以上使っているとロード時のウォーム量が減り、prefill/decodeが低下する
   （実測でIQ2 trim5Gが15.7 tok/sまで低下した例あり）。
 - **WSL2のRAM保持**: WSLを起動しているとホストRAMが最大約5GB消費される。計測前に `wsl --shutdown` が必須。
-- **テキスト専用**: 本計測は `--no-mmproj`。Vision mmproj（0.90GB）を有効にした150kは未計測。
-- **ベンチマーク内容**: Gutenberg英文フィラー＋海洋の段落生成、greedy、128トークン。
+- **テキスト計測は `--no-mmproj`、画像計測はmmproj有効**: テキスト専用の結果はmmprojなし。
+  画像＋150kの結果は §2.3 に記載（画像は `docs/gui.png` 1枚のみ）。他画像サイズ・複数枚・Vision品質評価は未実施。
+- **ベンチマーク内容**: Gutenberg英文フィラー＋海洋の段落生成（テキスト）または画像説明、greedy、128トークン。
   コーディング/数学/長文生成での速度・品質は未評価。DFlash2長文も未評価。
 - **IQ1_Sの品質**: 短い英文段落は正常だが、1-bit量子化のため難タスク品質は要評価。
 
@@ -200,8 +230,8 @@ temperature 0.0、`enable_thinking=False`、生成128トークン。同一プロ
 
 1. **本番統合**: この構成（Unsloth prebuilt + IQ2_XXS + compact indexer + MoEキャッシュ + RSSウォッチドッグ）を
    HIKARIのサーバー起動オプション／GUIプロファイルへ組み込む。
-2. **Vision有効時の150k計測**とVRAM余裕確認（mmproj追加時）。cache2816はVRAM空き約1.0GiBなので、
-   同時利用時はcache2048へ下げる選択肢。
+2. **Visionの追加検証**: 他画像サイズ・複数枚・画像位置、cache2304/2560のVRAM余裕、mmproj CPUオフロードの速度比較。
+   cache2816はVRAM空き約1.0GiBなので、Vision利用時はcache2048が安全。
 3. **cache3328の150k本計測**は未実施（短文VRAMピーク7,339MiB、フルではOOMリスク）。
 4. **品質評価**: IQ2_XXSのHumanEval/GSM8K/長文一貫性、IQ1_Sとの比較。
 5. **ik_llama.cpp（WSL CUDA 12.4導入済み）**: `-dple`直接Engram、ClassLRU、`--moe-cache-cpu-share`で

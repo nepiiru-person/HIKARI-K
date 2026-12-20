@@ -1,0 +1,132 @@
+{
+  "mode": "mmap",
+  "profile": "qwen4-35b-a3b-iq2-xxs",
+  "model": "P:\\AI Program\\AI\\models\\qwen4-35b-a3b\\UD-IQ2_XXS\\Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf",
+  "ctx": 163840,
+  "prompt_chars": 1000,
+  "question": "Briefly describe the attached image.",
+  "image": "docs/gui.png",
+  "image_bytes": 148585,
+  "before": {
+    "system_used_gb": 10.14,
+    "system_available_gb": 6.74,
+    "vram": [
+      {
+        "index": "0",
+        "used_mib": 144,
+        "total_mib": 8192
+      },
+      {
+        "index": "1",
+        "used_mib": 2420,
+        "total_mib": 4096
+      }
+    ]
+  },
+  "after_load": {
+    "rss_mb": 5339.6,
+    "private_mb": 14606.9,
+    "vms_mb": 14606.9,
+    "system_used_gb": 15.14,
+    "system_available_gb": 1.74,
+    "vram": [
+      {
+        "index": "0",
+        "used_mib": 7863,
+        "total_mib": 8192
+      },
+      {
+        "index": "1",
+        "used_mib": 2413,
+        "total_mib": 4096
+      }
+    ],
+    "load_s": 13.6
+  },
+  "peak": {
+    "rss_mb": 5339.6,
+    "private_mb": 14871.2,
+    "system_used_gb": 15.14,
+    "vram": [
+      {
+        "index": "0",
+        "used_mib": 7931,
+        "total_mib": 8192
+      },
+      {
+        "index": "1",
+        "used_mib": 2420,
+        "total_mib": 4096
+      }
+    ]
+  },
+  "peak_raw": {
+    "rss_mb": 5339.6,
+    "private_mb": 14871.2,
+    "system_used_gb": 15.15,
+    "vram": [
+      {
+        "index": "0",
+        "used_mib": 7931,
+        "total_mib": 8192
+      },
+      {
+        "index": "1",
+        "used_mib": 2420,
+        "total_mib": 4096
+      }
+    ]
+  },
+  "trim": {
+    "above_mb": 5000.0,
+    "interval_s": 0.25,
+    "count": 1,
+    "enabled": true
+  },
+  "after_request": {
+    "rss_mb": 523.3,
+    "private_mb": 14860.8,
+    "system_used_gb": 14.54,
+    "system_available_gb": 2.33,
+    "vram": [
+      {
+        "index": "0",
+        "used_mib": 7931,
+        "total_mib": 8192
+      },
+      {
+        "index": "1",
+        "used_mib": 2420,
+        "total_mib": 4096
+      }
+    ]
+  },
+  "request": {
+    "prompt_tokens": 1608,
+    "completion_tokens": 48,
+    "elapsed_s": 18.46,
+    "status": 200,
+    "prefill_tok_s": 98.93,
+    "decode_tok_s": 22.06,
+    "decode_tokens": 48
+  },
+  "timings": {
+    "cache_n": 0,
+    "prompt_n": 1608,
+    "prompt_ms": 16254.126,
+    "prompt_per_token_ms": 10.108287313432836,
+    "prompt_per_second": 98.92872738897188,
+    "predicted_n": 48,
+    "predicted_ms": 2130.129,
+    "predicted_per_token_ms": 45.321893617021274,
+    "predicted_per_second": 22.06439140540315,
+    "moe_cache_hits": 13692,
+    "moe_cache_misses": 2316
+  },
+  "metrics_moe": {
+    "llamacpp:moe_cache_hits_total": 13947.0,
+    "llamacpp:moe_cache_misses_total": 2552.0,
+    "llamacpp:moe_cache_uploaded_bytes_total": 2295560000.0
+  },
+  "response_preview": "The image is a screenshot of a desktop application called **HIKARI-K**, which appears to be a local AI chat interface. The UI is dark-themed and divided into three main panels:\n\n- **Left Panel (Model Manager):** Lists"
+}

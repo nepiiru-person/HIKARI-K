@@ -226,6 +226,26 @@
   - システムRAM peak 15.64〜16.32GB（16GB機のページキャッシュ依存）。6GB RAM制約では未再現。
   詳細は `docs/16_QWEN4_100K_SPEED.md`。
 
+### Q2_K_XL vs IQ2_XXS 対決（点数・速度・VRAM/RAM, 2026-12-20）
+
+- HumanEval先頭30問（zero-shot, temp0, max_tokens384, 同一Unslothエンジン/ハーネス、
+  ctx16384, cache3840, no-mmproj, compact indexer, trim6.5GB）:
+  - **IQ2_XXS: 28/30 = 93.3点**、elapsed 194.8s
+  - **Q2_K_XL: 29/30 = 96.7点**、elapsed 414.6s（Q2が+1問/+3.3点、時間は約2.1倍）
+  - 失敗: IQ2は HumanEval/9,10、Q2は HumanEval/9。
+- フル150k（ctx163840, 127/128生成, compact, trim5G）:
+  - IQ2_XXS テキスト（cache2816, before 7.37GB）: prefill 1012.54 / decode 36.11 tok/s、
+    VRAM 7109MiB、RSSピーク6,286.7MB、hit 92.2%。
+  - Q2_K_XL テキスト（cache2816, before 10.85GBの混雑環境）: prefill 609.87 / decode 10.29 tok/s、
+    VRAM 7439MiB、RSS rawピーク5,008.0MB、hit 81.5%。
+  - IQ2_XXS 画像+150k（cache2048+mmproj, before 7.79GB）: prefill 847.73 / decode 19.68 tok/s、
+    VRAM 7543MiB、RSSピーク6,291.8MB、hit 74.3%。（`docs/gui.png` 1440x900、152,376 tokens）
+  - Q2_K_XL 画像+150k（cache2048+mmproj, before 10.65GBの混雑環境）: prefill 578.19 / decode 6.32 tok/s、
+    VRAM 7847MiB、RSS rawピーク5,031.1MB、hit 68.4%。（152,376 tokens、画像を正しく説明）
+- 注意: Q2_K_XLの速度/RSSは他アプリ使用中の低RAM環境で計測された参考値。model shardは
+  Q2_K_XL 16.16GB vs IQ2_XXS 11.88GB（+4.28GB）。VRAMはQ2が約0.3GiB多い。
+- 詳細: `docs/25_QWEN4_Q2XL_VS_IQ2XXS.md`。
+
 ### Qwen4 150k 20tok/s 目標達成（Unsloth prebuilt + compact indexer + MoE cache + RSS trim, 2026-12-20）
 
 - `vendor/llama-unsloth-older/llama-server.exe`（b13171-mix-ed41b12, Windows CUDA12-older/sm75）を検証。

@@ -226,13 +226,14 @@
   - システムRAM peak 15.64〜16.32GB（16GB機のページキャッシュ依存）。6GB RAM制約では未再現。
   詳細は `docs/16_QWEN4_100K_SPEED.md`。
 
-### Q2_K_XL vs IQ2_XXS 対決（点数・速度・VRAM/RAM, 2026-12-20）
+### Q2_K_XL vs IQ2_XXS vs IQ1_S 対決（点数・速度・VRAM/RAM, 2026-12-20）
 
 - HumanEval先頭30問（zero-shot, temp0, max_tokens384, 同一Unslothエンジン/ハーネス、
   ctx16384, cache3840, no-mmproj, compact indexer, trim6.5GB）:
-  - **IQ2_XXS: 28/30 = 93.3点**、elapsed 194.8s
-  - **Q2_K_XL: 29/30 = 96.7点**、elapsed 414.6s（Q2が+1問/+3.3点、時間は約2.1倍）
-  - 失敗: IQ2は HumanEval/9,10、Q2は HumanEval/9。
+  - **IQ1_S: 29/30 = 96.7点**、elapsed 122.8s（失敗: HumanEval/10）
+  - **Q2_K_XL: 29/30 = 96.7点**、elapsed 414.6s（失敗: HumanEval/9）
+  - **IQ2_XXS: 28/30 = 93.3点**、elapsed 194.8s（失敗: HumanEval/9,10）
+  - 30問サブセットではIQ1_SとQ2が同点・IQ1_Sが最速。フルベンチでの品質確認が必要。
 - フル150k（ctx163840, 127/128生成, compact, trim5G）:
   - IQ2_XXS テキスト（cache2816, before 7.37GB）: prefill 1012.54 / decode 36.11 tok/s、
     VRAM 7109MiB、RSSピーク6,286.7MB、hit 92.2%。
@@ -242,8 +243,12 @@
     VRAM 7543MiB、RSSピーク6,291.8MB、hit 74.3%。（`docs/gui.png` 1440x900、152,376 tokens）
   - Q2_K_XL 画像+150k（cache2048+mmproj, before 10.65GBの混雑環境）: prefill 578.19 / decode 6.32 tok/s、
     VRAM 7847MiB、RSS rawピーク5,031.1MB、hit 68.4%。（152,376 tokens、画像を正しく説明）
-- 注意: Q2_K_XLの速度/RSSは他アプリ使用中の低RAM環境で計測された参考値。model shardは
-  Q2_K_XL 16.16GB vs IQ2_XXS 11.88GB（+4.28GB）。VRAMはQ2が約0.3GiB多い。
+  - IQ1_S 画像+150k（cache2048+mmproj, before 11.53GBの混雑環境）: prefill 914.87 / decode 18.56 tok/s、
+    VRAM 7343MiB、RSS rawピーク5,069.9MB、hit 79.7%。（152,377 tokens、画像UIを説明）
+  - IQ1_S テキストclean値（cache2048, before 7.48GB）: prefill 1229.48 / decode 39.81 tok/s、
+    VRAM 6159MiB、RSSピーク6,597.8MB、hit 90.2%。
+- 注意: Q2_K_XLとIQ1_S画像の速度/RSSは他アプリ使用中の低RAM環境で計測された参考値。model shardは
+  IQ1_S 9.75GB / IQ2_XXS 11.88GB / Q2_K_XL 16.16GB（Engram 11.52GBは共有）。VRAMはIQ1_S < IQ2 < Q2。
 - 詳細: `docs/25_QWEN4_Q2XL_VS_IQ2XXS.md`。
 
 ### Qwen4 150k 20tok/s 目標達成（Unsloth prebuilt + compact indexer + MoE cache + RSS trim, 2026-12-20）

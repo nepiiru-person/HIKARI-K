@@ -139,6 +139,7 @@ def run_problem(problem: dict, max_tokens: int, temperature: float) -> dict:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
+    ap.add_argument("--start", type=int, default=0, help="0-based first problem index")
     ap.add_argument("--limit", type=int, default=0, help="0 = all 164")
     ap.add_argument("--workers", type=int, default=3)
     ap.add_argument("--max-tokens", type=int, default=384)
@@ -149,9 +150,11 @@ def main() -> None:
     from datasets import load_dataset
     ds = load_dataset("openai/openai_humaneval", split="test")
     problems = list(ds)
+    if args.start:
+        problems = problems[args.start:]
     if args.limit:
         problems = problems[: args.limit]
-    print(f"HumanEval problems: {len(problems)}", flush=True)
+    print(f"HumanEval problems: {len(problems)} (start={args.start})", flush=True)
 
     payload = {"env": env_info(), "config": vars(args), "problems": []}
     t0 = time.time()

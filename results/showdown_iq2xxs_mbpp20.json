@@ -1,0 +1,229 @@
+{
+  "env": {
+    "time": "2026-12-20 14:22:23",
+    "platform": "Windows-10-10.0.19045-SP0",
+    "python": "3.12.15",
+    "cpu_count": 8,
+    "cwd": "P:\\AI Program\\AI",
+    "gpu": [
+      {
+        "index": "0",
+        "name": "NVIDIA GeForce RTX 2080 SUPER",
+        "mem_used_mib": 7266,
+        "mem_total_mib": 8192,
+        "util_pct": 5.0,
+        "power_w": 10.37
+      },
+      {
+        "index": "1",
+        "name": "NVIDIA GeForce GTX 1650",
+        "mem_used_mib": 2733,
+        "mem_total_mib": 4096,
+        "util_pct": 49.0,
+        "power_w": 25.4
+      }
+    ],
+    "torch": "2.7.1+cu126",
+    "transformers": "5.26.0"
+  },
+  "config": {
+    "limit": 20,
+    "seed": 0,
+    "workers": 6,
+    "max_tokens": 384,
+    "out": "showdown_iq2xxs_mbpp20"
+  },
+  "problems": [
+    {
+      "task_id": 381,
+      "passed": true,
+      "error": "",
+      "completion": "def index_on_inner_list(lst, index):\n    return sorted(lst, key=lambda x: x[index])",
+      "prompt_tokens": 451,
+      "completion_tokens": 23,
+      "elapsed_s": 12.66
+    },
+    {
+      "task_id": 430,
+      "passed": false,
+      "error": "Traceback (most recent call last):\n  File \"P:\\AI Program\\AI\\results\\tmp\\mbpp_2rwat736\\solution.py\", line 9, in <module>\n    assert parabola_directrix(5,3,2)==-198\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError",
+      "completion": "def parabola_directrix(a, b, c):\n    return -b * b / (4 * a) - c",
+      "prompt_tokens": 150,
+      "completion_tokens": 27,
+      "elapsed_s": 14.6
+    },
+    {
+      "task_id": 470,
+      "passed": true,
+      "error": "",
+      "completion": "def add_pairwise(t):\n    return tuple(t[i] + t[i + 1] for i in range(len(t) - 1))",
+      "prompt_tokens": 214,
+      "completion_tokens": 32,
+      "elapsed_s": 16.94
+    },
+    {
+      "task_id": 442,
+      "passed": true,
+      "error": "",
+      "completion": "def positive_count(arr):\n    positive = sum(1 for x in arr if x > 0)\n    return round(positive / len(arr), 2)",
+      "prompt_tokens": 234,
+      "completion_tokens": 36,
+      "elapsed_s": 18.93
+    },
+    {
+      "task_id": 37,
+      "passed": true,
+      "error": "",
+      "completion": "def sort_mixed_list(lst):\n    ints = sorted([x for x in lst if isinstance(x, int)])\n    strs = sorted([x for x in lst if isinstance(x, str)])\n    return ints + strs",
+      "prompt_tokens": 276,
+      "completion_tokens": 48,
+      "elapsed_s": 21.74
+    },
+    {
+      "task_id": 212,
+      "passed": true,
+      "error": "",
+      "completion": "```python\ndef fourth_Power_Sum(n):\n    return sum(i**4 for i in range(1, n+1))\n```",
+      "prompt_tokens": 146,
+      "completion_tokens": 32,
+      "elapsed_s": 11.6
+    },
+    {
+      "task_id": 242,
+      "passed": true,
+      "error": "",
+      "completion": "def count_charac(s):\n    return len(s)",
+      "prompt_tokens": 125,
+      "completion_tokens": 13,
+      "elapsed_s": 4.59
+    },
+    {
+      "task_id": 377,
+      "passed": true,
+      "error": "",
+      "completion": "def remove_Char(string, char):\n    result = \"\"\n    for c in string:\n        if c != char:\n            result += c\n    return result",
+      "prompt_tokens": 142,
+      "completion_tokens": 36,
+      "elapsed_s": 11.89
+    },
+    {
+      "task_id": 141,
+      "passed": true,
+      "error": "",
+      "completion": "def pancake_sort(arr):\n    result = arr[:]\n    n = len(result)\n    for i in range(n, 1, -1):\n        max_idx = result.index(max(result[:i]))\n        if max_idx != i - 1:\n            result = result[:max_idx + 1][::-1] + result[max_idx + 1:]\n            result = result[:i][::-1] + result[i:]\n    return result",
+      "prompt_tokens": 237,
+      "completion_tokens": 99,
+      "elapsed_s": 33.54
+    },
+    {
+      "task_id": 337,
+      "passed": true,
+      "error": "",
+      "completion": "```python\nimport re\n\ndef text_match_word(text):\n    pattern = r'\\w+\\.$'\n    if re.search(pattern, text):\n        return 'Found a match!'\n    else:\n        return 'Not matched!'\n```",
+      "prompt_tokens": 149,
+      "completion_tokens": 53,
+      "elapsed_s": 12.47
+    },
+    {
+      "task_id": 164,
+      "passed": true,
+      "error": "",
+      "completion": "def areEquivalent(m, n):\n    def sum_divisors(x):\n        return sum(i for i in range(1, x) if x % i == 0)\n    return sum_divisors(m) == sum_divisors(n)",
+      "prompt_tokens": 139,
+      "completion_tokens": 52,
+      "elapsed_s": 10.63
+    },
+    {
+      "task_id": 67,
+      "passed": false,
+      "error": "Traceback (most recent call last):\n  File \"P:\\AI Program\\AI\\results\\tmp\\mbpp_jm88s5h0\\solution.py\", line 18, in <module>\n    assert bell_number(2)==2\n           ^^^^^^^^^^^^^^^^^\nAssertionError",
+      "completion": "```python\ndef bell_number(n):\n    if n == 0:\n        return 1\n    row = [1]\n    for i in range(n):\n        new_row = [row[-1]]\n        for j in range(len(row) - 1):\n            new_row.append(row[j] + row[j + 1])\n        new_row.append(row[-1])\n        row = new_row\n    return row[0]\n```",
+      "prompt_tokens": 187,
+      "completion_tokens": 99,
+      "elapsed_s": 26.99
+    },
+    {
+      "task_id": 504,
+      "passed": true,
+      "error": "",
+      "completion": "def sum_Of_Series(n):\n    return (n * (n + 1) // 2) ** 2",
+      "prompt_tokens": 139,
+      "completion_tokens": 27,
+      "elapsed_s": 8.15
+    },
+    {
+      "task_id": 35,
+      "passed": true,
+      "error": "",
+      "completion": "def find_rect_num(n):\n    return n * (n + 1)",
+      "prompt_tokens": 132,
+      "completion_tokens": 18,
+      "elapsed_s": 4.98
+    },
+    {
+      "task_id": 378,
+      "passed": true,
+      "error": "",
+      "completion": "def move_first(lst):\n    return [lst[-1]] + lst[:-1]",
+      "prompt_tokens": 170,
+      "completion_tokens": 19,
+      "elapsed_s": 5.04
+    },
+    {
+      "task_id": 119,
+      "passed": false,
+      "error": "Traceback (most recent call last):\n  File \"P:\\AI Program\\AI\\results\\tmp\\mbpp_vuaqj5x3\\solution.py\", line 12, in <module>\n    assert search([1,1,2,2,3],5) == 3\n           ^^^^^^^^^^^^^^^^^^^^^\n  File \"P:\\AI Program\\AI\\results\\tmp\\mbpp_vuaqj5x3\\solution.py\", line 6, in search\n    if arr[i] != arr[i + 1]:\n                 ~~~^^^^^^^\nIndexError: list index out of range",
+      "completion": "def search(arr, n):\n    for i in range(0, n, 2):\n        if arr[i] != arr[i + 1]:\n            return arr[i]\n    return arr[n - 1]\n\n\nassert search([1,1,2,2,3],5) == 3\nassert search([1,1,3,3,4,4,5,5,7,7,8],11) == 8\nassert search([1,2,2,3,3,4,4],7) == 1",
+      "prompt_tokens": 176,
+      "completion_tokens": 123,
+      "elapsed_s": 30.45
+    },
+    {
+      "task_id": 322,
+      "passed": true,
+      "error": "",
+      "completion": "```python\ndef position_min(lst):\n    if not lst:\n        return []\n    min_val = min(lst)\n    return [i for i, val in enumerate(lst) if val == min_val]\n```",
+      "prompt_tokens": 218,
+      "completion_tokens": 48,
+      "elapsed_s": 12.73
+    },
+    {
+      "task_id": 28,
+      "passed": true,
+      "error": "",
+      "completion": "```python\nfrom math import comb\n\ndef binomial_Coeff(n, k):\n    return comb(n, k)\n```",
+      "prompt_tokens": 139,
+      "completion_tokens": 28,
+      "elapsed_s": 4.11
+    },
+    {
+      "task_id": 344,
+      "passed": false,
+      "error": "Traceback (most recent call last):\n  File \"P:\\AI Program\\AI\\results\\tmp\\mbpp_9mg1w1jz\\solution.py\", line 13, in <module>\n    assert count_Odd_Squares(5,100) == 8\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError",
+      "completion": "```python\ndef count_Odd_Squares(a, b):\n    count = 0\n    for i in range(a, b + 1):\n        if i * i % 2 != 0:\n            count += 1\n    return count\n```",
+      "prompt_tokens": 150,
+      "completion_tokens": 58,
+      "elapsed_s": 11.64
+    },
+    {
+      "task_id": 129,
+      "passed": true,
+      "error": "",
+      "completion": "def magic_square_test(matrix):\n    n = len(matrix)\n    # Check all rows\n    for row in matrix:\n        if sum(row) != sum(matrix[0]):\n            return False\n    # Check all columns\n    for col in range(n):\n        if sum(matrix[row][col] for row in range(n)) != sum(matrix[0]):\n            return False\n    # Check main diagonal\n    if sum(matrix[i][i] for i in range(n)) != sum(matrix[0]):\n        return False\n    # Check anti-diagonal\n    if sum(matrix[i][n - 1 - i] for i in range(n)) != sum(matrix[0]):\n        return False\n    return True",
+      "prompt_tokens": 223,
+      "completion_tokens": 154,
+      "elapsed_s": 25.7
+    }
+  ],
+  "summary": {
+    "total": 20,
+    "passed": 16,
+    "pass@1": 0.8,
+    "elapsed_s": 52.0,
+    "prompt_style": "zero-shot with visible tests, temp=0",
+    "dataset": "google-research-datasets/mbpp (CC-BY-4.0, eval only)",
+    "subset_seed": 0
+  },
+  "name": "showdown_iq2xxs_mbpp20",
+  "finished_at": "2026-12-20 14:23:00"
+}

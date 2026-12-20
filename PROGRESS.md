@@ -226,6 +226,22 @@
   - システムRAM peak 15.64〜16.32GB（16GB機のページキャッシュ依存）。6GB RAM制約では未再現。
   詳細は `docs/16_QWEN4_100K_SPEED.md`。
 
+### フルHumanEval＋有名ベンチ（IQ1_S / IQ2_XXS / Q2_K_XL, 2026-12-20）
+
+- フルHumanEval 164問（先頭30問＋残り134問を`--start 30`で統合、zero-shot/temp0/max_tokens384、
+  ctx16384, cache3840, no-mmproj, parallel6/trim7GB）:
+  - **IQ2_XXS: 147/164 = 89.6%**（先頭28/30、残り119/134、614.8s）
+  - **IQ1_S: 144/164 = 87.8%**（先頭29/30、残り115/134、360.9s）
+  - **Q2_K_XL: 135/164 = 82.3%**（先頭29/30、残り106/134、2341.6s）
+  - Q2は失敗29問中17問がmax_tokens=384上限到達（長文化・停止失敗）。フルでは30問サブセットの順位が反転。
+- 追加有名ベンチ（固定サブセット、同一ベンチ設定）:
+  - **MMLU 114問**（57科目×2問、文法強制1文字回答）: IQ2_XXS 95/114 (83.3%) > Q2_K_XL 86/114 (75.4%) > IQ1_S 80/114 (70.2%)
+  - **MBPP 20問**（seed0）: IQ2_XXS 16/20 (80%) > IQ1_S 14/20 (70%) = Q2_K_XL 14/20 (70%)
+  - **GSM8K 10問**（先頭10問、max_tokens512）: 3モデルとも 10/10 (100%・天井)
+  - 判別できた3ベンチ（HumanEval/MMLU/MBPP）で **IQ2_XXSが3冠**。
+- 新規ハーネス: `src/hikari/bench/mmlu.py`（文法 A/B/C/D）、`humaneval.py --start`。
+- 詳細: `docs/26_QWEN4_FULL_BENCHMARKS.md`。
+
 ### Q2_K_XL vs IQ2_XXS vs IQ1_S 対決（点数・速度・VRAM/RAM, 2026-12-20）
 
 - HumanEval先頭30問（zero-shot, temp0, max_tokens384, 同一Unslothエンジン/ハーネス、

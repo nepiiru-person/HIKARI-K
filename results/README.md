@@ -41,7 +41,11 @@
 | `memory_qwen4_iq2xxs_unsloth_mtp_trim5g_2k.json` | 内蔵MTP(n-max2)短文: acceptance 43.7%、decode 22.1 tok/s（通常より低下）、VRAM 7795MiB |
 | `memory_qwen4_iq2xxs_unsloth_vision_cache2048_trim5g_full150k.json` | **画像入力+150k満杯**: `docs/gui.png`添付、152,376 tokens、prefill 847.73 / decode **19.68 tok/s**、VRAM 7543MiB、RSS peak 6.29GB、MoE hit 74.3% |
 | `memory_qwen4_iq2xxs_unsloth_vision_cache2816_short_2k.json` | Vision短文（image 1,608 tokens, cache2816+mmproj）: VRAM peak 7931MiB（ほぼ満杯）、decode 22.06 |
-| `showdown_iq2xxs_humaneval30.json` / `showdown_q2xl_humaneval30.json` / `showdown_iq1s_humaneval30.json` | Q1/IQ2/Q2 HumanEval先頭30問: IQ1_S 29/30 (96.7点, 122.8s) = Q2 29/30 (96.7点, 414.6s) > IQ2 28/30 (93.3点, 194.8s) |
+| `showdown_iq1s_humaneval30.json` / `showdown_q2xl_humaneval30.json` / `showdown_iq2xxs_humaneval30.json` | Q1/IQ2/Q2 HumanEval先頭30問: IQ1_S 29/30 (96.7点, 122.8s) = Q2 29/30 (96.7点, 414.6s) > IQ2 28/30 (93.3点, 194.8s) |
+| `showdown_*_humaneval164.json` | **フルHumanEval 164問**: IQ2_XXS 147/164 (89.6%) > IQ1_S 144/164 (87.8%) > Q2_K_XL 135/164 (82.3%)。Q2は17問がmax_tokens上限 |
+| `showdown_*_mmlu114.json` | MMLU 114問（57科目×2、文法強制1文字）: IQ2_XXS 95/114 (83.3%) > Q2_K_XL 86/114 (75.4%) > IQ1_S 80/114 (70.2%) |
+| `showdown_*_mbpp20.json` | MBPP 20問（seed0）: IQ2_XXS 16/20 (80%) > IQ1_S 14/20 (70%) = Q2_K_XL 14/20 (70%) |
+| `showdown_*_gsm8k10.json` | GSM8K 10問（先頭10、max_tokens512）: 3モデルとも 10/10 (100%) |
 | `memory_qwen4_q2xl_unsloth_compact_cache2816_trim5g_full150k_busyenv.json` | Q2_K_XL テキスト150k（混雑環境 before 10.85GB）: prefill 609.87 / decode 10.29 tok/s、VRAM 7439MiB、RSS raw peak 5008MB |
 | `memory_qwen4_q2xl_unsloth_vision_cache2048_trim5g_full150k_busyenv.json` | Q2_K_XL 画像+150k（混雑環境 before 10.65GB）: prefill 578.19 / decode 6.32 tok/s、VRAM 7847MiB、RSS raw peak 5031MB |
 | `memory_qwen4_iq1s_unsloth_compact_trim5g_full150k.json` | IQ1_S テキスト150k（クリーン before 7.48GB, cache2048）: prefill 1229.48 / decode 39.81 tok/s、VRAM 6159MiB、RSS peak 6597.8MB |

@@ -1,0 +1,229 @@
+{
+  "env": {
+    "time": "2026-12-20 14:21:40",
+    "platform": "Windows-10-10.0.19045-SP0",
+    "python": "3.12.15",
+    "cpu_count": 8,
+    "cwd": "P:\\AI Program\\AI",
+    "gpu": [
+      {
+        "index": "0",
+        "name": "NVIDIA GeForce RTX 2080 SUPER",
+        "mem_used_mib": 7118,
+        "mem_total_mib": 8192,
+        "util_pct": 8.0,
+        "power_w": 9.73
+      },
+      {
+        "index": "1",
+        "name": "NVIDIA GeForce GTX 1650",
+        "mem_used_mib": 2662,
+        "mem_total_mib": 4096,
+        "util_pct": 52.0,
+        "power_w": 25.62
+      }
+    ],
+    "torch": "2.7.1+cu126",
+    "transformers": "5.26.0"
+  },
+  "config": {
+    "limit": 20,
+    "seed": 0,
+    "workers": 6,
+    "max_tokens": 384,
+    "out": "showdown_iq1s_mbpp20"
+  },
+  "problems": [
+    {
+      "task_id": 381,
+      "passed": true,
+      "error": "",
+      "completion": "```python\ndef index_on_inner_list(lst, index):\n    return sorted(lst, key=lambda x: x[index])\n```",
+      "prompt_tokens": 451,
+      "completion_tokens": 28,
+      "elapsed_s": 8.29
+    },
+    {
+      "task_id": 442,
+      "passed": false,
+      "error": "Traceback (most recent call last):\n  File \"P:\\AI Program\\AI\\results\\tmp\\mbpp_tyxaneb_\\solution.py\", line 10, in <module>\n    assert positive_count([0, 1, 2, -1, -5, 6, 0, -3, -2, 3, 4, 6, 8])==0.54\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError",
+      "completion": "```python\ndef positive_count(arr):\n    positive = sum(1 for x in arr if x > 0)\n    return positive / len(arr)\n```",
+      "prompt_tokens": 234,
+      "completion_tokens": 36,
+      "elapsed_s": 9.31
+    },
+    {
+      "task_id": 470,
+      "passed": true,
+      "error": "",
+      "completion": "```python\ndef add_pairwise(t):\n    return tuple(t[i] + t[i+1] for i in range(len(t) - 1))\n```",
+      "prompt_tokens": 214,
+      "completion_tokens": 36,
+      "elapsed_s": 9.32
+    },
+    {
+      "task_id": 37,
+      "passed": true,
+      "error": "",
+      "completion": "```python\ndef sort_mixed_list(lst):\n    def sort_key(item):\n        if isinstance(item, int):\n            return (0, item)\n        else:\n            return (1, item)\n    return sorted(lst, key=sort_key)\n```",
+      "prompt_tokens": 276,
+      "completion_tokens": 59,
+      "elapsed_s": 10.87
+    },
+    {
+      "task_id": 212,
+      "passed": true,
+      "error": "",
+      "completion": "```python\ndef fourth_Power_Sum(n):\n    return sum(i**4 for i in range(1, n+1))\n```",
+      "prompt_tokens": 146,
+      "completion_tokens": 32,
+      "elapsed_s": 3.3
+    },
+    {
+      "task_id": 377,
+      "passed": true,
+      "error": "",
+      "completion": "def remove_Char(string, char):\n    return ''.join(c for c in string if c != char)",
+      "prompt_tokens": 142,
+      "completion_tokens": 23,
+      "elapsed_s": 2.27
+    },
+    {
+      "task_id": 242,
+      "passed": true,
+      "error": "",
+      "completion": "```python\ndef count_charac(s):\n    return len(s)\n```",
+      "prompt_tokens": 125,
+      "completion_tokens": 18,
+      "elapsed_s": 1.68
+    },
+    {
+      "task_id": 141,
+      "passed": true,
+      "error": "",
+      "completion": "```python\ndef pancake_sort(arr):\n    if not arr:\n        return arr\n    arr = arr.copy()\n    n = len(arr)\n    for i in range(n - 1, -1, -1):\n        max_idx = arr.index(max(arr[:i + 1]))\n        if max_idx != i:\n            arr[:max_idx + 1] = arr[:max_idx + 1][::-1]\n            arr[:i + 1] = arr[:i + 1][::-1]\n    return arr\n```",
+      "prompt_tokens": 237,
+      "completion_tokens": 122,
+      "elapsed_s": 15.43
+    },
+    {
+      "task_id": 337,
+      "passed": true,
+      "error": "",
+      "completion": "```python\nimport re\n\ndef text_match_word(text):\n    patterns = r'\\b\\w+\\b[.]?$'\n    if re.search(patterns, text):\n        return 'Found a match!'\n    else:\n        return 'Not matched!'\n```",
+      "prompt_tokens": 149,
+      "completion_tokens": 59,
+      "elapsed_s": 3.87
+    },
+    {
+      "task_id": 119,
+      "passed": true,
+      "error": "",
+      "completion": "```python\ndef search(arr, n):\n    for i in range(n):\n        if i == 0 or arr[i] != arr[i - 1]:\n            if i == n - 1 or arr[i] != arr[i + 1]:\n                return arr[i]\n    return -1\n```",
+      "prompt_tokens": 176,
+      "completion_tokens": 69,
+      "elapsed_s": 5.7
+    },
+    {
+      "task_id": 504,
+      "passed": true,
+      "error": "",
+      "completion": "```python\ndef sum_Of_Series(n):\n    return sum(i**3 for i in range(1, n+1))\n```",
+      "prompt_tokens": 139,
+      "completion_tokens": 31,
+      "elapsed_s": 2.63
+    },
+    {
+      "task_id": 322,
+      "passed": true,
+      "error": "",
+      "completion": "```python\ndef position_min(lst):\n    if not lst:\n        return []\n    min_val = min(lst)\n    return [i for i, val in enumerate(lst) if val == min_val]\n```",
+      "prompt_tokens": 218,
+      "completion_tokens": 48,
+      "elapsed_s": 2.92
+    },
+    {
+      "task_id": 164,
+      "passed": false,
+      "error": "Traceback (most recent call last):\n  File \"P:\\AI Program\\AI\\results\\tmp\\mbpp_b2y70q5u\\solution.py\", line 17, in <module>\n    assert areEquivalent(23,47) == True\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError",
+      "completion": "```python\ndef areEquivalent(a, b):\n    def sum_of_divisors(n):\n        total = 0\n        for i in range(1, n + 1):\n            if n % i == 0:\n                total += i\n        return total\n    return sum_of_divisors(a) == sum_of_divisors(b)\n```",
+      "prompt_tokens": 139,
+      "completion_tokens": 77,
+      "elapsed_s": 5.47
+    },
+    {
+      "task_id": 67,
+      "passed": false,
+      "error": "Traceback (most recent call last):\n  File \"P:\\AI Program\\AI\\results\\tmp\\mbpp_cblpsj5z\\solution.py\", line 20, in <module>\n    assert bell_number(2)==2\n           ^^^^^^^^^^^^^^^^^\nAssertionError",
+      "completion": "```python\ndef bell_number(n):\n    if n == 0:\n        return 1\n    if n == 1:\n        return 1\n    # Build the triangle of partial Bell numbers\n    B = [[0] * (n + 1) for _ in range(n + 1)]\n    B[0][0] = 1\n    for i in range(1, n + 1):\n        B[i][0] = B[i - 1][i - 1]\n        for j in range(1, i + 1):\n            B[i][j] = B[i - 1][j - 1] + j * B[i - 1][j]\n    return B[n][n]\n```",
+      "prompt_tokens": 187,
+      "completion_tokens": 166,
+      "elapsed_s": 12.22
+    },
+    {
+      "task_id": 378,
+      "passed": true,
+      "error": "",
+      "completion": "```python\ndef move_first(lst):\n    return lst[-1:] + lst[:-1]\n```",
+      "prompt_tokens": 170,
+      "completion_tokens": 23,
+      "elapsed_s": 1.88
+    },
+    {
+      "task_id": 28,
+      "passed": true,
+      "error": "",
+      "completion": "```python\nfrom math import comb\n\ndef binomial_Coeff(n, k):\n    return comb(n, k)\n```",
+      "prompt_tokens": 139,
+      "completion_tokens": 28,
+      "elapsed_s": 1.73
+    },
+    {
+      "task_id": 344,
+      "passed": false,
+      "error": "Traceback (most recent call last):\n  File \"P:\\AI Program\\AI\\results\\tmp\\mbpp_oqew4sy7\\solution.py\", line 15, in <module>\n    assert count_Odd_Squares(5,100) == 8\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError",
+      "completion": "```python\ndef count_Odd_Squares(start, end):\n    count = 0\n    for i in range(start, end + 1):\n        if i ** 0.5 == int(i ** 0.5):\n            root = int(i ** 0.5)\n            if root % 2 == 1:\n                count += 1\n    return count\n```",
+      "prompt_tokens": 150,
+      "completion_tokens": 86,
+      "elapsed_s": 5.75
+    },
+    {
+      "task_id": 35,
+      "passed": false,
+      "error": "Traceback (most recent call last):\n  File \"P:\\AI Program\\AI\\results\\tmp\\mbpp_xxan85r_\\solution.py\", line 10, in <module>\n    assert find_rect_num(5) == 30\n           ^^^^^^^^^^^^^^^^^^^^^^\nAssertionError",
+      "completion": "```python\ndef find_rect_num(n):\n    return n * (n + 1) * (n + 2) // 6\n\nassert find_rect_num(4) == 20\nassert find_rect_num(5) == 30\nassert find_rect_num(6) == 42\n```",
+      "prompt_tokens": 132,
+      "completion_tokens": 69,
+      "elapsed_s": 4.59
+    },
+    {
+      "task_id": 129,
+      "passed": true,
+      "error": "",
+      "completion": "```python\ndef magic_square_test(matrix):\n    n = len(matrix)\n    if n == 0:\n        return False\n\n    # Check all rows\n    for row in matrix:\n        if len(row) != n:\n            return False\n        if sum(row) != sum(matrix[0]):\n            return False\n\n    # Check all columns\n    for col in range(n):\n        if sum(matrix[row][col] for row in range(n)) != sum(matrix[0]):\n            return False\n\n    # Check main diagonal\n    if sum(matrix[i][i] for i in range(n)) != sum(matrix[0]):\n        return False\n\n    # Check anti-diagonal\n    if sum(matrix[i][n - 1 - i] for i in range(n)) != sum(matrix[0]):\n        return False\n\n    return True\n```",
+      "prompt_tokens": 223,
+      "completion_tokens": 184,
+      "elapsed_s": 11.17
+    },
+    {
+      "task_id": 430,
+      "passed": false,
+      "error": "File \"P:\\AI Program\\AI\\results\\tmp\\mbpp_osihuwpp\\solution.py\", line 4\n    We need to find the directrix of a parabola given by the equation ax\\xb2 + bx + c = y.\nIndentationError: unexpected indent",
+      "completion": "We need to find the directrix of a parabola given by the equation ax² + bx + c = y.\n\nThe standard form of a parabola is y = ax² + bx + c.\n\nThe vertex is at x = -b/(2a), y = c - b²/(4a).\n\nThe focus is at (h, k + 1/(4a)) and the directrix is y = k - 1/(4a).\n\nLet me verify with the test cases:\n\nFor (5,3,2): a=5, b=3, c=2\n- Vertex x = -3/10, y = 2 - 9/20 = 31/20\n- Directrix y = 31/20 - 1/20 = 30/20 = 3/2... that doesn't match -198.\n\nLet me reconsider. Maybe the equation is ax² + by + c = 0 or something else.\n\nLet me try: the parabola is y = ax² + bx + c, and the directrix formula might be different.\n\nActually, let me try a different interpretation. Maybe the function takes a, b, c where the parabola is y = ax² + bx + c, and the directrix is y = c - b²/(4a) - 1/(4a)... no.\n\nLet me try: directrix = -b²/(4a) + c - 1/(4a)\n\nFor (5,3,2): -9/20 + 2 - 1/20 = -10/20 + 2 = -1/2 + 2 = 3/2. Not -198.\n\nLet me try another formula. Maybe",
+      "prompt_tokens": 150,
+      "completion_tokens": 384,
+      "elapsed_s": 26.04
+    }
+  ],
+  "summary": {
+    "total": 20,
+    "passed": 14,
+    "pass@1": 0.7,
+    "elapsed_s": 26.0,
+    "prompt_style": "zero-shot with visible tests, temp=0",
+    "dataset": "google-research-datasets/mbpp (CC-BY-4.0, eval only)",
+    "subset_seed": 0
+  },
+  "name": "showdown_iq1s_mbpp20",
+  "finished_at": "2026-12-20 14:21:57"
+}

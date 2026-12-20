@@ -1,0 +1,403 @@
+#!/usr/bin/env python3
+"""HIKARI-K: Looped-Qwen4 (Jason Titus v2.2) native Windows launcher.
+
+Runs the Unsloth b13171 mix engine + Looped-Qwen4 loop patch as a native
+Windows llama-server (no WSL VM memory overhead), with the measured
+compact-indexer / QSA / MoE-cache settings and an optional RSS trim watchdog.
+
+Examples:
+  .venv\\Scripts\\python.exe scripts\\qwen4_loop.py start --profile iq2 --loop 3
+  .venv\\Scripts\\python.exe scripts\\qwen4_loop.py status
+  .venv\\Scripts\\python.exe scripts\\qwen4_loop.py smoke --max-tokens 64
+  .venv\\Scripts\\python.exe scripts\\qwen4_loop.py logs -n 60
+  .venv\\Scripts\\python.exe scripts\\qwen4_loop.py stop
+"""
+from __future__ import annotations
+
+import argparse
+import ctypes
+import json
+import os
+import subprocess
+import sys
+import time
+import urllib.request
+from dataclasses import dataclass
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+LOGS_DIR = ROOT / "logs"
+PID_FILE = LOGS_DIR / "qwen4_loop.pid"
+TRIM_PID_FILE = LOGS_DIR / "qwen4_loop_trim.pid"
+OUT_LOG = LOGS_DIR / "qwen4_loop.out.log"
+ERR_LOG = LOGS_DIR / "qwen4_loop.err.log"
+SERVER = Path(os.environ.get("HIKARI_QWEN4_LOOP_SERVER", str(ROOT / "vendor" / "llama-qwen4-loop" / "llama-server.exe")))
+LOOP_FILE = ROOT / "vendor" / "looped-qwen4" / "looped-qwen4-loop.gguf"
+QWEN4_DIR = ROOT / "models" / "qwen4-35b-a3b"
+ENGRAM = QWEN4_DIR / "engram" / "Qwen4-35B-A3B-engram-IQ4_NL.gguf"
+MMPROJ = QWEN4_DIR / "mmproj" / "mmproj-F16.gguf"
+CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+
+
+@dataclass(frozen=True)
+class LoopProfile:
+    name: str
+    quant: str
+    model: Path
+    cache_mib_text: int
+    cache_mib_vision: int
+    loop: int = 3
+    ctx: int = 163840
+
+
+PROFILES: dict[str, LoopProfile] = {
+    "iq2": LoopProfile(
+        name="iq2",
+        quant="UD-IQ2_XXS",
+        model=QWEN4_DIR / "UD-IQ2_XXS" / "Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf",
+        cache_mib_text=2048,
+        cache_mib_vision=2048,
+    ),
+    "iq1": LoopProfile(
+        name="iq1",
+        quant="UD-IQ1_S",
+        model=QWEN4_DIR / "UD-IQ1_S" / "Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf",
+        cache_mib_text=2048,
+        cache_mib_vision=2048,
+    ),
+}
+
+
+def http_health(port: int, timeout: float = 2.0) -> bool:
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/health", timeout=timeout) as r:
+            return r.status == 200
+    except Exception:
+        return False
+
+
+def http_json(url: str, payload: dict | None = None, timeout: float = 1800.0) -> dict:
+    data = json.dumps(payload).encode("utf-8") if payload is not None else None
+    req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json"} if data else {})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return json.loads(r.read().decode("utf-8"))
+
+
+def read_pid(path: Path) -> int | None:
+    try:
+        return int(path.read_text(encoding="ascii").strip().split()[0])
+    except Exception:
+        return None
+
+
+def pid_alive(pid: int | None, name_contains: str = "") -> bool:
+    if not pid:
+        return False
+    try:
+        import psutil  # type: ignore
+        if not psutil.pid_exists(pid):
+            return False
+        p = psutil.Process(pid)
+        if p.status() == psutil.STATUS_ZOMBIE:
+            return False
+        return name_contains.lower() in p.name().lower() if name_contains else True
+    except Exception:
+        return False
+
+
+def kill_pid(pid: int | None) -> None:
+    if not pid:
+        return
+    subprocess.run(["taskkill", "/T", "/F", "/PID", str(pid)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+
+
+def server_args(profile: LoopProfile, args) -> list[str]:
+    loop = args.loop or profile.loop
+    if args.cache_mib is not None:
+        cache_mib = args.cache_mib
+    else:
+        cache_mib = profile.cache_mib_vision if args.mmproj else profile.cache_mib_text
+    cmd = [
+        str(SERVER), "-m", str(profile.model),
+        "--host", "127.0.0.1", "--port", str(args.port),
+        "--ctx-size", str(args.ctx), "-ngl", "99", "--device", "CUDA0",
+        "--load-mode", "mmap",
+        "--flash-attn", "on", "--cache-type-k", args.kv, "--cache-type-v", args.kv,
+        "--batch-size", str(args.batch), "--ubatch-size", str(args.ubatch),
+        "--threads", str(args.threads), "--parallel", "1",
+        "--ctx-checkpoints", "0", "--cache-ram", "0",
+        "--jinja", "--metrics", "--no-webui",
+        "--ple", str(ENGRAM),
+        "--cpu-moe", "--lazy-mode", "on", "-ot", "per_layer_token_embd=CPU",
+        "--fit", "off", "--moe-cache-mib", str(cache_mib),
+    ]
+    if mmproj := (args.mmproj or args.mmproj_path):
+        if mmproj is True:
+            cmd += ["--mmproj", str(MMPROJ)]
+        else:
+            cmd += ["--mmproj", str(mmproj)]
+    if loop > 1:
+        cmd += ["--loop-file", str(LOOP_FILE), "--loop", str(loop), "--loop-cd", str(args.loop_cd)]
+    else:
+        cmd += ["--loop", "1"]
+    cmd += list(args.extra)
+    return cmd
+
+
+def spawn_trim_watchdog(server_pid: int, above_mb: float, interval: float) -> int | None:
+    if above_mb <= 0:
+        return None
+    log = open(LOGS_DIR / "qwen4_loop_trim.log", "a", encoding="utf-8")
+    cmd = [
+        sys.executable, str(Path(__file__).resolve()),
+        "_trim", "--pid", str(server_pid), "--above-mb", str(above_mb), "--interval", str(interval),
+    ]
+    p = subprocess.Popen(cmd, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT, creationflags=CREATE_NO_WINDOW)
+    TRIM_PID_FILE.write_text(str(p.pid), encoding="ascii")
+    return p.pid
+
+
+def cmd_start(args) -> int:
+    if os.name != "nt":
+        print("qwen4_loop.py start is Windows-only (use the native Windows llama-server.exe)", file=sys.stderr)
+        return 2
+    p = PROFILES[args.profile]
+    required = [SERVER, p.model, ENGRAM]
+    if (args.loop or p.loop) > 1:
+        required.append(LOOP_FILE)
+    if args.mmproj or args.mmproj_path:
+        required.append(MMPROJ if args.mmproj else Path(args.mmproj_path))
+    missing = [str(x) for x in required if not x.exists()]
+    if missing:
+        print("missing files:\n  " + "\n  ".join(missing), file=sys.stderr)
+        print("run scripts\\build_qwen4_loop.ps1 to build the loop engine", file=sys.stderr)
+        return 2
+    if http_health(args.port):
+        print(f"port {args.port} already has a healthy server", file=sys.stderr)
+        return 1
+    old = read_pid(PID_FILE)
+    if pid_alive(old, "llama-server"):
+        print(f"llama-server already running (pid {old}); stop it first", file=sys.stderr)
+        return 1
+    old_trim = read_pid(TRIM_PID_FILE)
+    if pid_alive(old_trim):
+        kill_pid(old_trim)
+
+    LOGS_DIR.mkdir(exist_ok=True)
+    env = {
+        **os.environ,
+        "LLAMA_QSA_COMPACT_INDEXER": "1",
+        "CUDA_DEVICE_ORDER": "PCI_BUS_ID",
+        "CUDA_VISIBLE_DEVICES": "0",
+    }
+    for item in args.env:
+        k, sep, v = item.partition("=")
+        if not sep:
+            print(f"bad --env {item!r}; expected KEY=VALUE", file=sys.stderr)
+            return 2
+        env[k] = v
+    cmd = server_args(p, args)
+    out_f = open(OUT_LOG, "w", encoding="utf-8")
+    err_f = open(ERR_LOG, "w", encoding="utf-8")
+    proc = subprocess.Popen(cmd, cwd=ROOT, env=env, stdout=out_f, stderr=err_f, creationflags=CREATE_NO_WINDOW)
+    PID_FILE.write_text(str(proc.pid), encoding="ascii")
+    trim_pid = spawn_trim_watchdog(proc.pid, args.trim_above_mb, args.trim_interval)
+    print(f"starting {p.quant} loop={args.loop or p.loop} ctx={args.ctx} cache={args.cache_mib or (p.cache_mib_vision if args.mmproj else p.cache_mib_text)}MiB "
+          f"pid={proc.pid} trim_pid={trim_pid} port={args.port} ...", flush=True)
+    deadline = time.time() + args.wait
+    while time.time() < deadline:
+        if http_health(args.port):
+            print(f"ready: http://127.0.0.1:{args.port}/v1  (pid {proc.pid})")
+            return 0
+        if proc.poll() is not None:
+            tail = ERR_LOG.read_text(encoding="utf-8", errors="replace")[-4000:]
+            print(f"server exited early (code {proc.returncode}):\n{tail}", file=sys.stderr)
+            return 1
+        time.sleep(1.0)
+    tail = ERR_LOG.read_text(encoding="utf-8", errors="replace")[-2000:]
+    print(f"timeout after {args.wait}s waiting for http://127.0.0.1:{args.port}/health\n{tail}", file=sys.stderr)
+    return 1
+
+
+def cmd_stop(args) -> int:
+    trim_pid = read_pid(TRIM_PID_FILE)
+    if pid_alive(trim_pid):
+        kill_pid(trim_pid)
+    try:
+        TRIM_PID_FILE.unlink()
+    except FileNotFoundError:
+        pass
+    pid = read_pid(PID_FILE)
+    if pid and pid_alive(pid, "llama-server"):
+        kill_pid(pid)
+        print(f"stopped llama-server pid {pid}")
+    elif pid:
+        print(f"stale pid file removed (pid {pid})")
+    else:
+        print("not running")
+    try:
+        PID_FILE.unlink()
+    except FileNotFoundError:
+        pass
+    return 0
+
+
+def cmd_status(args) -> int:
+    pid = read_pid(PID_FILE)
+    alive = pid_alive(pid, "llama-server")
+    healthy = http_health(args.port)
+    props = http_json(f"http://127.0.0.1:{args.port}/props", timeout=3) if healthy else {}
+    info: dict = {
+        "port": args.port,
+        "server": str(SERVER),
+        "pid": pid,
+        "alive": alive,
+        "health": healthy,
+        "trim_pid": read_pid(TRIM_PID_FILE),
+        "props": props,
+    }
+    try:
+        import psutil  # type: ignore
+        if alive and pid:
+            pr = psutil.Process(pid)
+            mi = pr.memory_info()
+            info["server_rss_mb"] = round(mi.rss / 1e6, 1)
+            info["server_private_mb"] = round(getattr(mi, "private", mi.rss) / 1e6, 1)
+        vm = psutil.virtual_memory()
+        info["host_ram_used_gb"] = round(vm.used / 1e9, 2)
+        info["host_ram_available_gb"] = round(vm.available / 1e9, 2)
+    except Exception:
+        pass
+    try:
+        out = subprocess.run(
+            ["nvidia-smi", "--query-gpu=index,memory.used,memory.total", "--format=csv,noheader,nounits"],
+            capture_output=True, text=True, timeout=10,
+        ).stdout.strip().splitlines()
+        info["vram"] = [
+            {"index": int(x.split(",")[0]), "used_mib": int(x.split(",")[1]), "total_mib": int(x.split(",")[2])}
+            for x in out if len(x.split(",")) == 3
+        ]
+    except Exception:
+        pass
+    print(json.dumps(info, ensure_ascii=False, indent=2))
+    return 0 if healthy else 1
+
+
+def cmd_smoke(args) -> int:
+    payload = {
+        "model": "qwen4-loop",
+        "messages": [{"role": "user", "content": args.prompt}],
+        "max_tokens": args.max_tokens,
+        "temperature": 0.0,
+        "stream": False,
+        "chat_template_kwargs": {"enable_thinking": False},
+    }
+    t0 = time.time()
+    data = http_json(f"http://127.0.0.1:{args.port}/v1/chat/completions", payload, timeout=args.timeout)
+    elapsed = time.time() - t0
+    content = ((data.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
+    out = {
+        "elapsed_s": round(elapsed, 2),
+        "usage": data.get("usage"),
+        "timings": data.get("timings"),
+        "response_preview": content[:500],
+    }
+    print(json.dumps(out, ensure_ascii=False, indent=2))
+    return 0
+
+
+def cmd_logs(args) -> int:
+    path = OUT_LOG if args.out else ERR_LOG
+    if not path.exists():
+        print(f"no log: {path}", file=sys.stderr)
+        return 1
+    lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    print("\n".join(lines[-args.lines:]))
+    return 0
+
+
+def cmd_trim(args) -> int:
+    if os.name != "nt":
+        return 2
+    try:
+        import psutil  # type: ignore
+    except Exception:
+        return 1
+    psapi = ctypes.windll.psapi
+    psapi.EmptyWorkingSet.argtypes = [ctypes.c_void_p]
+    k32 = ctypes.windll.kernel32
+    k32.OpenProcess.restype = ctypes.c_void_p
+    handle = k32.OpenProcess(0x1F0FFF, False, args.pid)
+    if not handle:
+        return 1
+    try:
+        while True:
+            try:
+                pr = psutil.Process(args.pid)
+                if not pr.is_running() or pr.status() == psutil.STATUS_ZOMBIE:
+                    break
+                if pr.memory_info().rss / 1e6 > args.above_mb:
+                    psapi.EmptyWorkingSet(handle)
+            except Exception:
+                break
+            time.sleep(max(0.05, args.interval))
+    finally:
+        k32.CloseHandle(handle)
+    return 0
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    st = sub.add_parser("start", help="start the native Windows loop server")
+    st.add_argument("--profile", choices=sorted(PROFILES), default="iq2")
+    st.add_argument("--loop", type=int, choices=(1, 2, 3), default=0, help="loop passes (default: profile, 3)")
+    st.add_argument("--ctx", type=int, default=163840)
+    st.add_argument("--cache-mib", type=int, default=None)
+    st.add_argument("--port", type=int, default=8765)
+    st.add_argument("--kv", default="q4_0")
+    st.add_argument("--threads", type=int, default=4)
+    st.add_argument("--batch", type=int, default=4096)
+    st.add_argument("--ubatch", type=int, default=4096)
+    st.add_argument("--loop-cd", default="0")
+    st.add_argument("--mmproj", action="store_true", help="enable the vision projector")
+    st.add_argument("--mmproj-path", default="")
+    st.add_argument("--trim-above-mb", type=float, default=5000.0, help="0 disables the RSS watchdog")
+    st.add_argument("--trim-interval", type=float, default=0.25)
+    st.add_argument("--env", action="append", default=[])
+    st.add_argument("--extra", action="append", default=[])
+    st.add_argument("--wait", type=float, default=300)
+    st.set_defaults(func=cmd_start)
+
+    sp = sub.add_parser("stop", help="stop the loop server and trim watchdog")
+    sp.set_defaults(func=cmd_stop)
+
+    ss = sub.add_parser("status", help="show health, pid, RSS, VRAM")
+    ss.add_argument("--port", type=int, default=8765)
+    ss.set_defaults(func=cmd_status)
+
+    sm = sub.add_parser("smoke", help="send a short OpenAI-compatible request")
+    sm.add_argument("--port", type=int, default=8765)
+    sm.add_argument("--prompt", default="Write a detailed 100-word paragraph about the ocean.")
+    sm.add_argument("--max-tokens", type=int, default=64)
+    sm.add_argument("--timeout", type=float, default=1800)
+    sm.set_defaults(func=cmd_smoke)
+
+    lg = sub.add_parser("logs", help="tail server logs (stderr by default)")
+    lg.add_argument("-n", "--lines", type=int, default=60)
+    lg.add_argument("--out", action="store_true", help="show stdout log instead of stderr log")
+    lg.set_defaults(func=cmd_logs)
+
+    tr = sub.add_parser("_trim", help=argparse.SUPPRESS)
+    tr.add_argument("--pid", type=int, required=True)
+    tr.add_argument("--above-mb", type=float, required=True)
+    tr.add_argument("--interval", type=float, default=0.25)
+    tr.set_defaults(func=cmd_trim)
+
+    args = ap.parse_args()
+    return args.func(args)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

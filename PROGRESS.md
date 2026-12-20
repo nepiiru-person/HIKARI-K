@@ -311,6 +311,47 @@
   ロード時ウォーム量が減り速度低下（before used 11GBでtrim5G runが15.72 tok/sになった例）。
 - 詳細: `docs/24_QWEN4_UNSLOTH_150K_20TPS.md`、JSON: `results/memory_qwen4_*_unsloth_*.json`。
 
+### Looped-Qwen4 ネイティブWindowsアーキテクチャ（loop3 150kでIQ2 15+/IQ1 20+達成, 2026-12-20）
+
+- **バックアップ**: ZIP `backups/hikari-pre-loop-arch-20261220-151709.zip`、Gitタグ
+  `backup/pre-loop-arch-20261220`（`209f887`、push済み）。
+- **ネイティブエンジン**: ggml-org/llama.cpp `b13171` (`88405c1`) + Unsloth mix
+  `b13171-mix-ed41b12`（232ピン、SETHASH `ed41b12`）+ Looped-Qwen4 loop patch + 統合修正2点。
+  `patches/qwen4-mix-ed41b12-loop.patch`（5.4MB、SHA-256 `790DD833...E3DA`）を
+  `scripts/build_qwen4_loop.ps1` で適用。Visual Studio 18 / MSVC 19.51 + CUDA Toolkit 13.5で
+  `vendor/llama-qwen4-loop/llama-server.exe` をビルド（CUDA 12.8はVS18非対応で失敗）。
+- **修正点**:
+  - `src/models/qwen4exp.cpp`: `post_arch_tensors()` を `loop_passes <= 1` で早期return
+    （loop1の0除算SIGFPE回避）。
+  - `src/llama-context.cpp`: `sched_copy_experts_impl()` のガードを Unsloth の
+    `n_copies > 1` のみに戻し、`shares_layer_weights()` による選択的copy無効化を解除
+    （Unslothの `llama_model_shared_host_views()` が各loop訪問に別ビューを付与）。
+    これでネイティブloop3の短い351-token prefillが 39.04→52.14 tok/s に改善。
+- **150kフル実測（ctx 163,840、約151k prompt tokens、128生成、cache 2048、compact indexer、
+  RSS 5,000MB超でEmptyWorkingSetトリム、`--no-mmproj`、`--loop 3 --loop-cd 0`）**:
+  - **UD-IQ2_XXS**: prefill **408.29** / decode **16.49 tok/s**、377.96秒、
+    VRAM peak **7,810 MiB**、RSS peak **4,842.2 MB**（終了時4,455.1MB）、
+    MoE hit 94.1%（68,877/4,283）、trim 1回、システムRAM 8.02→14.84GB。
+  - **UD-IQ1_S**: prefill **521.68** / decode **23.46 tok/s**、295.23秒、
+    VRAM peak **7,608 MiB**、RSS peak **4,987.3 MB**（終了時4,045.8MB）、
+    MoE hit 95.2%（69,672/3,488）、trim 1回、システムRAM 7.90→13.96GB。
+  - 両モデルとも正常な英文を生成し、**loop3の150kでIQ2≥15 / IQ1≥20 tok/sを達成**。
+- **短文（ctx131072、約1,958 tokens、64生成、cache2048、trim5G）**:
+  - IQ2_XXS: prefill 226.83 / decode 18.58 tok/s、VRAM 7,373MiB、RSS peak 3,418.3MB。
+  - IQ1_S: prefill 335.51 / decode 26.77 tok/s、VRAM 7,169MiB、RSS peak 2,946.5MB。
+- **起動・統合**:
+  - `scripts/qwen4_loop.py start|stop|status|smoke|logs`（RSSトリム監視プロセス付き）、
+    `scripts/serve_qwen4_loop.ps1` / `scripts/stop_qwen4_loop.ps1`。
+  - GUIプロファイル `qwen4-35b-a3b-iq2-xxs-loop` / `qwen4-35b-a3b-iq1s-loop` を追加し、
+    `ServerManager` がプロファイル別サーバー・環境変数・RSSトリムを実行。
+  - OpenAI互換APIは既定 `http://127.0.0.1:8765/v1`。
+- **未検証/注意**: loop3+mmproj画像、loop3品質ベンチ、loop2/LoopCD≠0は未計測。
+  IQ2はVRAM 7,810/8,192MiBで余裕が小さい。ホストマップは一部失敗したがフォールバックで正常生成。
+  WSL内はVM RAM制約でホストマップが失敗し、loop3で非有限ロジットや大幅な速度低下が起きたため
+  ネイティブWindowsを採用（WSL版は不採用）。
+- 詳細: `docs/28_QWEN4_LOOPED_NATIVE_ARCH.md`、JSON:
+  `results/memory_qwen4_native_loop_*.json`。
+
 ### Qwen4 150k/20tok/s/6GB RAM 徹底調査 (2026-12-19)
 
 - 調査レポート `docs/23_QWEN4_150K_20TPS_RESEARCH.md` を作成。Web/GitHub/HF APIで

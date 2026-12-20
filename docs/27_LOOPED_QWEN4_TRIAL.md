@@ -20,6 +20,8 @@
   RAMはロード直後に6.1〜8.8GBまで増えるケースがあり、RSS 5GBトリム後も終了時1.1〜5.0GBだった。
 - **150k/20 tok/s/6GBの本命構成としては、現状のパッチ版旧ビルドは不向き**。
   loop機構自体は動くので、次は新しめのllama.cpp/Unsloth相当へloop patchを移植して再評価する価値がある。
+- **後続（2026-12-20）**: ネイティブWindows向けにUnsloth mix（`b13171-mix-ed41b12`）+ loop patchをビルドし、
+  loop3 150kで IQ2_XXS 16.49 tok/s / IQ1_S 23.46 tok/s・RSSピーク5GB未満を達成した。詳細は `docs/28_QWEN4_LOOPED_NATIVE_ARCH.md`。
 
 ## 1. Looped-Qwen4とは（Web/HF/GitHub確認事実）
 

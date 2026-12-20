@@ -54,6 +54,9 @@
 | `memory_qwen4_iq1s_unsloth_vision_cache2048_trim5g_full150k_busyenv.json` | IQ1_S 画像+150k（混雑環境 before 11.53GB）: prefill 914.87 / decode 18.56 tok/s、VRAM 7343MiB、RSS raw peak 5070MB |
 | `memory_qwen4_iq1s_unsloth_compact_2k.json` / `..._trim5g_2k.json` / `memory_qwen4_iq1s_quality.json` | IQ1_S短文（trimなし/trim5G）と品質プレビュー（正常な英文） |
 | `memory_qwen4_iq2xxs_unsloth_cache0_2k.json` / `..._norepack_2k.json` / `..._trim6g_2k.json` / `..._combo_2k.json` | 不採用A/B: cache0 (decode 16.6)、no-repack (prefill 222)、trim6G、host_fast+HC fuse |
+| `memory_qwen4_native_loop_iq2xxs_loop3_c2048_trim5g_full150k.json` | **Looped-Qwen4 native Windows (loop3) IQ2_XXS, ctx163840, 151,119 tokens, cache2048+compact+trim5G**: prefill 408.29 / decode **16.49 tok/s**, VRAM 7,810MiB, RSS peak 4,842.2MB, hit 94.1% |
+| `memory_qwen4_native_loop_iq1s_loop3_c2048_trim5g_full150k.json` | **Looped-Qwen4 native Windows (loop3) IQ1_S, ctx163840, 151,121 tokens, cache2048+compact+trim5G**: prefill 521.68 / decode **23.46 tok/s**, VRAM 7,608MiB, RSS peak 4,987.3MB, hit 95.2% |
+| `memory_qwen4_native_loop_iq2xxs_loop3_8k_c2048_trim5g.json` / `memory_qwen4_native_loop_iq1s_loop3_8k_c2048_trim5g.json` | Looped-Qwen4 native Windows loop3 short (~1,958 tokens, ctx131072, 64 gen): IQ2 226.83/18.58 tok/s, IQ1_S 335.51/26.77 tok/s, RSS peak 3.42/2.95GB |
 | `memory_bonsai_*.json` | Bonsai 2.5 27B Q2_0/PTQ1_0 at 8k/32k/131k |
 | `agentic_ornith_smoke.json` | Ornith 9B agent smoke (bigrepo, csv, lru: 3/3) |
 | `fit_qwen4-*.json` | Qwen4-35B-A3B Q4/Q3 memory preflight (both infeasible on 8+4GB) |

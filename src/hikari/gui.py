@@ -70,6 +70,8 @@ class ServerManager:
         self.error = ""
         self.log_out = None
         self.log_err = None
+        self._trim_stop: threading.Event | None = None
+        self._trim_thread: threading.Thread | None = None
         self.lock = threading.Lock()
 
     def healthy(self) -> bool:
@@ -86,7 +88,7 @@ class ServerManager:
 
     def _args(self, profile, ctx: int) -> list[str]:
         args = [
-            str(LLAMA_SERVER), "-m", str(profile.gguf),
+            str(getattr(profile, "server", None) or LLAMA_SERVER), "-m", str(profile.gguf),
             "--host", "127.0.0.1", "--port", str(self.port),
             "--ctx-size", str(ctx), "-ngl", str(profile.ngl),
             "--device", "CUDA0", "--flash-attn", "on",
@@ -122,6 +124,10 @@ class ServerManager:
             self.log_out = open(out_path, "w", encoding="utf-8")
             self.log_err = open(err_path, "w", encoding="utf-8")
             env = {**os.environ, "CUDA_DEVICE_ORDER": "PCI_BUS_ID", "CUDA_VISIBLE_DEVICES": "0"}
+            for item in getattr(p, "env", ()):
+                key, _, value = item.partition("=")
+                if key:
+                    env[key] = value
             try:
                 self.proc = subprocess.Popen(
                     self._args(p, ctx), cwd=ROOT, env=env,
@@ -131,18 +137,64 @@ class ServerManager:
             except Exception as exc:  # noqa: BLE001
                 self.error = str(exc)
                 return {"ok": False, "error": self.error}
+            self._start_trim_watchdog(self.proc.pid, getattr(p, "trim_above_mb", 0.0))
             self.profile_name = profile_name
             self.ctx = ctx
             self.started_at = time.time()
             self.error = ""
             return {"ok": True, "pid": self.proc.pid, "profile": profile_name, "ctx": ctx}
 
+    def _stop_trim_watchdog(self) -> None:
+        if self._trim_stop is not None:
+            self._trim_stop.set()
+        if self._trim_thread is not None:
+            self._trim_thread.join(timeout=1.5)
+        self._trim_stop = None
+        self._trim_thread = None
+
+    def _start_trim_watchdog(self, pid: int, above_mb: float) -> None:
+        self._stop_trim_watchdog()
+        if above_mb <= 0 or os.name != "nt" or psutil is None:
+            return
+        try:
+            import ctypes
+            psapi = ctypes.windll.psapi
+            psapi.EmptyWorkingSet.argtypes = [ctypes.c_void_p]
+            k32 = ctypes.windll.kernel32
+            k32.OpenProcess.restype = ctypes.c_void_p
+        except Exception:  # noqa: BLE001
+            return
+        stop = threading.Event()
+        self._trim_stop = stop
+
+        def watch() -> None:
+            handle = k32.OpenProcess(0x1F0FFF, False, pid)
+            if not handle:
+                return
+            try:
+                while not stop.is_set():
+                    try:
+                        if self.proc is None or self.proc.poll() is not None:
+                            break
+                        if psutil.Process(pid).memory_info().rss / 1e6 > above_mb:
+                            psapi.EmptyWorkingSet(handle)
+                    except Exception:  # noqa: BLE001
+                        break
+                    stop.wait(0.25)
+            finally:
+                k32.CloseHandle(handle)
+
+        th = threading.Thread(target=watch, daemon=True)
+        self._trim_thread = th
+        th.start()
+
     def stop(self) -> dict:
         with self.lock:
+            self._stop_trim_watchdog()
             if self.proc is None:
                 return {"ok": True, "message": "not running (managed)"}
             pid = self.proc.pid
-            subprocess.run(["taskkill", "/T", "/F", "/PID", str(pid)], capture_output=True, text=True)
+            subprocess.run(["taskkill", "/T", "/F", "/PID", str(pid)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
             try:
                 self.proc.wait(timeout=10)
             except Exception:  # noqa: BLE001

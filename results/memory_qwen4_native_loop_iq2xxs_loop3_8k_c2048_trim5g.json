@@ -1,0 +1,132 @@
+{
+  "mode": "mmap",
+  "profile": "qwen4-35b-a3b-iq2-xxs",
+  "model": "P:\\AI Program\\AI\\models\\qwen4-35b-a3b\\UD-IQ2_XXS\\Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf",
+  "ctx": 131072,
+  "prompt_chars": 8000,
+  "question": "Write a detailed 100-word paragraph about the ocean.",
+  "image": null,
+  "image_bytes": 0,
+  "before": {
+    "system_used_gb": 7.91,
+    "system_available_gb": 8.97,
+    "vram": [
+      {
+        "index": "0",
+        "used_mib": 102,
+        "total_mib": 8192
+      },
+      {
+        "index": "1",
+        "used_mib": 2115,
+        "total_mib": 4096
+      }
+    ]
+  },
+  "after_load": {
+    "rss_mb": 3119.3,
+    "private_mb": 11774.2,
+    "vms_mb": 11774.2,
+    "system_used_gb": 11.08,
+    "system_available_gb": 5.79,
+    "vram": [
+      {
+        "index": "0",
+        "used_mib": 7265,
+        "total_mib": 8192
+      },
+      {
+        "index": "1",
+        "used_mib": 2107,
+        "total_mib": 4096
+      }
+    ],
+    "load_s": 8.6
+  },
+  "peak": {
+    "rss_mb": 3418.3,
+    "private_mb": 11899.9,
+    "system_used_gb": 11.4,
+    "vram": [
+      {
+        "index": "0",
+        "used_mib": 7373,
+        "total_mib": 8192
+      },
+      {
+        "index": "1",
+        "used_mib": 2113,
+        "total_mib": 4096
+      }
+    ]
+  },
+  "peak_raw": {
+    "rss_mb": 3418.3,
+    "private_mb": 11899.9,
+    "system_used_gb": 11.41,
+    "vram": [
+      {
+        "index": "0",
+        "used_mib": 7373,
+        "total_mib": 8192
+      },
+      {
+        "index": "1",
+        "used_mib": 2113,
+        "total_mib": 4096
+      }
+    ]
+  },
+  "trim": {
+    "above_mb": 5000.0,
+    "interval_s": 0.25,
+    "count": 0,
+    "enabled": true
+  },
+  "after_request": {
+    "rss_mb": 3418.7,
+    "private_mb": 11886.4,
+    "system_used_gb": 11.4,
+    "system_available_gb": 5.48,
+    "vram": [
+      {
+        "index": "0",
+        "used_mib": 7373,
+        "total_mib": 8192
+      },
+      {
+        "index": "1",
+        "used_mib": 2113,
+        "total_mib": 4096
+      }
+    ]
+  },
+  "request": {
+    "prompt_tokens": 1958,
+    "completion_tokens": 64,
+    "elapsed_s": 12.03,
+    "status": 200,
+    "prefill_tok_s": 226.83,
+    "decode_tok_s": 18.58,
+    "decode_tokens": 64
+  },
+  "timings": {
+    "cache_n": 0,
+    "prompt_n": 1958,
+    "prompt_ms": 8631.871,
+    "prompt_per_token_ms": 4.408514300306435,
+    "prompt_per_second": 226.83378841041534,
+    "predicted_n": 64,
+    "predicted_ms": 3391.544,
+    "predicted_per_token_ms": 53.83403174603174,
+    "predicted_per_second": 18.575610400454778,
+    "moe_cache_hits": 34329,
+    "moe_cache_misses": 1967
+  },
+  "metrics_moe": {
+    "llamacpp:moe_cache_hits_total": 34988.0,
+    "llamacpp:moe_cache_misses_total": 2205.0,
+    "llamacpp:moe_cache_uploaded_bytes_total": 1962140000.0
+  },
+  "response_preview": "The ocean stretches beyond the horizon in an endless expanse of shifting blue and grey, its surface alive with ceaseless motion. Waves rise and fall in rhythmic swells, cresting into white foam before collapsing against rocky shores or dissolving into stillness. Beneath the surface lies a world of crushing pressure and perpetual"
+}

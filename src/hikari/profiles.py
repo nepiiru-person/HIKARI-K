@@ -10,6 +10,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 QWEN4_MMPROJ = ROOT / "models" / "qwen4-35b-a3b" / "mmproj" / "mmproj-F16.gguf"
+QWEN4_LOOP_GGUF = ROOT / "vendor" / "looped-qwen4" / "looped-qwen4-loop.gguf"
+QWEN4_LOOP_SERVER = ROOT / "vendor" / "llama-qwen4-loop" / "llama-server.exe"
 
 
 @dataclass(frozen=True)
@@ -35,6 +37,10 @@ class ModelProfile:
     head_dim: int = 0
     extra: tuple[str, ...] = ()
     ngl: str = "all"
+    # optional per-profile engine overrides (used by the Looped-Qwen4 native WSL-free profiles)
+    server: Path | None = None
+    env: tuple[str, ...] = ()
+    trim_above_mb: float = 0.0
 
 
 PROFILES: dict[str, ModelProfile] = {
@@ -310,6 +316,58 @@ PROFILES: dict[str, ModelProfile] = {
             "--cpu-moe", "--lazy-mode", "on", "-ot", "per_layer_token_embd=CPU",
             "--fit", "off", "--moe-cache-mib", "2048",
         ),
+    ),
+    "qwen4-35b-a3b-iq2-xxs-loop": ModelProfile(
+        name="qwen4-35b-a3b-iq2-xxs-loop",
+        gguf=ROOT / "models" / "qwen4-35b-a3b" / "UD-IQ2_XXS" / "Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf",
+        ctx=163840,
+        kv="q4_0",
+        batch=4096,
+        ubatch=4096,
+        load_mode="mmap",
+        license="Apache-2.0",
+        note="Looped-Qwen4 v2.2 (loop 3) on UD-IQ2_XXS, text-only native engine; measured 150k: prefill 408.29 / decode 16.49 tok/s, RSS peak 4.84GB, VRAM 7,810MiB",
+        quant="IQ2_XXS + loop3",
+        weights_gb=11.88,
+        kv_layers=10,
+        kv_heads=2,
+        head_dim=256,
+        ngl="all",
+        extra=(
+            "--ple", str(ROOT / "models" / "qwen4-35b-a3b" / "engram" / "Qwen4-35B-A3B-engram-IQ4_NL.gguf"),
+            "--cpu-moe", "--lazy-mode", "on", "-ot", "per_layer_token_embd=CPU",
+            "--fit", "off", "--moe-cache-mib", "2048",
+            "--loop-file", str(QWEN4_LOOP_GGUF), "--loop", "3", "--loop-cd", "0",
+        ),
+        server=QWEN4_LOOP_SERVER,
+        env=("LLAMA_QSA_COMPACT_INDEXER=1",),
+        trim_above_mb=5000.0,
+    ),
+    "qwen4-35b-a3b-iq1s-loop": ModelProfile(
+        name="qwen4-35b-a3b-iq1s-loop",
+        gguf=ROOT / "models" / "qwen4-35b-a3b" / "UD-IQ1_S" / "Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf",
+        ctx=163840,
+        kv="q4_0",
+        batch=4096,
+        ubatch=4096,
+        load_mode="mmap",
+        license="Apache-2.0",
+        note="Looped-Qwen4 v2.2 (loop 3) on UD-IQ1_S, text-only native engine; measured 150k: prefill 521.68 / decode 23.46 tok/s, RSS peak 4.99GB, VRAM 7,608MiB",
+        quant="IQ1_S + loop3",
+        weights_gb=9.75,
+        kv_layers=10,
+        kv_heads=2,
+        head_dim=256,
+        ngl="all",
+        extra=(
+            "--ple", str(ROOT / "models" / "qwen4-35b-a3b" / "engram" / "Qwen4-35B-A3B-engram-IQ4_NL.gguf"),
+            "--cpu-moe", "--lazy-mode", "on", "-ot", "per_layer_token_embd=CPU",
+            "--fit", "off", "--moe-cache-mib", "2048",
+            "--loop-file", str(QWEN4_LOOP_GGUF), "--loop", "3", "--loop-cd", "0",
+        ),
+        server=QWEN4_LOOP_SERVER,
+        env=("LLAMA_QSA_COMPACT_INDEXER=1",),
+        trim_above_mb=5000.0,
     ),
     "bonsai-25-27b-q2": ModelProfile(
         name="bonsai-25-27b-q2",

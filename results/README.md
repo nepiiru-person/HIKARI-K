@@ -46,6 +46,8 @@
 | `showdown_*_mmlu114.json` | MMLU 114問（57科目×2、文法強制1文字）: IQ2_XXS 95/114 (83.3%) > Q2_K_XL 86/114 (75.4%) > IQ1_S 80/114 (70.2%) |
 | `showdown_*_mbpp20.json` | MBPP 20問（seed0）: IQ2_XXS 16/20 (80%) > IQ1_S 14/20 (70%) = Q2_K_XL 14/20 (70%) |
 | `showdown_*_gsm8k10.json` | GSM8K 10問（先頭10、max_tokens512）: 3モデルとも 10/10 (100%) |
+| `memory_qwen4_looped_iq2xxs_loop{1,2,3}_short.json` / `..._loop3_short_notrim.json` | Looped-Qwen4（4066b9d+loop patch）IQ2_XXS 短文: loop1/2/3 decode 17.62/5.44/5.69 tok/s、VRAM 7383/7953/7949MiB、RSS peak 4.98/7.74/8.76GB |
+| `memory_qwen4_looped_iq1s_loop{1,2,3}_short.json` | Looped-Qwen4 IQ1_S 短文: loop1/2/3 decode 22.14/14.75/10.71 tok/s、VRAM 7221/7955/7939MiB、RSS peak 4.86/6.13/6.93GB |
 | `memory_qwen4_q2xl_unsloth_compact_cache2816_trim5g_full150k_busyenv.json` | Q2_K_XL テキスト150k（混雑環境 before 10.85GB）: prefill 609.87 / decode 10.29 tok/s、VRAM 7439MiB、RSS raw peak 5008MB |
 | `memory_qwen4_q2xl_unsloth_vision_cache2048_trim5g_full150k_busyenv.json` | Q2_K_XL 画像+150k（混雑環境 before 10.65GB）: prefill 578.19 / decode 6.32 tok/s、VRAM 7847MiB、RSS raw peak 5031MB |
 | `memory_qwen4_iq1s_unsloth_compact_trim5g_full150k.json` | IQ1_S テキスト150k（クリーン before 7.48GB, cache2048）: prefill 1229.48 / decode 39.81 tok/s、VRAM 6159MiB、RSS peak 6597.8MB |

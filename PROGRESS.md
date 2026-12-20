@@ -226,6 +226,22 @@
   - システムRAM peak 15.64〜16.32GB（16GB機のページキャッシュ依存）。6GB RAM制約では未再現。
   詳細は `docs/16_QWEN4_100K_SPEED.md`。
 
+### Looped-Qwen4 試行（IQ2_XXS / IQ1_S, 2026-12-20）
+
+- internet-projects/looped-qwen4 release `llama-4066b9d-loop5`（win-x64-cuda12, llama.cpp 4066b9d + loop patch）
+  と loop file（89.3MB, Jason Titus v2.2）を `vendor/looped-qwen4/` に取得。
+- 既存の UD-IQ2_XXS / UD-IQ1_S GGUF を変更せず `--loop-file ... --loop 1|2|3 --loop-cd 0` で動作。
+  ログ: `qwen4exp loop: 3 passes over layers [12, 28), LoopCD omega 0.000, 72 cache slots`。
+  短文生成は両モデル正常。
+- 短文（prompt約350 tokens, 64生成, ctx131072, cache2048, no-mmproj, trim5GB）:
+  - IQ1_S: prefill 9.64/20.62/17.20、decode **22.14 → 14.75 → 10.71 tok/s**（loop1/2/3）、VRAM 7221/7955/7939MiB。
+  - IQ2_XXS: prefill 27.08/14.09/17.64、decode **17.62 → 5.44 → 5.69 tok/s**（loop2/3はRSS急増+トリムの影響大）、
+    VRAM 7383/7953/7949MiB。
+  - ロード直後RSSは最大8.76GB（IQ2 loop3）。trim後終了時1.1〜5.0GB。6GB目標は旧ビルドでは未達。
+- 旧ベース4066b9dはCPU MoE prefillが10〜27 tok/sと非常に遅く、150kフルは非現実的（1.5〜4時間）。
+  Unsloth prebuiltのQSA長文カーネル/compact indexer/MoE cache v2は未搭載。品質ベンチ・thinking有効・画像併用は未実施。
+- 詳細: `docs/27_LOOPED_QWEN4_TRIAL.md`、JSON: `results/memory_qwen4_looped_*.json`。
+
 ### フルHumanEval＋有名ベンチ（IQ1_S / IQ2_XXS / Q2_K_XL, 2026-12-20）
 
 - フルHumanEval 164問（先頭30問＋残り134問を`--start 30`で統合、zero-shot/temp0/max_tokens384、

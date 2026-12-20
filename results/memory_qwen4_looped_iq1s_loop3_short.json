@@ -1,0 +1,126 @@
+{
+  "mode": "mmap",
+  "profile": "qwen4-35b-a3b-131k",
+  "model": "P:\\AI Program\\AI\\models\\qwen4-35b-a3b\\UD-IQ1_S\\Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf",
+  "ctx": 131072,
+  "prompt_chars": 1000,
+  "question": "Write a detailed 100-word paragraph about the ocean.",
+  "image": null,
+  "image_bytes": 0,
+  "before": {
+    "system_used_gb": 9.62,
+    "system_available_gb": 7.26,
+    "vram": [
+      {
+        "index": "0",
+        "used_mib": 100,
+        "total_mib": 8192
+      },
+      {
+        "index": "1",
+        "used_mib": 1412,
+        "total_mib": 4096
+      }
+    ]
+  },
+  "after_load": {
+    "rss_mb": 6931.2,
+    "private_mb": 13836.9,
+    "vms_mb": 13836.9,
+    "system_used_gb": 13.73,
+    "system_available_gb": 3.15,
+    "vram": [
+      {
+        "index": "0",
+        "used_mib": 7909,
+        "total_mib": 8192
+      },
+      {
+        "index": "1",
+        "used_mib": 1413,
+        "total_mib": 4096
+      }
+    ],
+    "load_s": 6.5
+  },
+  "peak": {
+    "rss_mb": 6931.2,
+    "private_mb": 14009.1,
+    "system_used_gb": 15.98,
+    "vram": [
+      {
+        "index": "0",
+        "used_mib": 7939,
+        "total_mib": 8192
+      },
+      {
+        "index": "1",
+        "used_mib": 1415,
+        "total_mib": 4096
+      }
+    ]
+  },
+  "peak_raw": {
+    "rss_mb": 6931.2,
+    "private_mb": 14009.1,
+    "system_used_gb": 15.97,
+    "vram": [
+      {
+        "index": "0",
+        "used_mib": 7939,
+        "total_mib": 8192
+      },
+      {
+        "index": "1",
+        "used_mib": 1415,
+        "total_mib": 4096
+      }
+    ]
+  },
+  "trim": {
+    "above_mb": 5000.0,
+    "interval_s": 0.25,
+    "count": 2,
+    "enabled": true
+  },
+  "after_request": {
+    "rss_mb": 3809.7,
+    "private_mb": 13998.5,
+    "system_used_gb": 14.83,
+    "system_available_gb": 2.04,
+    "vram": [
+      {
+        "index": "0",
+        "used_mib": 7939,
+        "total_mib": 8192
+      },
+      {
+        "index": "1",
+        "used_mib": 1415,
+        "total_mib": 4096
+      }
+    ]
+  },
+  "request": {
+    "prompt_tokens": 351,
+    "completion_tokens": 64,
+    "elapsed_s": 26.31,
+    "status": 200,
+    "prefill_tok_s": 17.2,
+    "decode_tok_s": 10.71,
+    "decode_tokens": 64
+  },
+  "timings": {
+    "cache_n": 0,
+    "prompt_n": 351,
+    "prompt_ms": 20404.733,
+    "prompt_per_token_ms": 58.13314245014245,
+    "prompt_per_second": 17.201891345503025,
+    "predicted_n": 64,
+    "predicted_ms": 5883.636,
+    "predicted_per_token_ms": 93.39104761904763,
+    "predicted_per_second": 10.707664444231424
+  },
+  "metrics_moe": {},
+  "response_preview": "The ocean stretches beyond human comprehension, a vast and ever-changing tapestry of life and mystery. Its surface dances with light and shadow, reflecting the moods of the sky above\u2014calm and serene under a golden dawn, or dark and brooding beneath a storm-laden sky. Beneath its waves lies a world"
+}

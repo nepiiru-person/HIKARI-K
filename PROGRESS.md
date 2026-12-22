@@ -432,6 +432,24 @@
   `results/memory_qwen4_native_loop_iq2xxs_loop3_c3584_u4096_kvres8192_gather_full150k.json`,
   `results/memory_qwen4_native_loop_iq1s_loop3_c3584_u4096_kvres8192_gather_full150k.json`。
 
+### Looped-Qwen4 画像入力（Vision）高速化（2026-12-22）
+
+- Visionプロファイルに `GGML_CUDA_KV_RESIDENT_GATHER=1` を適用し、用途別2構成に分けた。
+  - `*-loop-vision`（GPU0 mmproj、cache1792、kvres8192、GATHER=1、threads4）: 短〜中コンテキスト向け。
+    短い画像入力（ctx163840、docs/gui.png、prompt約1607、max64）:
+    IQ2 prefill103.91/decode14.17 tok/s・合計19.97秒（GATHERなし48.59/11.22・38.78秒）、VRAM7,233MiB。
+    IQ1 prefill137.16/decode13.73・16.37秒（GATHERなし53.62/18.91・33.35秒）、VRAM7,043MiB。
+  - `*-loop-vision-150k`（CPU mmproj、cache3584、kvres8192、GATHER=1、threads8、mtmd-batch4096）:
+    150k長文＋画像向け。IQ2 152,378 tokens: prefill392.16/decode **15.49 tok/s**・396.97秒、VRAM7,917MiB、hit92.7%
+    （GPU0 Vision構成は prefill374.27/decode7.73・423.72秒、hit84.6%）。
+    IQ1 152,376 tokens: prefill516.45/decode **24.28 tok/s**・300.45秒、VRAM7,725MiB、hit95.2%。
+- CPU mmprojの短い画像入力はthreads8+mtmd4096で42.82秒（threads4は60.09秒）。GPU1（GTX1650）mmprojは
+  cache3328で短い入力は35.92秒だったが150kフルでGPU0 OOMのため不採用。
+- テキスト用プロファイルの速度は `docs/32` のまま（IQ2 23.84 / IQ1 29.41 tok/s）。
+- CLI: `-Vision`（短〜中） / `-VisionLong`（150k用）、`qwen4_loop.py --vision` / `--vision-long`。
+- 品質ベンチは旧設定のため新Vision設定での再実行は未実施。150k+画像は1枚・1条件の実測。
+- 詳細: `docs/33_QWEN4_LOOP_VISION_SPEED.md`、JSON: `results/memory_qwen4_vision_loop_*.json`。
+
 ### Qwen4 150k/20tok/s/6GB RAM 徹底調査 (2026-12-19)
 
 - 調査レポート `docs/23_QWEN4_150K_20TPS_RESEARCH.md` を作成。Web/GitHub/HF APIで

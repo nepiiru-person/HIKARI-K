@@ -124,8 +124,9 @@ powershell -File scripts\serve_ornith.ps1 -Ctx 163840
 # IQ2_XXS decode 23.84 tok/s / IQ1_S decode 29.41 tok/s（詳細 docs/28, 32）
 powershell -ExecutionPolicy Bypass -File scripts\serve_qwen4_loop.ps1 -Profile iq2
 powershell -ExecutionPolicy Bypass -File scripts\serve_qwen4_loop.ps1 -Profile iq1
-# 画像入力を有効にする場合（GUIは *-loop-vision プロファイルを選択）
-powershell -ExecutionPolicy Bypass -File scripts\serve_qwen4_loop.ps1 -Profile iq2 -Vision
+# 画像入力を有効にする場合（GUIは *-loop-vision / *-loop-vision-150k を選択）
+powershell -ExecutionPolicy Bypass -File scripts\serve_qwen4_loop.ps1 -Profile iq2 -Vision      # 短〜中コンテキスト向け
+powershell -ExecutionPolicy Bypass -File scripts\serve_qwen4_loop.ps1 -Profile iq2 -VisionLong  # 150k長文＋画像向け
 powershell -ExecutionPolicy Bypass -File scripts\stop_qwen4_loop.ps1
 
 # 4. 動作確認
@@ -217,6 +218,7 @@ Qwen3.5-4B の 262k は、260,166 tokens を 374.5秒で prefill（デスクト�
 
 ## 更新履歴
 
+- **2026-12-22**: Looped-Qwen4 画像入力（Vision）を高速化。Visionに `GGML_CUDA_KV_RESIDENT_GATHER=1` を適用し、短〜中用 `*-loop-vision` と150k長文用 `*-loop-vision-150k`（CPU mmproj + cache3584）を追加。150k＋画像で IQ2_XXS decode 15.49 tok/s、IQ1_S decode 24.28 tok/s。詳細 `docs/33_QWEN4_LOOP_VISION_SPEED.md`。
 - **2026-12-22**: Looped-Qwen4 loop3 150kを追加高速化。`GGML_CUDA_KV_RESIDENT_GATHER=1` + cache3584/kv-resident8192で IQ2_XXS **decode 23.84 tok/s**（prefill 437.62）、IQ1_S **decode 29.41 tok/s**（prefill 566.35）。詳細 `docs/32_QWEN4_LOOP3_KV_GATHER.md`。
 - **2026-12-22**: Looped-Qwen4 loop3 に画像入力（Vision）項目を追加。GUIプロファイル `qwen4-35b-a3b-iq2-xxs-loop-vision` / `qwen4-35b-a3b-iq1s-loop-vision`、CLI `-Vision` / `--vision`。VRAM確保のため cache1792 + kv-resident8192 に自動切替。`docs/gui.png` の画像説明を両モデルで確認。詳細 `docs/31_QWEN4_LOOP_VISION.md`。
 - **2026-12-22**: Looped-Qwen4 loop3 の150k速度チューニング。IQ2_XXS **18.91 tok/s**（prefill 410.74、cache3584+kvres8192）、IQ1_S **25.41 tok/s**（prefill 530.30、cache2304）。既定ランチャー・GUIプロファイル更新。詳細 `docs/30_QWEN4_LOOP3_SPEED_TUNING.md`。

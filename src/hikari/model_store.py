@@ -151,6 +151,16 @@ CATALOG: dict[str, CatalogEntry] = {
         "qwen4-35b-a3b/UD-IQ1_S/Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf",
         9_752_076_384,
     ),
+    "qwen4-35b-a3b-iq2-xxs-loop-vision-150k": _qwen4(
+        "UD-IQ2_XXS/Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf",
+        "qwen4-35b-a3b/UD-IQ2_XXS/Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf",
+        11_876_524_128,
+    ),
+    "qwen4-35b-a3b-iq1s-loop-vision-150k": _qwen4(
+        "UD-IQ1_S/Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf",
+        "qwen4-35b-a3b/UD-IQ1_S/Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf",
+        9_752_076_384,
+    ),
     "qwen4-35b-a3b-q4": _single(
         "bartowski/Qwen4-35B-A3B-GGUF", "Qwen4-35B-A3B-Q4_K_M.gguf",
         "qwen4-35b-a3b/Qwen4-35B-A3B-Q4_K_M.gguf", 37_308_182_816,

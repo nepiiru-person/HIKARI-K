@@ -64,7 +64,7 @@ PROFILES: dict[str, LoopProfile] = {
         kv_resident_text=8192,
         kv_resident_vision=8192,
         kv_gather_text=True,
-        kv_gather_vision=False,
+        kv_gather_vision=True,
     ),
     "iq1": LoopProfile(
         name="iq1",
@@ -75,7 +75,7 @@ PROFILES: dict[str, LoopProfile] = {
         kv_resident_text=8192,
         kv_resident_vision=8192,
         kv_gather_text=True,
-        kv_gather_vision=False,
+        kv_gather_vision=True,
     ),
 }
 
@@ -125,15 +125,21 @@ def kill_pid(pid: int | None) -> None:
 
 def server_args(profile: LoopProfile, args) -> list[str]:
     loop = args.loop or profile.loop
-    use_vision = bool(args.mmproj or args.mmproj_path)
+    vision_long = bool(getattr(args, "vision_long", False))
+    use_vision = bool(args.mmproj or args.mmproj_path or vision_long)
     if args.cache_mib is not None:
         cache_mib = args.cache_mib
+    elif vision_long:
+        cache_mib = 3584
     else:
         cache_mib = profile.cache_mib_vision if use_vision else profile.cache_mib_text
     if args.kv_resident is not None and args.kv_resident >= 0:
         kv_resident = args.kv_resident
+    elif vision_long:
+        kv_resident = 8192
     else:
         kv_resident = profile.kv_resident_vision if use_vision else profile.kv_resident_text
+    threads = 8 if vision_long else args.threads
     cmd = [
         str(SERVER), "-m", str(profile.model),
         "--host", "127.0.0.1", "--port", str(args.port),
@@ -141,7 +147,7 @@ def server_args(profile: LoopProfile, args) -> list[str]:
         "--load-mode", "auto",
         "--flash-attn", "on", "--cache-type-k", args.kv, "--cache-type-v", args.kv,
         "--batch-size", str(args.batch), "--ubatch-size", str(args.ubatch),
-        "--threads", str(args.threads), "--parallel", "1",
+        "--threads", str(threads), "--parallel", "1",
         "--ctx-checkpoints", "0", "--cache-ram", "0",
         "--jinja", "--metrics", "--no-webui",
         "--ple", str(ENGRAM),
@@ -150,11 +156,13 @@ def server_args(profile: LoopProfile, args) -> list[str]:
     ]
     if kv_resident > 0:
         cmd += ["--kv-resident", str(kv_resident)]
-    if mmproj := (args.mmproj or args.mmproj_path):
-        if mmproj is True:
-            cmd += ["--mmproj", str(MMPROJ)]
+    if vision_long:
+        cmd += ["--no-mmproj-offload", "--mtmd-batch-max-tokens", "4096"]
+    if use_vision:
+        if args.mmproj_path:
+            cmd += ["--mmproj", str(args.mmproj_path)]
         else:
-            cmd += ["--mmproj", str(mmproj)]
+            cmd += ["--mmproj", str(MMPROJ)]
     if loop > 1:
         cmd += ["--loop-file", str(LOOP_FILE), "--loop", str(loop), "--loop-cd", str(args.loop_cd)]
     else:
@@ -181,11 +189,12 @@ def cmd_start(args) -> int:
         print("qwen4_loop.py start is Windows-only (use the native Windows llama-server.exe)", file=sys.stderr)
         return 2
     p = PROFILES[args.profile]
+    vision_long = bool(getattr(args, "vision_long", False))
     required = [SERVER, p.model, ENGRAM]
     if (args.loop or p.loop) > 1:
         required.append(LOOP_FILE)
-    if args.mmproj or args.mmproj_path:
-        required.append(MMPROJ if args.mmproj else Path(args.mmproj_path))
+    if args.mmproj or args.mmproj_path or vision_long:
+        required.append(MMPROJ if not args.mmproj_path else Path(args.mmproj_path))
     missing = [str(x) for x in required if not x.exists()]
     if missing:
         print("missing files:\n  " + "\n  ".join(missing), file=sys.stderr)
@@ -203,9 +212,19 @@ def cmd_start(args) -> int:
         kill_pid(old_trim)
 
     LOGS_DIR.mkdir(exist_ok=True)
-    use_vision = bool(args.mmproj or args.mmproj_path)
-    cache_mib = args.cache_mib if args.cache_mib is not None else (p.cache_mib_vision if use_vision else p.cache_mib_text)
-    kv_resident = args.kv_resident if args.kv_resident is not None and args.kv_resident >= 0 else (p.kv_resident_vision if use_vision else p.kv_resident_text)
+    use_vision = bool(args.mmproj or args.mmproj_path or vision_long)
+    if args.cache_mib is not None:
+        cache_mib = args.cache_mib
+    elif vision_long:
+        cache_mib = 3584
+    else:
+        cache_mib = p.cache_mib_vision if use_vision else p.cache_mib_text
+    if args.kv_resident is not None and args.kv_resident >= 0:
+        kv_resident = args.kv_resident
+    elif vision_long:
+        kv_resident = 8192
+    else:
+        kv_resident = p.kv_resident_vision if use_vision else p.kv_resident_text
     env = {
         **os.environ,
         "LLAMA_QSA_COMPACT_INDEXER": "1",
@@ -389,7 +408,8 @@ def main() -> int:
     st.add_argument("--batch", type=int, default=4096)
     st.add_argument("--ubatch", type=int, default=4096)
     st.add_argument("--loop-cd", default="0")
-    st.add_argument("--mmproj", "--vision", action="store_true", dest="mmproj", help="enable image input (vision projector)")
+    st.add_argument("--mmproj", "--vision", action="store_true", dest="mmproj", help="enable image input (vision projector on GPU0)")
+    st.add_argument("--vision-long", action="store_true", help="150k long-context vision: CPU mmproj + cache3584 + threads8")
     st.add_argument("--mmproj-path", default="")
     st.add_argument("--trim-above-mb", type=float, default=5000.0, help="0 disables the RSS watchdog")
     st.add_argument("--trim-interval", type=float, default=0.25)

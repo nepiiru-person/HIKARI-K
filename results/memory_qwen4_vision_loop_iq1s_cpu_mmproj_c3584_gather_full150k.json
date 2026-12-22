@@ -1,0 +1,132 @@
+{
+  "mode": "mmap",
+  "profile": "qwen4-35b-a3b-131k",
+  "model": "P:\\AI Program\\AI\\models\\qwen4-35b-a3b\\UD-IQ1_S\\Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf",
+  "ctx": 163840,
+  "prompt_chars": 619000,
+  "question": "Briefly describe the attached image.",
+  "image": "docs/gui.png",
+  "image_bytes": 148585,
+  "before": {
+    "system_used_gb": 7.11,
+    "system_available_gb": 9.77,
+    "vram": [
+      {
+        "index": "0",
+        "used_mib": 0,
+        "total_mib": 8192
+      },
+      {
+        "index": "1",
+        "used_mib": 1231,
+        "total_mib": 4096
+      }
+    ]
+  },
+  "after_load": {
+    "rss_mb": 3574.3,
+    "private_mb": 13108.5,
+    "vms_mb": 13108.5,
+    "system_used_gb": 12.45,
+    "system_available_gb": 4.43,
+    "vram": [
+      {
+        "index": "0",
+        "used_mib": 7571,
+        "total_mib": 8192
+      },
+      {
+        "index": "1",
+        "used_mib": 1231,
+        "total_mib": 4096
+      }
+    ],
+    "load_s": 8.6
+  },
+  "peak": {
+    "rss_mb": 4989.9,
+    "private_mb": 13517.8,
+    "system_used_gb": 15.59,
+    "vram": [
+      {
+        "index": "0",
+        "used_mib": 7725,
+        "total_mib": 8192
+      },
+      {
+        "index": "1",
+        "used_mib": 1231,
+        "total_mib": 4096
+      }
+    ]
+  },
+  "peak_raw": {
+    "rss_mb": 5149.9,
+    "private_mb": 13517.8,
+    "system_used_gb": 15.59,
+    "vram": [
+      {
+        "index": "0",
+        "used_mib": 7725,
+        "total_mib": 8192
+      },
+      {
+        "index": "1",
+        "used_mib": 1231,
+        "total_mib": 4096
+      }
+    ]
+  },
+  "trim": {
+    "above_mb": 5000.0,
+    "interval_s": 0.25,
+    "count": 2,
+    "enabled": true
+  },
+  "after_request": {
+    "rss_mb": 1101.6,
+    "private_mb": 13360.9,
+    "system_used_gb": 11.86,
+    "system_available_gb": 5.02,
+    "vram": [
+      {
+        "index": "0",
+        "used_mib": 7725,
+        "total_mib": 8192
+      },
+      {
+        "index": "1",
+        "used_mib": 1230,
+        "total_mib": 4096
+      }
+    ]
+  },
+  "request": {
+    "prompt_tokens": 152376,
+    "completion_tokens": 128,
+    "elapsed_s": 300.45,
+    "status": 200,
+    "prefill_tok_s": 516.45,
+    "decode_tok_s": 24.28,
+    "decode_tokens": 128
+  },
+  "timings": {
+    "cache_n": 0,
+    "prompt_n": 152376,
+    "prompt_ms": 295047.786,
+    "prompt_per_token_ms": 1.9363140258308396,
+    "prompt_per_second": 516.4451564466239,
+    "predicted_n": 128,
+    "predicted_ms": 5230.313,
+    "predicted_per_token_ms": 41.18356692913386,
+    "predicted_per_second": 24.281529614002068,
+    "moe_cache_hits": 71292,
+    "moe_cache_misses": 3606
+  },
+  "metrics_moe": {
+    "llamacpp:moe_cache_hits_total": 71942.0,
+    "llamacpp:moe_cache_misses_total": 3859.0,
+    "llamacpp:moe_cache_uploaded_bytes_total": 2761660000.0
+  },
+  "response_preview": "The image displays a desktop application interface for a local AI chatbot named **HIKARI-K**. The interface is dark-themed and organized into three main sections:\n\n1.  **Left Sidebar (Model Management):** This panel lists \"Local Models\" available for use. The currently active model is **Qwen3.5-4B** (indicated by a green \"Loaded\" status). Below it, a list of other models like \"Ornith 1.5 9B,\" \"Dee"
+}

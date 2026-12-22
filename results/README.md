@@ -66,6 +66,10 @@
 | `memory_qwen4_native_loop_iq1s_loop3_c2304_u4096_full150k.json` | **Looped loop3 IQ1_S tuned 150k**: cache2304/ubatch4096, prefill 530.30 / decode **25.41 tok/s**, VRAM 7,819MiB, RSS peak 4,888MB |
 | `memory_qwen4_native_loop_iq2xxs_loop3_c3584_u4096_kvres8192_gather_full150k.json` | **Looped loop3 IQ2_XXS 最新 150k**: cache3584+kvres8192+GATHER=1, prefill **437.62** / decode **23.84 tok/s**, VRAM 7,919MiB, RSS peak 4,860MB, hit 97.9% |
 | `memory_qwen4_native_loop_iq1s_loop3_c3584_u4096_kvres8192_gather_full150k.json` | **Looped loop3 IQ1_S 最新 150k**: cache3584+kvres8192+GATHER=1, prefill **566.35** / decode **29.41 tok/s**, VRAM 7,719MiB, RSS peak 5,000MB, hit 98.3% |
+| `memory_qwen4_vision_loop_iq2xxs_short_gpu0_gather.json` / `memory_qwen4_vision_loop_iq1s_short_gpu0_gather.json` | Vision短入力（docs/gui.png・約1607 tokens・64生成）GPU0 mmproj+GATHER=1: IQ2 103.91/14.17 tok/s・19.97秒、IQ1 137.16/13.73 tok/s・16.37秒 |
+| `memory_qwen4_vision_loop_iq2xxs_gpu0_c1792_gather_full150k.json` | Vision 150k＋画像 GPU0 mmproj+cache1792+GATHER=1 (IQ2): prefill 374.27 / decode 7.73 tok/s、423.72秒、VRAM 7,301MiB、hit 84.6% |
+| `memory_qwen4_vision_loop_iq2xxs_cpu_mmproj_c3584_gather_full150k.json` | **Vision 150k＋画像 CPU mmproj+cache3584+GATHER=1 (IQ2)**: prefill 392.16 / decode **15.49 tok/s**、396.97秒、VRAM 7,917MiB、hit 92.7% |
+| `memory_qwen4_vision_loop_iq1s_cpu_mmproj_c3584_gather_full150k.json` | **Vision 150k＋画像 CPU mmproj+cache3584+GATHER=1+threads8 (IQ1_S)**: prefill 516.45 / decode **24.28 tok/s**、300.45秒、VRAM 7,725MiB、hit 95.2% |
 | `agentic_ornith_smoke.json` | Ornith 9B agent smoke (bigrepo, csv, lru: 3/3) |
 | `fit_qwen4-*.json` | Qwen4-35B-A3B Q4/Q3 memory preflight (both infeasible on 8+4GB) |
 | `memory_gemma12_*.json` | Gemma4-12B Q4 at 32k/64k/262k-config |

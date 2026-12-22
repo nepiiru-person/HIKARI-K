@@ -14,6 +14,7 @@ param(
     [int]$Port = 0,
     [int]$CacheMiB = 0,
     [switch]$Vision,
+    [switch]$VisionLong,
     [switch]$Mmproj,
     [double]$TrimAboveMB = 5000
 )
@@ -28,5 +29,6 @@ $pyArgs = @($cli, "start", "--profile", $Profile, "--ctx", "$Ctx", "--port", "$P
 if ($Loop -gt 0) { $pyArgs += @("--loop", "$Loop") }
 if ($CacheMiB -gt 0) { $pyArgs += @("--cache-mib", "$CacheMiB") }
 if ($Mmproj -or $Vision) { $pyArgs += "--mmproj" }
+if ($VisionLong) { $pyArgs += "--vision-long" }
 & $py @pyArgs
 exit $LASTEXITCODE

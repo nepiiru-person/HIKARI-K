@@ -46,6 +46,8 @@ class LoopProfile:
     model: Path
     cache_mib_text: int
     cache_mib_vision: int
+    kv_resident_text: int = 0
+    kv_resident_vision: int = 0
     loop: int = 3
     ctx: int = 163840
 
@@ -55,14 +57,16 @@ PROFILES: dict[str, LoopProfile] = {
         name="iq2",
         quant="UD-IQ2_XXS",
         model=QWEN4_DIR / "UD-IQ2_XXS" / "Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf",
-        cache_mib_text=2048,
+        cache_mib_text=3584,
         cache_mib_vision=2048,
+        kv_resident_text=8192,
+        kv_resident_vision=0,
     ),
     "iq1": LoopProfile(
         name="iq1",
         quant="UD-IQ1_S",
         model=QWEN4_DIR / "UD-IQ1_S" / "Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf",
-        cache_mib_text=2048,
+        cache_mib_text=2304,
         cache_mib_vision=2048,
     ),
 }
@@ -113,15 +117,20 @@ def kill_pid(pid: int | None) -> None:
 
 def server_args(profile: LoopProfile, args) -> list[str]:
     loop = args.loop or profile.loop
+    use_vision = bool(args.mmproj or args.mmproj_path)
     if args.cache_mib is not None:
         cache_mib = args.cache_mib
     else:
-        cache_mib = profile.cache_mib_vision if args.mmproj else profile.cache_mib_text
+        cache_mib = profile.cache_mib_vision if use_vision else profile.cache_mib_text
+    if args.kv_resident is not None and args.kv_resident >= 0:
+        kv_resident = args.kv_resident
+    else:
+        kv_resident = profile.kv_resident_vision if use_vision else profile.kv_resident_text
     cmd = [
         str(SERVER), "-m", str(profile.model),
         "--host", "127.0.0.1", "--port", str(args.port),
         "--ctx-size", str(args.ctx), "-ngl", "99", "--device", "CUDA0",
-        "--load-mode", "mmap",
+        "--load-mode", "auto",
         "--flash-attn", "on", "--cache-type-k", args.kv, "--cache-type-v", args.kv,
         "--batch-size", str(args.batch), "--ubatch-size", str(args.ubatch),
         "--threads", str(args.threads), "--parallel", "1",
@@ -131,6 +140,8 @@ def server_args(profile: LoopProfile, args) -> list[str]:
         "--cpu-moe", "--lazy-mode", "on", "-ot", "per_layer_token_embd=CPU",
         "--fit", "off", "--moe-cache-mib", str(cache_mib),
     ]
+    if kv_resident > 0:
+        cmd += ["--kv-resident", str(kv_resident)]
     if mmproj := (args.mmproj or args.mmproj_path):
         if mmproj is True:
             cmd += ["--mmproj", str(MMPROJ)]
@@ -202,8 +213,11 @@ def cmd_start(args) -> int:
     proc = subprocess.Popen(cmd, cwd=ROOT, env=env, stdout=out_f, stderr=err_f, creationflags=CREATE_NO_WINDOW)
     PID_FILE.write_text(str(proc.pid), encoding="ascii")
     trim_pid = spawn_trim_watchdog(proc.pid, args.trim_above_mb, args.trim_interval)
-    print(f"starting {p.quant} loop={args.loop or p.loop} ctx={args.ctx} cache={args.cache_mib or (p.cache_mib_vision if args.mmproj else p.cache_mib_text)}MiB "
-          f"pid={proc.pid} trim_pid={trim_pid} port={args.port} ...", flush=True)
+    use_vision = bool(args.mmproj or args.mmproj_path)
+    cache_mib = args.cache_mib if args.cache_mib is not None else (p.cache_mib_vision if use_vision else p.cache_mib_text)
+    kv_resident = args.kv_resident if args.kv_resident is not None and args.kv_resident >= 0 else (p.kv_resident_vision if use_vision else p.kv_resident_text)
+    print(f"starting {p.quant} loop={args.loop or p.loop} ctx={args.ctx} cache={cache_mib}MiB "
+          f"kvres={kv_resident} pid={proc.pid} trim_pid={trim_pid} port={args.port} ...", flush=True)
     deadline = time.time() + args.wait
     while time.time() < deadline:
         if http_health(args.port):
@@ -355,6 +369,7 @@ def main() -> int:
     st.add_argument("--loop", type=int, choices=(1, 2, 3), default=0, help="loop passes (default: profile, 3)")
     st.add_argument("--ctx", type=int, default=163840)
     st.add_argument("--cache-mib", type=int, default=None)
+    st.add_argument("--kv-resident", type=int, default=-1, help="resident KV window cells (0 disables; default: profile)")
     st.add_argument("--port", type=int, default=8765)
     st.add_argument("--kv", default="q4_0")
     st.add_argument("--threads", type=int, default=4)

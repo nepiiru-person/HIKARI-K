@@ -62,6 +62,8 @@
 | `loop3_<model>_mmlu114.json` | Looped-Qwen4 loop3 MMLU 114: IQ2_XXS 96/114 (84.2%)、IQ1_S 88/114 (77.2%) |
 | `loop3_<model>_mbpp20.json` | Looped-Qwen4 loop3 MBPP 20: IQ2_XXS 15/20 (75%)、IQ1_S 14/20 (70%) |
 | `loop3_<model>_gsm8k10.json` | Looped-Qwen4 loop3 GSM8K 10: 両モデル 10/10 (100%) |
+| `memory_qwen4_native_loop_iq2xxs_loop3_c3584_u4096_kvres8192_full150k.json` | **Looped loop3 IQ2_XXS tuned 150k**: cache3584/ubatch4096/kv-resident8192, prefill 410.74 / decode **18.91 tok/s**, VRAM 7,940MiB, RSS peak 4,609MB |
+| `memory_qwen4_native_loop_iq1s_loop3_c2304_u4096_full150k.json` | **Looped loop3 IQ1_S tuned 150k**: cache2304/ubatch4096, prefill 530.30 / decode **25.41 tok/s**, VRAM 7,819MiB, RSS peak 4,888MB |
 | `agentic_ornith_smoke.json` | Ornith 9B agent smoke (bigrepo, csv, lru: 3/3) |
 | `fit_qwen4-*.json` | Qwen4-35B-A3B Q4/Q3 memory preflight (both infeasible on 8+4GB) |
 | `memory_gemma12_*.json` | Gemma4-12B Q4 at 32k/64k/262k-config |

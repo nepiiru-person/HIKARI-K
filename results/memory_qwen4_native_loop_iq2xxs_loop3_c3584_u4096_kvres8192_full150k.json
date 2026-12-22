@@ -1,0 +1,132 @@
+{
+  "mode": "mmap",
+  "profile": "qwen4-35b-a3b-iq2-xxs",
+  "model": "P:\\AI Program\\AI\\models\\qwen4-35b-a3b\\UD-IQ2_XXS\\Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf",
+  "ctx": 163840,
+  "prompt_chars": 619000,
+  "question": "Write a detailed 100-word paragraph about the ocean.",
+  "image": null,
+  "image_bytes": 0,
+  "before": {
+    "system_used_gb": 11.74,
+    "system_available_gb": 5.13,
+    "vram": [
+      {
+        "index": "0",
+        "used_mib": 44,
+        "total_mib": 8192
+      },
+      {
+        "index": "1",
+        "used_mib": 883,
+        "total_mib": 4096
+      }
+    ]
+  },
+  "after_load": {
+    "rss_mb": 934.1,
+    "private_mb": 10250.9,
+    "vms_mb": 10250.9,
+    "system_used_gb": 14.39,
+    "system_available_gb": 2.48,
+    "vram": [
+      {
+        "index": "0",
+        "used_mib": 7812,
+        "total_mib": 8192
+      },
+      {
+        "index": "1",
+        "used_mib": 874,
+        "total_mib": 4096
+      }
+    ],
+    "load_s": 5.5
+  },
+  "peak": {
+    "rss_mb": 4609.0,
+    "private_mb": 10635.7,
+    "system_used_gb": 16.36,
+    "vram": [
+      {
+        "index": "0",
+        "used_mib": 7940,
+        "total_mib": 8192
+      },
+      {
+        "index": "1",
+        "used_mib": 924,
+        "total_mib": 4096
+      }
+    ]
+  },
+  "peak_raw": {
+    "rss_mb": 4609.0,
+    "private_mb": 10635.7,
+    "system_used_gb": 16.36,
+    "vram": [
+      {
+        "index": "0",
+        "used_mib": 7940,
+        "total_mib": 8192
+      },
+      {
+        "index": "1",
+        "used_mib": 931,
+        "total_mib": 4096
+      }
+    ]
+  },
+  "trim": {
+    "above_mb": 5000.0,
+    "interval_s": 0.25,
+    "count": 0,
+    "enabled": true
+  },
+  "after_request": {
+    "rss_mb": 2696.8,
+    "private_mb": 10415.3,
+    "system_used_gb": 12.22,
+    "system_available_gb": 4.65,
+    "vram": [
+      {
+        "index": "0",
+        "used_mib": 7901,
+        "total_mib": 8192
+      },
+      {
+        "index": "1",
+        "used_mib": 904,
+        "total_mib": 4096
+      }
+    ]
+  },
+  "request": {
+    "prompt_tokens": 151121,
+    "completion_tokens": 128,
+    "elapsed_s": 374.77,
+    "status": 200,
+    "prefill_tok_s": 410.74,
+    "decode_tok_s": 18.91,
+    "decode_tokens": 128
+  },
+  "timings": {
+    "cache_n": 0,
+    "prompt_n": 151121,
+    "prompt_ms": 367920.722,
+    "prompt_per_token_ms": 2.4346101600704073,
+    "prompt_per_second": 410.7433774822827,
+    "predicted_n": 128,
+    "predicted_ms": 6717.721,
+    "predicted_per_token_ms": 52.895440944881884,
+    "predicted_per_second": 18.90522098193718,
+    "moe_cache_hits": 71609,
+    "moe_cache_misses": 1551
+  },
+  "metrics_moe": {
+    "llamacpp:moe_cache_hits_total": 72268.0,
+    "llamacpp:moe_cache_misses_total": 1789.0,
+    "llamacpp:moe_cache_uploaded_bytes_total": 1651500000.0
+  },
+  "response_preview": "The ocean is the ungraspable phantom of life, a vast and indifferent expanse that swallows the records of men and permits no monuments. It is a mirror of the unaccountable, reflecting the image of our own deepest desires and fears back at us from its restless surface. Here, the mightiest leviathans roll their island bulk beneath the waves, while man, in his fragile wooden craft, daunts the element"
+}

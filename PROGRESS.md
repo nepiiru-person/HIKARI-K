@@ -376,6 +376,32 @@
   Q2_K_XLのloop3は未計測。モデル/ハーネスエラーは0件。
 - 詳細: `docs/29_QWEN4_LOOP3_BENCHMARKS.md`、JSON: `results/loop3_*.json`。
 
+### Looped-Qwen4 loop3 150k 追加速度チューニング（2026-12-22）
+
+- 対象: `vendor/llama-qwen4-loop/llama-server.exe`、loop3、ctx163840、128生成、compact indexer、no-mmproj、trim5G。
+- **IQ2_XXS**:
+  - 初期 c2048/u4096: prefill 408.29 / decode 16.49 tok/s、377.96s、VRAM 7,810MiB、RSS peak 4,842MB。
+  - **採用 c3584/u4096/kv-resident8192**: prefill **410.74** / decode **18.91 tok/s（+14.7%）**、374.77s、
+    VRAM 7,940MiB、RSS peak 4,609MB、MoE hit 97.9%、upload 1.65GB（初期4.01GB）。
+    system before 11.74GB→peak 16.36GB（他アプリ混雑環境、trim 0）。
+  - 不採用: c2816/u2048（prefill 285.08 / decode 20.67、合計536sで悪化）、
+    c4096/u2048/kvres4096（prefill313.23 / decode19.82、合計489s）、
+    c3840/u4096/kvres4096（prefill107で崩壊）、cpu-share0.2（短い入力decode17.74）、threads6（22.44）等。
+- **IQ1_S**:
+  - 初期 c2048/u4096: prefill 521.68 / decode 23.46 tok/s、295.23s、VRAM 7,608MiB、RSS peak 4,987MB。
+  - **採用 c2304/u4096（kvresなし）**: prefill **530.30** / decode **25.41 tok/s（+8.3%）**、290.04s（126生成）、
+    VRAM 7,819MiB、RSS peak 4,888MB、MoE hit 96.3%、upload 2.07GB（初期2.66GB）。
+  - c3584/u4096/kvres8192: prefill564.69 / decode23.25、273.19sと合計は速いがdecodeは同等のため不採用。
+- 知見: `--ubatch-size 2048` は150k prefillを約30%落とす（短い入力では見えない）。
+  `--kv-resident` はVRAMを約1.2GB解放するが、ubatch4096では小さいホットウィンドウでprefillが崩壊するため、
+  IQ2はホット8192セルで採用。`--load-mode auto` でないとMoE重みのページロックが無効になる。
+- 既定値: `scripts/qwen4_loop.py` の IQ2=cache3584/kvres8192、IQ1=cache2304、両方 `--load-mode auto`・ubatch4096。
+  Vision使用時は cache2048・kvresなしへフォールバック。GUIプロファイルも同設定。
+- 未検証: 新キャッシュ設定での品質ベンチ再実行（`docs/29`は旧キャッシュ設定、計算式は変えない設計）。
+- 詳細: `docs/30_QWEN4_LOOP3_SPEED_TUNING.md`、JSON:
+  `results/memory_qwen4_native_loop_iq2xxs_loop3_c3584_u4096_kvres8192_full150k.json`,
+  `results/memory_qwen4_native_loop_iq1s_loop3_c2304_u4096_full150k.json`。
+
 ### Qwen4 150k/20tok/s/6GB RAM 徹底調査 (2026-12-19)
 
 - 調査レポート `docs/23_QWEN4_150K_20TPS_RESEARCH.md` を作成。Web/GitHub/HF APIで

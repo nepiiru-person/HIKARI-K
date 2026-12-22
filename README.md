@@ -184,8 +184,8 @@ RAM/VRAM/GPU/RSS をライブ表示します。
 | Ornith 35B-A3B Q3/Q4 | 15.08 / 14.64 tok/s（18未達、モデルファイル削除） |
 | Qwen4 IQ2_XXS 130k満杯 | **14.69 tok/s**（prefill 646.55、VRAM 7.55GB、Vision mmproj込み） |
 | Qwen4 Q2_K_XL 130k満杯 | **11.43 tok/s**（prefill 569.67、VRAM 7.81GB、Vision mmproj込み） |
-| **Qwen4 Looped loop3 IQ2_XXS 150k** | **16.49 tok/s**（prefill 408.29、VRAM 7,810MiB、RSS peak 4.84GB） |
-| **Qwen4 Looped loop3 IQ1_S 150k** | **23.46 tok/s**（prefill 521.68、VRAM 7,608MiB、RSS peak 4.99GB） |
+| **Qwen4 Looped loop3 IQ2_XXS 150k** | **18.91 tok/s**（prefill 410.74、VRAM 7,940MiB、RSS peak 4.61GB、cache3584+kvres8192） |
+| **Qwen4 Looped loop3 IQ1_S 150k** | **25.41 tok/s**（prefill 530.30、VRAM 7,819MiB、RSS peak 4.89GB、cache2304） |
 | Qwen4 loop3 IQ2_XXS ベンチ | HumanEval **149/164 (90.9%)**、MMLU **96/114 (84.2%)**、MBPP 15/20、GSM8K 10/10 |
 | Qwen4 loop3 IQ1_S ベンチ | HumanEval **144/164 (87.8%)**、MMLU **88/114 (77.2%)**、MBPP 14/20、GSM8K 10/10 |
 
@@ -215,6 +215,7 @@ Qwen3.5-4B の 262k は、260,166 tokens を 374.5秒で prefill（デスクト�
 
 ## 更新履歴
 
+- **2026-12-22**: Looped-Qwen4 loop3 の150k速度チューニング。IQ2_XXS **18.91 tok/s**（prefill 410.74、cache3584+kvres8192）、IQ1_S **25.41 tok/s**（prefill 530.30、cache2304）。既定ランチャー・GUIプロファイル更新。詳細 `docs/30_QWEN4_LOOP3_SPEED_TUNING.md`。
 - **2026-12-20**: Looped-Qwen4 loop3 のベンチマーク実測。IQ2_XXS: HumanEval 149/164 (90.9%)・MMLU 96/114 (84.2%)・MBPP 15/20・GSM8K 10/10。IQ1_S: HumanEval 144/164 (87.8%)・MMLU 88/114 (77.2%)・MBPP 14/20・GSM8K 10/10。詳細 `docs/29_QWEN4_LOOP3_BENCHMARKS.md`。
 - **2026-12-20**: Looped-Qwen4 v2.2 ネイティブWindowsエンジンを構築。Unsloth mix `b13171-mix-ed41b12` + loop patch、loop3 150kで IQ2_XXS **16.49 tok/s** / IQ1_S **23.46 tok/s**、RSSピーク4.84/4.99GB、VRAM 7.81/7.61GB。GUIプロファイル・起動スクリプト・ビルドスクリプト追加。詳細 `docs/28_QWEN4_LOOPED_NATIVE_ARCH.md`。
 - **2026-12-19**: Qwen4 実行速度実測（Vision対応・ctx131,072満杯130,449 tokens）: IQ2_XXS 14.69 tok/s / Q2_K_XL 11.43 tok/s。詳細 `docs/21_QWEN4_SPEED_VISION.md`。

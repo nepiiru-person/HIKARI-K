@@ -416,6 +416,22 @@
   OOM時は `-CacheMiB 1024` 等で下げられる。起動中のGUIは再起動しないと新しいプロファイルが表示されない。
 - 詳細: `docs/31_QWEN4_LOOP_VISION.md`。
 
+### Looped-Qwen4 loop3 150k 追加高速化（KV-resident GPU gather, 2026-12-22）
+
+- `GGML_CUDA_KV_RESIDENT_GATHER=1` を有効化し、テキスト用プロファイルを両モデル
+  `cache3584 + ubatch4096 + kv-resident8192 + GATHER=1 + load-mode auto` に統一。
+- **IQ2_XXS 150k**: prefill **437.62** / decode **23.84 tok/s**（初期16.49比 +44.6%）、350.90秒、
+  VRAM 7,919MiB、RSS peak 4,860.0MB、MoE hit 97.9%、upload 1.61GB、trim 1回。
+- **IQ1_S 150k**: prefill **566.35** / decode **29.41 tok/s**（初期23.46比 +25.4%）、271.15秒（123生成）、
+  VRAM 7,719MiB、RSS peak 5,000.0MB、MoE hit 98.3%、upload 1.03GB、trim 1回。
+- 不採用: `GGML_CUDA_MOE_COMPACT_FETCH=1`（約7.6kで decode 27.58 vs28.33）、
+  `kv-resident 16384`（約2万でdecode +1.5%だがVRAM+72MiBのため8192維持）。
+- VisionプロファイルはVRAM余裕優先で `cache1792+kv-resident8192`・GATHERなしを維持。
+- 既定ランチャー/GUIプロファイル更新、pytest 10 passed。品質ベンチは旧設定のため新設定での再実行は未実施。
+- 詳細: `docs/32_QWEN4_LOOP3_KV_GATHER.md`、JSON:
+  `results/memory_qwen4_native_loop_iq2xxs_loop3_c3584_u4096_kvres8192_gather_full150k.json`,
+  `results/memory_qwen4_native_loop_iq1s_loop3_c3584_u4096_kvres8192_gather_full150k.json`。
+
 ### Qwen4 150k/20tok/s/6GB RAM 徹底調査 (2026-12-19)
 
 - 調査レポート `docs/23_QWEN4_150K_20TPS_RESEARCH.md` を作成。Web/GitHub/HF APIで

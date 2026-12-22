@@ -20,9 +20,9 @@ Qwen4-35B-A3B の既存 GGUF を変更せず、Looped-Qwen4（Jason Titus v2.2 l
 - 追加のメモリ実測: IQ2 は before 8.02GB → システムピーク 14.84GB、IQ1_S は before 7.90GB →
   13.96GB（他アプリ・ページキャッシュ込みのシステム使用量）。プロセスRSSピークは両方とも5GB未満。
   詳細は結果JSONを参照。
-- **追加速度チューニング（2026-12-22, `docs/30_QWEN4_LOOP3_SPEED_TUNING.md`）**:
-  IQ2は `cache3584 + ubatch4096 + kv-resident8192` で **prefill 410.74 / decode 18.91 tok/s**（decode +14.7%）、
-  IQ1_Sは `cache2304 + ubatch4096` で **prefill 530.30 / decode 25.41 tok/s**（decode +8.3%）に改善。
+- **追加高速化（2026-12-22, `docs/32_QWEN4_LOOP3_KV_GATHER.md`）**:
+  `GGML_CUDA_KV_RESIDENT_GATHER=1` と `cache3584 + kv-resident8192` により、
+  IQ2_XXS **prefill 437.62 / decode 23.84 tok/s**、IQ1_S **prefill 566.35 / decode 29.41 tok/s**。
   ランチャーとGUIプロファイルの既定値も更新済み。
 
 ### 短いプロンプトでの確認（ctx 131,072、約1,958 tokens、64生成、cache 2048、trim5G）

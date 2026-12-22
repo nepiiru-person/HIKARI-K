@@ -59,7 +59,7 @@ powershell -ExecutionPolicy Bypass -File scripts\serve_qwen4_loop.ps1 -Profile i
 
 - **VRAMピークが約7,970 / 8,192MiB** と余裕が約220MiBしかない。他アプリがGPUメモリを使う場合や、
   大きい画像・複数枚・`--image-max-tokens` 増加ではOOMリスクがある。必要なら `-CacheMiB 1024` 等で下げる。
-- **150kフル入力 + 画像**（約152k tokens）での実測は未実施。テキスト150kは `docs/30` で実測済み、
+- **150kフル入力 + 画像**（約152k tokens）での実測は未実施。テキスト150kは `docs/32` で実測済み、
   画像付きは ctx163,840・短いテキスト＋画像で動作確認した段階。
 - kv-residentによりQSA KVのコールド部分はピン留めホストメモリへ置かれる。プロセスRSSだけでなく
   システムRAMも確認すること。

@@ -75,6 +75,8 @@
   6GB級のプロセスRSS目標を重視するなら効果はあるが、システム全体のRAMには余裕を見る必要がある。
 - IQ1は元々MoEキャッシュのヒット率が高く、kv-residentのgatherコストがdecode改善を相殺したため、
   キャッシュ2304のみ（kvresなし）の方が速かった。
+- `GGML_CUDA_KV_RESIDENT_GATHER=1` を使う最新設定は `docs/32_QWEN4_LOOP3_KV_GATHER.md` を参照
+  （150kで IQ2 decode 23.84 / IQ1_S decode 29.41 tok/s）。
 - **`--load-mode auto` が重要**: MoEキャッシュの「mmap重みをその場でページロック」機能は
   `LLAMA_LOAD_MODE_AUTO` のときだけ有効。`--load-mode mmap` を明示するとページロックされない。
   今回の実測はすべて既定の auto で行い、ランチャー/GUIプロファイルも `auto` に統一した。

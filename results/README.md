@@ -64,6 +64,8 @@
 | `loop3_<model>_gsm8k10.json` | Looped-Qwen4 loop3 GSM8K 10: 両モデル 10/10 (100%) |
 | `memory_qwen4_native_loop_iq2xxs_loop3_c3584_u4096_kvres8192_full150k.json` | **Looped loop3 IQ2_XXS tuned 150k**: cache3584/ubatch4096/kv-resident8192, prefill 410.74 / decode **18.91 tok/s**, VRAM 7,940MiB, RSS peak 4,609MB |
 | `memory_qwen4_native_loop_iq1s_loop3_c2304_u4096_full150k.json` | **Looped loop3 IQ1_S tuned 150k**: cache2304/ubatch4096, prefill 530.30 / decode **25.41 tok/s**, VRAM 7,819MiB, RSS peak 4,888MB |
+| `memory_qwen4_native_loop_iq2xxs_loop3_c3584_u4096_kvres8192_gather_full150k.json` | **Looped loop3 IQ2_XXS 最新 150k**: cache3584+kvres8192+GATHER=1, prefill **437.62** / decode **23.84 tok/s**, VRAM 7,919MiB, RSS peak 4,860MB, hit 97.9% |
+| `memory_qwen4_native_loop_iq1s_loop3_c3584_u4096_kvres8192_gather_full150k.json` | **Looped loop3 IQ1_S 最新 150k**: cache3584+kvres8192+GATHER=1, prefill **566.35** / decode **29.41 tok/s**, VRAM 7,719MiB, RSS peak 5,000MB, hit 98.3% |
 | `agentic_ornith_smoke.json` | Ornith 9B agent smoke (bigrepo, csv, lru: 3/3) |
 | `fit_qwen4-*.json` | Qwen4-35B-A3B Q4/Q3 memory preflight (both infeasible on 8+4GB) |
 | `memory_gemma12_*.json` | Gemma4-12B Q4 at 32k/64k/262k-config |

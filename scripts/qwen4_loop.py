@@ -48,6 +48,8 @@ class LoopProfile:
     cache_mib_vision: int
     kv_resident_text: int = 0
     kv_resident_vision: int = 0
+    kv_gather_text: bool = False
+    kv_gather_vision: bool = False
     loop: int = 3
     ctx: int = 163840
 
@@ -61,14 +63,19 @@ PROFILES: dict[str, LoopProfile] = {
         cache_mib_vision=1792,
         kv_resident_text=8192,
         kv_resident_vision=8192,
+        kv_gather_text=True,
+        kv_gather_vision=False,
     ),
     "iq1": LoopProfile(
         name="iq1",
         quant="UD-IQ1_S",
         model=QWEN4_DIR / "UD-IQ1_S" / "Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf",
-        cache_mib_text=2304,
+        cache_mib_text=3584,
         cache_mib_vision=1792,
+        kv_resident_text=8192,
         kv_resident_vision=8192,
+        kv_gather_text=True,
+        kv_gather_vision=False,
     ),
 }
 
@@ -196,12 +203,20 @@ def cmd_start(args) -> int:
         kill_pid(old_trim)
 
     LOGS_DIR.mkdir(exist_ok=True)
+    use_vision = bool(args.mmproj or args.mmproj_path)
+    cache_mib = args.cache_mib if args.cache_mib is not None else (p.cache_mib_vision if use_vision else p.cache_mib_text)
+    kv_resident = args.kv_resident if args.kv_resident is not None and args.kv_resident >= 0 else (p.kv_resident_vision if use_vision else p.kv_resident_text)
     env = {
         **os.environ,
         "LLAMA_QSA_COMPACT_INDEXER": "1",
         "CUDA_DEVICE_ORDER": "PCI_BUS_ID",
         "CUDA_VISIBLE_DEVICES": "0",
     }
+    kv_gather = p.kv_gather_vision if use_vision else p.kv_gather_text
+    if kv_resident > 0 and kv_gather:
+        env["GGML_CUDA_KV_RESIDENT_GATHER"] = "1"
+    else:
+        env.pop("GGML_CUDA_KV_RESIDENT_GATHER", None)
     for item in args.env:
         k, sep, v = item.partition("=")
         if not sep:
@@ -214,11 +229,8 @@ def cmd_start(args) -> int:
     proc = subprocess.Popen(cmd, cwd=ROOT, env=env, stdout=out_f, stderr=err_f, creationflags=CREATE_NO_WINDOW)
     PID_FILE.write_text(str(proc.pid), encoding="ascii")
     trim_pid = spawn_trim_watchdog(proc.pid, args.trim_above_mb, args.trim_interval)
-    use_vision = bool(args.mmproj or args.mmproj_path)
-    cache_mib = args.cache_mib if args.cache_mib is not None else (p.cache_mib_vision if use_vision else p.cache_mib_text)
-    kv_resident = args.kv_resident if args.kv_resident is not None and args.kv_resident >= 0 else (p.kv_resident_vision if use_vision else p.kv_resident_text)
     print(f"starting {p.quant} loop={args.loop or p.loop} ctx={args.ctx} cache={cache_mib}MiB "
-          f"kvres={kv_resident} pid={proc.pid} trim_pid={trim_pid} port={args.port} ...", flush=True)
+          f"kvres={kv_resident} gather={int(kv_resident > 0 and kv_gather)} pid={proc.pid} trim_pid={trim_pid} port={args.port} ...", flush=True)
     deadline = time.time() + args.wait
     while time.time() < deadline:
         if http_health(args.port):

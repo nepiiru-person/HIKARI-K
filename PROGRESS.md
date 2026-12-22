@@ -402,6 +402,20 @@
   `results/memory_qwen4_native_loop_iq2xxs_loop3_c3584_u4096_kvres8192_full150k.json`,
   `results/memory_qwen4_native_loop_iq1s_loop3_c2304_u4096_full150k.json`。
 
+### Looped-Qwen4 loop3 画像入力（Vision）項目追加（2026-12-22）
+
+- GUIプロファイルを追加: `qwen4-35b-a3b-iq2-xxs-loop-vision` / `qwen4-35b-a3b-iq1s-loop-vision`。
+  `mmproj=mmproj-F16.gguf` を設定したため、モデル詳細が「Vision: 対応（画像添付可）」になり、
+  WPFの「画像を添付」ボタンが有効になる。テキスト高速用の `-loop` プロファイルはそのまま維持。
+- CLI: `scripts\serve_qwen4_loop.ps1 -Vision`（`-Mmproj` も同義）、`qwen4_loop.py --vision` / `--mmproj`。
+  Vision使用時はVRAM確保のため `cache1792 + kv-resident8192 + load-mode auto` に自動切替。
+- ローカル動作確認（ctx163840、cache1792+kvres8192、mmproj-F16、`docs/gui.png`添付、prompt約1608 tokens）:
+  - IQ2_XXS + loop3 + Vision: HTTP 200、VRAM peak 7,967MiB、HIKARI-KのUI画面と説明。
+  - IQ1_S + loop3 + Vision: HTTP 200、VRAM peak 7,969MiB、HIKARI-KのチャットUIと説明。
+- 注意: VRAM余裕が約220MiBと小さい。150kフル入力＋画像は未検証（ctx163840・短い入力＋画像で確認）。
+  OOM時は `-CacheMiB 1024` 等で下げられる。起動中のGUIは再起動しないと新しいプロファイルが表示されない。
+- 詳細: `docs/31_QWEN4_LOOP_VISION.md`。
+
 ### Qwen4 150k/20tok/s/6GB RAM 徹底調査 (2026-12-19)
 
 - 調査レポート `docs/23_QWEN4_150K_20TPS_RESEARCH.md` を作成。Web/GitHub/HF APIで

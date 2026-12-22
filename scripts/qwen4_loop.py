@@ -58,16 +58,17 @@ PROFILES: dict[str, LoopProfile] = {
         quant="UD-IQ2_XXS",
         model=QWEN4_DIR / "UD-IQ2_XXS" / "Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf",
         cache_mib_text=3584,
-        cache_mib_vision=2048,
+        cache_mib_vision=1792,
         kv_resident_text=8192,
-        kv_resident_vision=0,
+        kv_resident_vision=8192,
     ),
     "iq1": LoopProfile(
         name="iq1",
         quant="UD-IQ1_S",
         model=QWEN4_DIR / "UD-IQ1_S" / "Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf",
         cache_mib_text=2304,
-        cache_mib_vision=2048,
+        cache_mib_vision=1792,
+        kv_resident_vision=8192,
     ),
 }
 
@@ -376,7 +377,7 @@ def main() -> int:
     st.add_argument("--batch", type=int, default=4096)
     st.add_argument("--ubatch", type=int, default=4096)
     st.add_argument("--loop-cd", default="0")
-    st.add_argument("--mmproj", action="store_true", help="enable the vision projector")
+    st.add_argument("--mmproj", "--vision", action="store_true", dest="mmproj", help="enable image input (vision projector)")
     st.add_argument("--mmproj-path", default="")
     st.add_argument("--trim-above-mb", type=float, default=5000.0, help="0 disables the RSS watchdog")
     st.add_argument("--trim-interval", type=float, default=0.25)

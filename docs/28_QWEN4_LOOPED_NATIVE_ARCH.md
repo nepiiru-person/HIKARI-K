@@ -126,8 +126,11 @@ powershell -ExecutionPolicy Bypass -File scripts\stop_qwen4_loop.ps1
 ```
 
 - 既定ポートは 8765（OpenAI互換 `/v1`）。`-Port` / `HIKARI_LLAMA_PORT` で変更可能。
-- `-Mmproj` を付けると画像プロジェクタを有効化するが、loop3の150kではVRAMが
-  すでに7.6〜7.8GBのため、テキスト専用推奨（画像併用は未検証）。
+- `-Vision` / `-Mmproj` を付けると画像プロジェクタ（mmproj-F16）を有効化する。VRAM確保のため
+  `cache=1792` + `kv-resident8192` に切り替わり、ctx163,840で `docs/gui.png` の画像説明に成功した
+  （VRAMピーク約7,970MiB。150kフル入力＋画像は未検証、詳細は `docs/31_QWEN4_LOOP_VISION.md`）。
+- GUIにも `qwen4-35b-a3b-iq2-xxs-loop-vision` / `qwen4-35b-a3b-iq1s-loop-vision` を追加し、
+  「Vision: 対応（画像添付可）」として画像添付ボタンが有効になる。
 - GUI（WPF）にも以下のプロファイルを追加した:
   - `qwen4-35b-a3b-iq2-xxs-loop`（loop3 / ctx163840 / cache2048 / trim5G）
   - `qwen4-35b-a3b-iq1s-loop`（loop3 / ctx163840 / cache2048 / trim5G）
@@ -197,7 +200,8 @@ $env:LLAMA_QSA_COMPACT_INDEXER = "1"
 - ネイティブWindowsビルドは既存Unsloth prebuiltと同程度のloopなし速度（短文比較）。
 
 ### 未検証・注意
-- **loop3 + mmproj（画像入力）**は150kで未検証。VRAM余裕からOOMリスクが高い。
+- **loop3 + mmproj（画像入力）の150kフル入力**は未検証（ctx163,840・短い入力＋画像は `docs/31` で動作確認済み。
+  VRAMピーク約7,970MiBのため大きい画像や他アプリ併用時はOOMリスクあり）。
 - **loop3の品質ベンチマーク**（HumanEval/MMLU/MBPP等）は今回未実施。ストレートな英文生成の
   確認のみ。loopなしの既存IQ2/IQ1品質結果は `docs/25` / `docs/26` を参照。
 - **loop 2** や `loop_cd != 0`、thinking有効時の速度・品質は今回の目標外で未計測。

@@ -84,7 +84,9 @@
 ### `scripts/qwen4_loop.py`
 - IQ2: `cache_mib_text=3584`, `kv_resident_text=8192`, `ubatch=4096`, `--load-mode auto`
 - IQ1: `cache_mib_text=2304`, `kv_resident_text=0`, `ubatch=4096`, `--load-mode auto`
-- Vision（`-Mmproj`）使用時はVRAM保護のため `cache=2048`・kv-residentなしへ自動フォールバック。
+- Vision（`-Vision` / `-Mmproj` / `--vision`）使用時はVRAM確保のため `cache=1792` + `kv-resident8192` に
+  自動切り替えする。GUIには専用の `qwen4-35b-a3b-iq2-xxs-loop-vision` / `qwen4-35b-a3b-iq1s-loop-vision`
+  プロファイルを追加（詳細 `docs/31_QWEN4_LOOP_VISION.md`）。
 
 ### GUIプロファイル（`src/hikari/profiles.py`）
 - `qwen4-35b-a3b-iq2-xxs-loop`: cache 3584 / kv-resident 8192 / load_mode auto

@@ -4,7 +4,7 @@
 # Examples:
 #   powershell -File scripts\serve_qwen4_loop.ps1                 # IQ2_XXS, loop 3, 150k ctx
 #   powershell -File scripts\serve_qwen4_loop.ps1 -Profile iq1    # IQ1_S, loop 3
-#   powershell -File scripts\serve_qwen4_loop.ps1 -Loop 2 -Mmproj # loop 2 + vision projector
+#   powershell -File scripts\serve_qwen4_loop.ps1 -Loop 2 -Vision # loop 2 + vision projector
 param(
     [ValidateSet("iq2", "iq1")]
     [string]$Profile = "iq2",
@@ -13,6 +13,7 @@ param(
     [int]$Ctx = 163840,
     [int]$Port = 0,
     [int]$CacheMiB = 0,
+    [switch]$Vision,
     [switch]$Mmproj,
     [double]$TrimAboveMB = 5000
 )
@@ -26,6 +27,6 @@ $cli = Join-Path $PSScriptRoot "qwen4_loop.py"
 $pyArgs = @($cli, "start", "--profile", $Profile, "--ctx", "$Ctx", "--port", "$Port", "--trim-above-mb", "$TrimAboveMB")
 if ($Loop -gt 0) { $pyArgs += @("--loop", "$Loop") }
 if ($CacheMiB -gt 0) { $pyArgs += @("--cache-mib", "$CacheMiB") }
-if ($Mmproj) { $pyArgs += "--mmproj" }
+if ($Mmproj -or $Vision) { $pyArgs += "--mmproj" }
 & $py @pyArgs
 exit $LASTEXITCODE

@@ -86,7 +86,7 @@ IQ1は `--profile qwen4-35b-a3b-131k` にする。
   品質再実行は未実施（MoEキャッシュ・KV配置・gatherは計算式を変えない設計だが厳密な同一出力再検証はなし）。
 - VisionプロファイルはGATHERなしのまま（画像入力時のVRAM余裕が約220MiBと小さいため）。
   → 更新: `docs/33_QWEN4_LOOP_VISION_SPEED.md` でVisionに `GATHER=1` を適用し、
-  短〜中用 `*-loop-vision` と150k用 `*-loop-vision-150k` に分けた。
+  画像用プロファイルは `*-loop-vision` 1つ（ctx<65536/>=65536で設定を自動切替）に統合した。
 - 速度は他アプリのRAM/GPU使用量・ページキャッシュ状態で変動する。今回の150k実測も
   system RAMピークは16GB機の上限付近（他アプリ込み）だった。
 - IQ2のVRAM余裕は約273MiB。他GPUアプリ併用時はOOMリスクがあるため、必要なら `--moe-cache-mib 3072` 等に下げる。

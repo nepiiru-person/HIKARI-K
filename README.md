@@ -40,7 +40,7 @@ HIKARI-K は、Apache-2.0 / MIT のオープンウェイトモデルを切り替
 
 | 層 | 内容 |
 |---|---|
-| モデル | Qwen3.5-4B (Apache-2.0, 262k) / Ornith-1.5-9B (MIT, 131k profile) |
+| モデル | Qwen3.5-4B (Apache-2.0, 262k) / Ornith-1.5-9B (MIT, 163k profile) |
 | 推論 | llama.cpp (MIT), GGUF Q4_K_M, KV 量子化, flash attention |
 | エージェント | `src/hikari/agent.py` — 計画 → ツール → テスト → 修正 の自律ループ |
 | 長文メモリ | `src/hikari/memory.py` — HIMA (階層要約 + ハイブリッド検索) で 262k 超にも対応 |
@@ -52,8 +52,7 @@ HIKARI-K は、Apache-2.0 / MIT のオープンウェイトモデルを切り替
 | プロファイル | モデル | ライセンス | context | 実測RAM / VRAM |
 |---|---|---|---:|---:|
 | `qwen35-4b` | Qwen3.5-4B Q4_K_M | Apache-2.0 | 262,144 | 1.28 GB / 7.32 GB |
-| `ornith-15-9b` | Ornith-1.5-9B Q4_K_M | MIT | 131,072 | 1.21 GB / 7.73 GB |
-| `ornith-15-9b-163k` | Ornith-1.5-9B Q4_K_M | MIT | 163,840 | 1.33 GB / 7.91 GB |
+| `ornith-15-9b` | Ornith-1.5-9B Q4_K_M | MIT | 163,840 | 1.33 GB / 7.91 GB |
 | `qwen4-35b-a3b-q4` | Qwen4-35B-A3B Q4_K_M | Apache-2.0 | 131,072 | **不可**（必要 38.1GB / 予算 11GB） |
 | `qwen4-35b-a3b-q3` | Qwen4-35B-A3B Q3_K_M | Apache-2.0 | 131,072 | **不可**（必要 31.1GB / 予算 11GB） |
 
@@ -124,7 +123,7 @@ powershell -File scripts\serve_ornith.ps1 -Ctx 163840
 # IQ2_XXS decode 23.84 tok/s / IQ1_S decode 29.41 tok/s（詳細 docs/28, 32）
 powershell -ExecutionPolicy Bypass -File scripts\serve_qwen4_loop.ps1 -Profile iq2
 powershell -ExecutionPolicy Bypass -File scripts\serve_qwen4_loop.ps1 -Profile iq1
-# 画像入力を有効にする場合（GUIは *-loop-vision / *-loop-vision-150k を選択）
+# 画像入力を有効にする場合（GUIは *-loop-vision プロファイルを選択。ctx<65536とctx>=65536で自動切替）
 powershell -ExecutionPolicy Bypass -File scripts\serve_qwen4_loop.ps1 -Profile iq2 -Vision      # 短〜中コンテキスト向け
 powershell -ExecutionPolicy Bypass -File scripts\serve_qwen4_loop.ps1 -Profile iq2 -VisionLong  # 150k長文＋画像向け
 powershell -ExecutionPolicy Bypass -File scripts\stop_qwen4_loop.ps1
@@ -218,6 +217,7 @@ Qwen3.5-4B の 262k は、260,166 tokens を 374.5秒で prefill（デスクト�
 
 ## 更新履歴
 
+- **2026-12-23**: 重複プロファイルを統合。Ornith 9Bの131k/163kを `ornith-15-9b`（163k）に統一、旧Qwen4プレーンプロファイル2件はGUI非表示（ベンチ再現用に保持）、画像の短コンテキスト用/150k用を `*-loop-vision` 1つ（ctx<65536/>=65536で自動切替）に統合。
 - **2026-12-22**: Looped-Qwen4 画像入力（Vision）を高速化。Visionに `GGML_CUDA_KV_RESIDENT_GATHER=1` を適用し、短〜中用 `*-loop-vision` と150k長文用 `*-loop-vision-150k`（CPU mmproj + cache3584）を追加。150k＋画像で IQ2_XXS decode 15.49 tok/s、IQ1_S decode 24.28 tok/s。詳細 `docs/33_QWEN4_LOOP_VISION_SPEED.md`。
 - **2026-12-22**: Looped-Qwen4 loop3 150kを追加高速化。`GGML_CUDA_KV_RESIDENT_GATHER=1` + cache3584/kv-resident8192で IQ2_XXS **decode 23.84 tok/s**（prefill 437.62）、IQ1_S **decode 29.41 tok/s**（prefill 566.35）。詳細 `docs/32_QWEN4_LOOP3_KV_GATHER.md`。
 - **2026-12-22**: Looped-Qwen4 loop3 に画像入力（Vision）項目を追加。GUIプロファイル `qwen4-35b-a3b-iq2-xxs-loop-vision` / `qwen4-35b-a3b-iq1s-loop-vision`、CLI `-Vision` / `--vision`。VRAM確保のため cache1792 + kv-resident8192 に自動切替。`docs/gui.png` の画像説明を両モデルで確認。詳細 `docs/31_QWEN4_LOOP_VISION.md`。

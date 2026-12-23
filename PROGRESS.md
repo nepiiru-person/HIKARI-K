@@ -450,6 +450,20 @@
 - 品質ベンチは旧設定のため新Vision設定での再実行は未実施。150k+画像は1枚・1条件の実測。
 - 詳細: `docs/33_QWEN4_LOOP_VISION_SPEED.md`、JSON: `results/memory_qwen4_vision_loop_*.json`。
 
+### 重複プロファイル統合（2026-12-23）
+
+- 25プロファイル中18 GGUFが実体で、重複していたGUI項目を整理。
+- Ornith 1.5 9B: `ornith-15-9b`（131k）と `ornith-15-9b-163k` を **`ornith-15-9b`（ctx163840）1つに統合**。
+  `scripts/serve_ornith.ps1` の既定ctxも163840に更新。
+- Qwen4旧プレーンプロファイル `qwen4-35b-a3b-iq2-xxs` / `qwen4-35b-a3b-131k` は
+  ベンチ再現・CLI用にPROFILES/CATALOGへ残しつつ `hidden=True` でGUI一覧から非表示。
+- 画像用プロファイル `*-loop-vision` と `*-loop-vision-150k` を **`*-loop-vision` 1つに統合**。
+  `ServerManager._args` が選択ctxで自動切替: ctx<65536はGPU0 mmproj+cache1792+GATHER=1、
+  ctx>=65536はCPU mmproj+cache3584+GATHER=1+threads8+mtmd4096。
+  廃止した `*-loop-vision-150k` のPROFILES/CATALOG項目を削除。
+- GUI表示は25→20プロファイル（Qwen4はIQ2/IQ1各2項目、Ornithは1項目）。GGUFの実ファイルは削除なし。
+- WPFの表示名にloopテキスト/Visionプロファイルを追加。テスト10 passed。
+
 ### Qwen4 150k/20tok/s/6GB RAM 徹底調査 (2026-12-19)
 
 - 調査レポート `docs/23_QWEN4_150K_20TPS_RESEARCH.md` を作成。Web/GitHub/HF APIで

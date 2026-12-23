@@ -1,8 +1,9 @@
 # Start llama-server with Ornith 1.5 9B (MIT).
-# Default is the 131k / 8GB profile. For agent work you can use:
+# Default is the 163k / 8GB profile (163,840 ctx; merged old 131k/163k profiles).
+# For agent work you can use:
 #   powershell -File scripts\serve_ornith.ps1 -Ctx 32768 -Batch 512 -Ubatch 128
 param(
-    [int]$Ctx = 131072,
+    [int]$Ctx = 163840,
     [int]$Batch = 256,
     [int]$Ubatch = 64,
     [int]$Port = 0

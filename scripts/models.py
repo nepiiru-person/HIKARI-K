@@ -28,9 +28,13 @@ from hikari.profiles import PROFILES  # noqa: E402
 
 
 def cmd_list(_args: argparse.Namespace) -> int:
+    show_all = bool(getattr(_args, "all", False))
+    hidden = [n for n, p in PROFILES.items() if getattr(p, "hidden", False)]
     print(f"{'PROFILE':28} {'STATUS':9} {'SIZE':>8} {'MISSING':>8}  REPO")
     for name in sorted(PROFILES):
         p = PROFILES[name]
+        if getattr(p, "hidden", False) and not show_all:
+            continue
         avail = is_profile_available(name)
         entry = CATALOG.get(name)
         repo = entry.repo_id if entry else "(no catalog source)"
@@ -39,6 +43,8 @@ def cmd_list(_args: argparse.Namespace) -> int:
             f"{profile_size_bytes(name) / 1e9:7.2f}G "
             f"{missing_bytes(name) / 1e9:7.2f}G  {repo}"
         )
+    if hidden and not show_all:
+        print(f"({len(hidden)} hidden benchmark-only profiles omitted; use `models.py list --all` to show)")
     return 0
 
 
@@ -91,6 +97,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="HIKARI-K model manager")
     sub = ap.add_subparsers(dest="cmd", required=True)
     p_list = sub.add_parser("list", help="show profiles, local/missing status and sizes")
+    p_list.add_argument("--all", action="store_true", help="include hidden benchmark-only profiles")
     p_list.set_defaults(func=cmd_list)
     p_dl = sub.add_parser("download", help="download a profile from Hugging Face")
     p_dl.add_argument("profile")

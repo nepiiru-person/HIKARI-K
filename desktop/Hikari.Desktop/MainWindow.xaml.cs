@@ -116,8 +116,7 @@ public partial class MainWindow : Window
     private static string PrettyName(string name) => name switch
     {
         "qwen35-4b" => "Qwen3.5-4B",
-        "ornith-15-9b" => "Ornith 1.5 9B · 131k",
-        "ornith-15-9b-163k" => "Ornith 1.5 9B · 163k",
+        "ornith-15-9b" => "Ornith 1.5 9B · 163k",
         "gemma4-12b" => "Gemma 4 12B QAT",
         "gemma4-26b-a4b" => "Gemma 4 26B-A4B QAT",
         "deepseek-r1-8b" => "DeepSeek-R1-8B",
@@ -130,6 +129,10 @@ public partial class MainWindow : Window
         "qwen4-35b-a3b-q4-xl" => "Qwen4-35B-A3B Q4_K_XL",
         "qwen4-35b-a3b-q2-xl" => "Qwen4-35B-A3B Q2_K_XL",
         "qwen4-35b-a3b-iq2-xxs" => "Qwen4-35B-A3B IQ2_XXS",
+        "qwen4-35b-a3b-iq2-xxs-loop" => "Qwen4-35B-A3B IQ2_XXS · loop3",
+        "qwen4-35b-a3b-iq1s-loop" => "Qwen4-35B-A3B IQ1_S · loop3",
+        "qwen4-35b-a3b-iq2-xxs-loop-vision" => "Qwen4-35B-A3B IQ2_XXS · loop3 Vision",
+        "qwen4-35b-a3b-iq1s-loop-vision" => "Qwen4-35B-A3B IQ1_S · loop3 Vision",
         "qwen4-35b-a3b-q4" => "Qwen4-35B-A3B Q4",
         "qwen4-35b-a3b-q3" => "Qwen4-35B-A3B Q3",
         "bonsai-25-27b-q2" => "Bonsai 2.5 27B Q2_0",

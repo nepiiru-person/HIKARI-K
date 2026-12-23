@@ -6,7 +6,7 @@ Looped-Qwen4 v2.2 loop3 プロファイルで画像入力（`mmproj-F16.gguf`）
 今回の確認はローカル実測のみで、Web検索は使用していない。
 
 > 更新（2026-12-22）: 画像入力の高速化として `GGML_CUDA_KV_RESIDENT_GATHER=1` を追加し、
-> 短〜中コンテキスト用の `*-loop-vision` と150k長文用の `*-loop-vision-150k` の2構成にした。
+> 短〜中コンテキスト用／150k長文用の2構成を、コンテキスト長で自動切替する1つの `*-loop-vision` プロファイルに統合した。
 > 最新の速度・設定は `docs/33_QWEN4_LOOP_VISION_SPEED.md` を参照。以下は初期追加時の記録。
 
 ## 0. 追加した項目

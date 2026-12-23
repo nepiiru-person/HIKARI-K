@@ -27,6 +27,19 @@ def test_catalog_covers_profiles_and_qwen4_shares_engram():
         assert any(f.dest == ms.SHARED_QWEN4_MMPROJ for f in ms.CATALOG[name].files)
 
 
+def test_profiles_consolidated():
+    assert "ornith-15-9b-163k" not in PROFILES
+    assert PROFILES["ornith-15-9b"].ctx == 163840
+    assert PROFILES["qwen4-35b-a3b-131k"].hidden
+    assert PROFILES["qwen4-35b-a3b-iq2-xxs"].hidden
+    assert "qwen4-35b-a3b-iq2-xxs-loop-vision-150k" not in PROFILES
+    assert "qwen4-35b-a3b-iq1s-loop-vision-150k" not in PROFILES
+    for name in ("qwen4-35b-a3b-iq2-xxs-loop-vision", "qwen4-35b-a3b-iq1s-loop-vision"):
+        p = PROFILES[name]
+        assert p.mmproj is not None
+        assert p.extra_long and p.long_ctx_threshold == 65536
+
+
 def test_download_and_delete_roundtrip(tmp_path, monkeypatch):
     models = tmp_path / "models"
     gguf = models / "test-model" / "tiny.bin"

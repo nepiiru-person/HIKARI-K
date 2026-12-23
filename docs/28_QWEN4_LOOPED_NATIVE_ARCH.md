@@ -131,7 +131,7 @@ powershell -ExecutionPolicy Bypass -File scripts\stop_qwen4_loop.ps1
   （VRAMピーク約7,970MiB。150kフル入力＋画像は未検証、詳細は `docs/31_QWEN4_LOOP_VISION.md`）。
 - GUIにも `qwen4-35b-a3b-iq2-xxs-loop-vision` / `qwen4-35b-a3b-iq1s-loop-vision` を追加し、
   「Vision: 対応（画像添付可）」として画像添付ボタンが有効になる。
-- 画像高速化の最新構成は `docs/33_QWEN4_LOOP_VISION_SPEED.md`（短〜中用 `-loop-vision`、150k用 `-loop-vision-150k`）。
+- 画像高速化の最新構成は `docs/33_QWEN4_LOOP_VISION_SPEED.md`（`-loop-vision` 1プロファイルでctx<65536/>=65536を自動切替）。
 - GUI（WPF）にも以下のプロファイルを追加した:
   - `qwen4-35b-a3b-iq2-xxs-loop`（loop3 / ctx163840 / cache2048 / trim5G）
   - `qwen4-35b-a3b-iq1s-loop`（loop3 / ctx163840 / cache2048 / trim5G）

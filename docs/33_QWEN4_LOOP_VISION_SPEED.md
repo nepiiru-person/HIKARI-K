@@ -8,17 +8,15 @@
 
 ## 0. 結論（ローカル実測）
 
-画像入力を用途別に2構成へ分け、両方に `GGML_CUDA_KV_RESIDENT_GATHER=1` を適用した。
+画像入力は `*-loop-vision` 1プロファイルに統合し、コンテキスト長で構成を自動切替する（ctx<65536: GPU0 mmproj、ctx>=65536: CPU mmproj）。
+両構成とも `GGML_CUDA_KV_RESIDENT_GATHER=1` を適用した。
 
-| プロファイル | 構成 | 得意な場面 | 150k＋画像の実測（128生成） |
+| プロファイル | 構成 | 得意な場面 | 画像の実測 |
 |---|---|---|---|
-| `qwen4-35b-a3b-iq2-xxs-loop-vision` | mmprojをGPU0、cache1792、kvres8192、GATHER=1、threads4 | 短〜中コンテキストの画像チャット（画像エンコードが速い） | prefill 374.27 / decode **7.73** tok/s、423.72秒、VRAM 7,301MiB、hit 84.6% |
-| `qwen4-35b-a3b-iq2-xxs-loop-vision-150k` | mmprojをCPU、cache3584、kvres8192、GATHER=1、threads8、mtmd4096 | 150k長文＋画像（decode優先） | prefill 392.16 / decode **15.49** tok/s、396.97秒、VRAM 7,917MiB、hit 92.7% |
-| `qwen4-35b-a3b-iq1s-loop-vision` | mmprojをGPU0、cache1792、kvres8192、GATHER=1、threads4 | 短〜中コンテキストの画像チャット | 短い画像入力で合計16.37秒（GATHERなし33.35秒） |
-| `qwen4-35b-a3b-iq1s-loop-vision-150k` | mmprojをCPU、cache3584、kvres8192、GATHER=1、threads8、mtmd4096 | 150k長文＋画像（decode優先） | prefill 516.45 / decode **24.28** tok/s、300.45秒、VRAM 7,725MiB、hit 95.2% |
+| プロファイル `*-loop-vision` | 画像入力を1プロファイルに統合（ctxで自動切替）。ctx<65536: GPU0 mmproj + cache1792 + kvres8192 + GATHER=1 + threads4。ctx>=65536: CPU mmproj (`--no-mmproj-offload`) + cache3584 + kvres8192 + GATHER=1 + threads8 + mtmd4096 | 短〜中コンテキストは画像エンコード重視、長文はdecode重視 | 短い画像入力: IQ2合計19.97秒 / IQ1 16.37秒。150k＋画像: IQ2 decode **15.49** tok/s・396.97秒 / IQ1 decode **24.28** tok/s・300.45秒 |
 
-- IQ2の150k＋画像では、長文用プロファイルが通常Vision構成より **decode約2倍（7.73→15.49 tok/s）**、合計時間 **423.72→396.97秒**。
-- IQ1の150k＋画像（長文用）は **decode 24.28 tok/s**、300.45秒。
+- IQ2の150k＋画像では、ctx>=65536のCPU mmproj設定がctx<65536のGPU0構成より **decode約2倍（7.73→15.49 tok/s）**、合計時間 **423.72→396.97秒**。
+- IQ1の150k＋画像（ctx>=65536）は **decode 24.28 tok/s**、300.45秒。
 - テキスト用プロファイルの速度は `docs/32` のまま（IQ2 23.84 / IQ1 29.41 tok/s）。
 - 応答は全条件でHIKARI-KのUIを正しく説明し、HTTP 200・非有限ロジットなし。
 
@@ -66,12 +64,11 @@
 
 ### GUIプロファイル（`src/hikari/profiles.py`）
 - `qwen4-35b-a3b-iq2-xxs-loop-vision` / `qwen4-35b-a3b-iq1s-loop-vision`
-  - mmproj=GPU0、cache1792、kv-resident8192、`GGML_CUDA_KV_RESIDENT_GATHER=1`、threads4。
-  - 短〜中コンテキストの画像入力向け。
-- `qwen4-35b-a3b-iq2-xxs-loop-vision-150k` / `qwen4-35b-a3b-iq1s-loop-vision-150k`
-  - `--no-mmproj-offload`（CPU mmproj）、cache3584、kv-resident8192、GATHER=1、threads8、
-    `--mtmd-batch-max-tokens 4096`。
-  - 150k長文＋画像向け。
+  - 画像入力はこの1プロファイルに統合。選択したコンテキスト長で自動切替する。
+    - `ctx < 65536`: mmproj=GPU0、cache1792、kv-resident8192、GATHER=1、threads4（短〜中コンテキスト向け）
+    - `ctx >= 65536`: `--no-mmproj-offload`（CPU mmproj）、cache3584、kv-resident8192、GATHER=1、threads8、mtmd4096（150k長文＋画像向け）
+  - 短〜中用と150k用の2プロファイル（`-loop-vision-150k`）は廃止し、この1つにまとめた。
+- 旧プレーンプロファイル `qwen4-35b-a3b-iq2-xxs` / `qwen4-35b-a3b-131k` はベンチ再現用として残すが、GUIの一覧からは非表示（`hidden=True`）。
 
 ### CLI / PowerShell
 ```powershell

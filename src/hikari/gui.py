@@ -102,7 +102,11 @@ class ServerManager:
         mmproj = getattr(profile, "mmproj", None)
         if mmproj:
             args += ["--mmproj", str(mmproj)]
-        args += list(profile.extra)
+        extra = profile.extra
+        if (getattr(profile, "extra_long", ()) and getattr(profile, "long_ctx_threshold", 0)
+                and ctx >= profile.long_ctx_threshold):
+            extra = profile.extra_long
+        args += list(extra)
         args += ["--jinja", "--metrics", "--no-webui"]
         return args
 
@@ -662,9 +666,11 @@ def system_status(manager: ServerManager) -> dict:
 
 
 def profiles_payload() -> list[dict]:
-    preferred = {"qwen35-4b": 0, "ornith-15-9b-163k": 1, "ornith-15-9b": 2}
+    preferred = {"qwen35-4b": 0, "ornith-15-9b": 1}
     out = []
     for name, p in PROFILES.items():
+        if getattr(p, "hidden", False):
+            continue
         entry = catalog_entry(name)
         out.append({
             "name": name,

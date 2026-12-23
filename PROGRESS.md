@@ -464,6 +464,30 @@
 - GUI表示は25→20プロファイル（Qwen4はIQ2/IQ1各2項目、Ornithは1項目）。GGUFの実ファイルは削除なし。
 - WPFの表示名にloopテキスト/Visionプロファイルを追加。テスト10 passed。
 
+### Qwen4 IQ1_S テキスト・画像 30 tok/s達成（2026-12-23）
+
+- IQ1_Sの既定をloop3→**loop2**へ変更（ローカルエンジンのヘルプで `2 = recommended` を確認）。
+  IQ2_XXSはloop3のまま。
+- 150kテキスト（151,121 tokens、128生成）: prefill **725.32** / decode **33.33 tok/s**・212.81秒、
+  VRAM 7,269MiB、RSS peak 4,949.6MB、MoE hit 97.4%。
+  変更前loop3 cache3584は29.41 tok/s、loop3 cache3840でも29.57 tok/sで30未達だった。
+- 150k＋画像（`docs/gui.png`、152,376 tokens、128生成、CPU mmproj + cache4096 + threads8 + mtmd4096）:
+  prefill **712.97** / decode **31.32 tok/s**・217.93秒、VRAM 7,785MiB、RSS peak 4,992.8MB、MoE hit 95.0%。
+  loop2 cache3584は prefill801.73 / decode29.29 tok/s・194.63秒（30未達）だったため、
+  decode 30超を優先してIQ1 Vision長文cacheを4096MiBに増量（合計時間は23.3秒長くなる）。
+  変更前loop3 cache3584は prefill516.45 / decode24.28 tok/s・300.45秒。
+- 短い画像入力の参考値（IQ1 loop2、GPU0 mmproj + cache1792、1,606 tokens、64生成）:
+  prefill 206.70 / decode 22.60 tok/s、合計10.61秒、VRAM 6,601MiB（loop3は16.37秒）。
+- 不採用: loop3での `LLAMA_MOE_CACHE_SEED=0` とCPU expert pool（短画像probeで大幅悪化）。
+- `qwen4_loop.py` にプロファイル別 `cache_mib_vision_long` を追加（IQ1=4096 / IQ2=3584）、
+  IQ1既定loop=2。GUI/WPF表示名をloop2に更新。
+- 注意: loop2での品質ベンチマークは未実施。既存品質値はloop3時点（docs/29）。
+  150k＋画像は1枚・1条件の実測。
+- 詳細: `docs/34_QWEN4_IQ1_30TPS.md`、結果:
+  `results/memory_qwen4_native_loop_iq1s_loop2_c3584_u4096_kvres8192_gather_full150k.json`,
+  `results/memory_qwen4_vision_loop_iq1s_loop2_cpu_mmproj_c4096_gather_full150k.json`,
+  `results/memory_qwen4_vision_loop_iq1s_loop2_short_gpu0_gather.json`。
+
 ### Qwen4 150k/20tok/s/6GB RAM 徹底調査 (2026-12-19)
 
 - 調査レポート `docs/23_QWEN4_150K_20TPS_RESEARCH.md` を作成。Web/GitHub/HF APIで

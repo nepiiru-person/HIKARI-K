@@ -78,7 +78,8 @@ $env:GGML_CUDA_KV_RESIDENT_GATHER = "1"
   --out memory_qwen4_native_loop_iq2xxs_loop3_c3584_u4096_kvres8192_gather_full150k.json
 ```
 
-IQ1は `--profile qwen4-35b-a3b-131k` にする。
+IQ1は `--profile qwen4-35b-a3b-131k` にする。2026-12-23以降のIQ1既定はloop2
+（`--loop 2`、テキスト33.33 / 画像31.32 tok/s、`docs/34_QWEN4_IQ1_30TPS.md`）。
 
 ## 4. 注意・未検証
 

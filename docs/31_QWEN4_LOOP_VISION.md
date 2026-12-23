@@ -7,7 +7,8 @@ Looped-Qwen4 v2.2 loop3 プロファイルで画像入力（`mmproj-F16.gguf`）
 
 > 更新（2026-12-22）: 画像入力の高速化として `GGML_CUDA_KV_RESIDENT_GATHER=1` を追加し、
 > 短〜中コンテキスト用／150k長文用の2構成を、コンテキスト長で自動切替する1つの `*-loop-vision` プロファイルに統合した。
-> 最新の速度・設定は `docs/33_QWEN4_LOOP_VISION_SPEED.md` を参照。以下は初期追加時の記録。
+> 更新（2026-12-23）: IQ1_Sはloop2へ変更し、150k＋画像でdecode 31.32 tok/s（`docs/34_QWEN4_IQ1_30TPS.md`）。
+> 最新の速度・設定は `docs/33_QWEN4_LOOP_VISION_SPEED.md` と `docs/34_QWEN4_IQ1_30TPS.md` を参照。以下は初期追加時の記録。
 
 ## 0. 追加した項目
 

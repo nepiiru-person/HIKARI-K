@@ -6,7 +6,8 @@ Windows llama-server (no WSL VM memory overhead), with the measured
 compact-indexer / QSA / MoE-cache settings and an optional RSS trim watchdog.
 
 Examples:
-  .venv\\Scripts\\python.exe scripts\\qwen4_loop.py start --profile iq2 --loop 3
+  .venv\\Scripts\\python.exe scripts\\qwen4_loop.py start --profile iq2   # loop3 (default)
+  .venv\\Scripts\\python.exe scripts\\qwen4_loop.py start --profile iq1   # loop2 (default)
   .venv\\Scripts\\python.exe scripts\\qwen4_loop.py status
   .venv\\Scripts\\python.exe scripts\\qwen4_loop.py smoke --max-tokens 64
   .venv\\Scripts\\python.exe scripts\\qwen4_loop.py logs -n 60
@@ -50,6 +51,7 @@ class LoopProfile:
     kv_resident_vision: int = 0
     kv_gather_text: bool = False
     kv_gather_vision: bool = False
+    cache_mib_vision_long: int = 3584
     loop: int = 3
     ctx: int = 163840
 
@@ -76,6 +78,8 @@ PROFILES: dict[str, LoopProfile] = {
         kv_resident_vision=8192,
         kv_gather_text=True,
         kv_gather_vision=True,
+        cache_mib_vision_long=4096,
+        loop=2,
     ),
 }
 
@@ -130,7 +134,7 @@ def server_args(profile: LoopProfile, args) -> list[str]:
     if args.cache_mib is not None:
         cache_mib = args.cache_mib
     elif vision_long:
-        cache_mib = 3584
+        cache_mib = profile.cache_mib_vision_long
     else:
         cache_mib = profile.cache_mib_vision if use_vision else profile.cache_mib_text
     if args.kv_resident is not None and args.kv_resident >= 0:
@@ -216,7 +220,7 @@ def cmd_start(args) -> int:
     if args.cache_mib is not None:
         cache_mib = args.cache_mib
     elif vision_long:
-        cache_mib = 3584
+        cache_mib = p.cache_mib_vision_long
     else:
         cache_mib = p.cache_mib_vision if use_vision else p.cache_mib_text
     if args.kv_resident is not None and args.kv_resident >= 0:
@@ -398,7 +402,7 @@ def main() -> int:
 
     st = sub.add_parser("start", help="start the native Windows loop server")
     st.add_argument("--profile", choices=sorted(PROFILES), default="iq2")
-    st.add_argument("--loop", type=int, choices=(1, 2, 3), default=0, help="loop passes (default: profile, 3)")
+    st.add_argument("--loop", type=int, choices=(1, 2, 3), default=0, help="loop passes (default: profile; iq1=2 recommended, iq2=3)")
     st.add_argument("--ctx", type=int, default=163840)
     st.add_argument("--cache-mib", type=int, default=None)
     st.add_argument("--kv-resident", type=int, default=-1, help="resident KV window cells (0 disables; default: profile)")
@@ -409,7 +413,7 @@ def main() -> int:
     st.add_argument("--ubatch", type=int, default=4096)
     st.add_argument("--loop-cd", default="0")
     st.add_argument("--mmproj", "--vision", action="store_true", dest="mmproj", help="enable image input (vision projector on GPU0)")
-    st.add_argument("--vision-long", action="store_true", help="150k long-context vision: CPU mmproj + cache3584 + threads8")
+    st.add_argument("--vision-long", action="store_true", help="150k long-context vision: CPU mmproj + long cache (iq1=4096, iq2=3584) + threads8")
     st.add_argument("--mmproj-path", default="")
     st.add_argument("--trim-above-mb", type=float, default=5000.0, help="0 disables the RSS watchdog")
     st.add_argument("--trim-interval", type=float, default=0.25)

@@ -113,19 +113,19 @@ Q3は約28.5GBの重みが必要で、131k KVを足すと38GB/31GB必要です�
 # 3. サーバ起動 (262k context)
 powershell -File scripts\serve.ps1
 
-# Ornith 1.5 9B は 131k context (8GB profile)
+# Ornith 1.5 9B は 163k context（8GBの実用最大、30 tok/s、VRAM 7.91GB）
 powershell -File scripts\serve_ornith.ps1
 
-# 163k が 8GB の実用最大（30 tok/s、VRAM 7.91GB）
-powershell -File scripts\serve_ornith.ps1 -Ctx 163840
-
-# Looped-Qwen4 v2.2 ネイティブWindowsエンジン（loop3 / 150k）
-# IQ2_XXS decode 23.84 tok/s / IQ1_S decode 29.41 tok/s（詳細 docs/28, 32）
+# Looped-Qwen4 v2.2 ネイティブWindowsエンジン（150k）
+# IQ2_XXS loop3 decode 23.84 tok/s / IQ1_S loop2 decode 33.33 tok/s（詳細 docs/28, 32, 34）
 powershell -ExecutionPolicy Bypass -File scripts\serve_qwen4_loop.ps1 -Profile iq2
 powershell -ExecutionPolicy Bypass -File scripts\serve_qwen4_loop.ps1 -Profile iq1
 # 画像入力を有効にする場合（GUIは *-loop-vision プロファイルを選択。ctx<65536とctx>=65536で自動切替）
+# 150k＋画像: IQ2 loop3 decode 15.49 tok/s / IQ1 loop2 decode 31.32 tok/s（詳細 docs/33, 34）
 powershell -ExecutionPolicy Bypass -File scripts\serve_qwen4_loop.ps1 -Profile iq2 -Vision      # 短〜中コンテキスト向け
+powershell -ExecutionPolicy Bypass -File scripts\serve_qwen4_loop.ps1 -Profile iq1 -Vision      # 短〜中コンテキスト向け
 powershell -ExecutionPolicy Bypass -File scripts\serve_qwen4_loop.ps1 -Profile iq2 -VisionLong  # 150k長文＋画像向け
+powershell -ExecutionPolicy Bypass -File scripts\serve_qwen4_loop.ps1 -Profile iq1 -VisionLong  # 150k長文＋画像向け
 powershell -ExecutionPolicy Bypass -File scripts\stop_qwen4_loop.ps1
 
 # 4. 動作確認
@@ -187,7 +187,8 @@ RAM/VRAM/GPU/RSS をライブ表示します。
 | Qwen4 IQ2_XXS 130k満杯 | **14.69 tok/s**（prefill 646.55、VRAM 7.55GB、Vision mmproj込み） |
 | Qwen4 Q2_K_XL 130k満杯 | **11.43 tok/s**（prefill 569.67、VRAM 7.81GB、Vision mmproj込み） |
 | **Qwen4 Looped loop3 IQ2_XXS 150k** | **23.84 tok/s**（prefill 437.62、VRAM 7,919MiB、RSS peak 4.86GB、cache3584+kvres8192+GATHER） |
-| **Qwen4 Looped loop3 IQ1_S 150k** | **29.41 tok/s**（prefill 566.35、VRAM 7,719MiB、RSS peak 5.00GB、cache3584+kvres8192+GATHER） |
+| **Qwen4 Looped loop2 IQ1_S 150k** | **33.33 tok/s**（prefill 725.32、VRAM 7,269MiB、RSS peak 4.95GB、cache3584+kvres8192+GATHER） |
+| **Qwen4 Looped loop2 IQ1_S Vision 150k** | **31.32 tok/s**（prefill 712.97、VRAM 7,785MiB、RSS peak 4.99GB、CPU mmproj+cache4096+GATHER） |
 | Qwen4 loop3 IQ2_XXS ベンチ | HumanEval **149/164 (90.9%)**、MMLU **96/114 (84.2%)**、MBPP 15/20、GSM8K 10/10 |
 | Qwen4 loop3 IQ1_S ベンチ | HumanEval **144/164 (87.8%)**、MMLU **88/114 (77.2%)**、MBPP 14/20、GSM8K 10/10 |
 
@@ -217,6 +218,7 @@ Qwen3.5-4B の 262k は、260,166 tokens を 374.5秒で prefill（デスクト�
 
 ## 更新履歴
 
+- **2026-12-23**: Qwen4 IQ1_Sを**loop2**（エンジンヘルプでrecommended）に変更し、150kでテキスト **33.33 tok/s** / 画像 **31.32 tok/s**（30 tok/s超）を達成。IQ1 Vision長文のMoEキャッシュを4096MiBへ増量。IQ2はloop3のまま。詳細 `docs/34_QWEN4_IQ1_30TPS.md`。
 - **2026-12-23**: 重複プロファイルを統合。Ornith 9Bの131k/163kを `ornith-15-9b`（163k）に統一、旧Qwen4プレーンプロファイル2件はGUI非表示（ベンチ再現用に保持）、画像の短コンテキスト用/150k用を `*-loop-vision` 1つ（ctx<65536/>=65536で自動切替）に統合。
 - **2026-12-22**: Looped-Qwen4 画像入力（Vision）を高速化。Visionに `GGML_CUDA_KV_RESIDENT_GATHER=1` を適用し、短〜中用 `*-loop-vision` と150k長文用 `*-loop-vision-150k`（CPU mmproj + cache3584）を追加。150k＋画像で IQ2_XXS decode 15.49 tok/s、IQ1_S decode 24.28 tok/s。詳細 `docs/33_QWEN4_LOOP_VISION_SPEED.md`。
 - **2026-12-22**: Looped-Qwen4 loop3 150kを追加高速化。`GGML_CUDA_KV_RESIDENT_GATHER=1` + cache3584/kv-resident8192で IQ2_XXS **decode 23.84 tok/s**（prefill 437.62）、IQ1_S **decode 29.41 tok/s**（prefill 566.35）。詳細 `docs/32_QWEN4_LOOP3_KV_GATHER.md`。

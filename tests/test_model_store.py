@@ -40,6 +40,26 @@ def test_profiles_consolidated():
         assert p.extra_long and p.long_ctx_threshold == 65536
 
 
+def test_iq1_loop2_and_vision_cache_settings():
+    def arg(extra, flag):
+        return extra[extra.index(flag) + 1]
+
+    iq1_text = PROFILES["qwen4-35b-a3b-iq1s-loop"]
+    iq1_vision = PROFILES["qwen4-35b-a3b-iq1s-loop-vision"]
+    iq2_vision = PROFILES["qwen4-35b-a3b-iq2-xxs-loop-vision"]
+
+    assert arg(iq1_text.extra, "--loop") == "2"
+    assert arg(iq1_text.extra, "--moe-cache-mib") == "3584"
+    assert arg(iq1_vision.extra, "--loop") == "2"
+    assert arg(iq1_vision.extra_long, "--loop") == "2"
+    assert arg(iq1_vision.extra_long, "--moe-cache-mib") == "4096"
+    assert "--no-mmproj-offload" in iq1_vision.extra_long
+    assert "GGML_CUDA_KV_RESIDENT_GATHER=1" in iq1_vision.env
+    # IQ2 stays on loop3 / cache3584.
+    assert arg(iq2_vision.extra_long, "--loop") == "3"
+    assert arg(iq2_vision.extra_long, "--moe-cache-mib") == "3584"
+
+
 def test_download_and_delete_roundtrip(tmp_path, monkeypatch):
     models = tmp_path / "models"
     gguf = models / "test-model" / "tiny.bin"

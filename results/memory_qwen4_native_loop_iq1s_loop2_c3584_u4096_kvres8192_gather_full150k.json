@@ -1,0 +1,132 @@
+{
+  "mode": "mmap",
+  "profile": "qwen4-35b-a3b-131k",
+  "model": "P:\\AI Program\\AI\\models\\qwen4-35b-a3b\\UD-IQ1_S\\Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf",
+  "ctx": 163840,
+  "prompt_chars": 619000,
+  "question": "Write a detailed 100-word paragraph about the ocean.",
+  "image": null,
+  "image_bytes": 0,
+  "before": {
+    "system_used_gb": 9.16,
+    "system_available_gb": 7.72,
+    "vram": [
+      {
+        "index": "0",
+        "used_mib": 4967,
+        "total_mib": 8192
+      },
+      {
+        "index": "1",
+        "used_mib": 871,
+        "total_mib": 4096
+      }
+    ]
+  },
+  "after_load": {
+    "rss_mb": 4611.4,
+    "private_mb": 9732.0,
+    "vms_mb": 9732.0,
+    "system_used_gb": 14.1,
+    "system_available_gb": 2.84,
+    "vram": [
+      {
+        "index": "0",
+        "used_mib": 5793,
+        "total_mib": 8192
+      },
+      {
+        "index": "1",
+        "used_mib": 869,
+        "total_mib": 4096
+      }
+    ],
+    "load_s": 21.7
+  },
+  "peak": {
+    "rss_mb": 4949.6,
+    "private_mb": 9926.1,
+    "system_used_gb": 14.1,
+    "vram": [
+      {
+        "index": "0",
+        "used_mib": 7269,
+        "total_mib": 8192
+      },
+      {
+        "index": "1",
+        "used_mib": 882,
+        "total_mib": 4096
+      }
+    ]
+  },
+  "peak_raw": {
+    "rss_mb": 5058.6,
+    "private_mb": 9926.1,
+    "system_used_gb": 14.1,
+    "vram": [
+      {
+        "index": "0",
+        "used_mib": 7269,
+        "total_mib": 8192
+      },
+      {
+        "index": "1",
+        "used_mib": 882,
+        "total_mib": 4096
+      }
+    ]
+  },
+  "trim": {
+    "above_mb": 5000.0,
+    "interval_s": 0.25,
+    "count": 1,
+    "enabled": true
+  },
+  "after_request": {
+    "rss_mb": 2474.3,
+    "private_mb": 9704.4,
+    "system_used_gb": 9.56,
+    "system_available_gb": 7.32,
+    "vram": [
+      {
+        "index": "0",
+        "used_mib": 7269,
+        "total_mib": 8192
+      },
+      {
+        "index": "1",
+        "used_mib": 882,
+        "total_mib": 4096
+      }
+    ]
+  },
+  "request": {
+    "prompt_tokens": 151121,
+    "completion_tokens": 128,
+    "elapsed_s": 212.81,
+    "status": 200,
+    "prefill_tok_s": 725.32,
+    "decode_tok_s": 33.33,
+    "decode_tokens": 128
+  },
+  "timings": {
+    "cache_n": 0,
+    "prompt_n": 151121,
+    "prompt_ms": 208351.841,
+    "prompt_per_token_ms": 1.3787087234732431,
+    "prompt_per_second": 725.3163652151267,
+    "predicted_n": 128,
+    "predicted_ms": 3810.157,
+    "predicted_per_token_ms": 30.001236220472443,
+    "predicted_per_second": 33.33195981162981,
+    "moe_cache_hits": 55410,
+    "moe_cache_misses": 1494
+  },
+  "metrics_moe": {
+    "llamacpp:moe_cache_hits_total": 55859.0,
+    "llamacpp:moe_cache_misses_total": 1745.0,
+    "llamacpp:moe_cache_uploaded_bytes_total": 1280470000.0
+  },
+  "response_preview": "The ocean is a vast, untamed expanse that covers more than two-thirds of our planet, acting as both a life-giver and a destroyer. It is a dynamic system driven by winds, currents, and the gravitational pull of the moon, creating a ceaseless rhythm of tides and waves. Beneath its surface lies a hidden world of coral reefs, deep-sea trenches, and mysterious creatures, while its surface reflects the "
+}

@@ -22,8 +22,10 @@ Qwen4-35B-A3B の既存 GGUF を変更せず、Looped-Qwen4（Jason Titus v2.2 l
   詳細は結果JSONを参照。
 - **追加高速化（2026-12-22, `docs/32_QWEN4_LOOP3_KV_GATHER.md`）**:
   `GGML_CUDA_KV_RESIDENT_GATHER=1` と `cache3584 + kv-resident8192` により、
-  IQ2_XXS **prefill 437.62 / decode 23.84 tok/s**、IQ1_S **prefill 566.35 / decode 29.41 tok/s**。
-  ランチャーとGUIプロファイルの既定値も更新済み。
+  IQ2_XXS **prefill 437.62 / decode 23.84 tok/s**、IQ1_S **prefill 566.35 / decode 29.41 tok/s**（loop3時点）。
+- **IQ1_S 30 tok/s超（2026-12-23, `docs/34_QWEN4_IQ1_30TPS.md`）**:
+  IQ1_Sをloop2（推奨）に変更し、150kでテキスト **decode 33.33 tok/s**、
+  150k＋画像 **decode 31.32 tok/s**（CPU mmproj + cache4096）。IQ2はloop3のまま。
 
 ### 短いプロンプトでの確認（ctx 131,072、約1,958 tokens、64生成、cache 2048、trim5G）
 
@@ -115,7 +117,7 @@ powershell -ExecutionPolicy Bypass -File scripts\build_qwen4_loop.ps1 `
 # IQ2_XXS + loop3 + ctx163840 + cache2048 + RSS 5GB trim（既定）
 powershell -ExecutionPolicy Bypass -File scripts\serve_qwen4_loop.ps1 -Profile iq2
 
-# IQ1_S + loop3
+# IQ1_S + loop2（既定）
 powershell -ExecutionPolicy Bypass -File scripts\serve_qwen4_loop.ps1 -Profile iq1
 
 # 動作確認・ログ・停止

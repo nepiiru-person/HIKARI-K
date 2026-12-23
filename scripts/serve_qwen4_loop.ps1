@@ -2,9 +2,9 @@
 # Runs with LLAMA_QSA_COMPACT_INDEXER=1, MoE GPU cache, and an RSS trim watchdog.
 #
 # Examples:
-#   powershell -File scripts\serve_qwen4_loop.ps1                 # IQ2_XXS, loop 3, 150k ctx
-#   powershell -File scripts\serve_qwen4_loop.ps1 -Profile iq1    # IQ1_S, loop 3
-#   powershell -File scripts\serve_qwen4_loop.ps1 -Loop 2 -Vision # loop 2 + vision projector
+#   powershell -File scripts\serve_qwen4_loop.ps1                 # IQ2_XXS, loop 3 (default), 150k ctx
+#   powershell -File scripts\serve_qwen4_loop.ps1 -Profile iq1    # IQ1_S, loop 2 (default)
+#   powershell -File scripts\serve_qwen4_loop.ps1 -Profile iq1 -VisionLong # IQ1_S, loop 2 + 150k vision
 param(
     [ValidateSet("iq2", "iq1")]
     [string]$Profile = "iq2",

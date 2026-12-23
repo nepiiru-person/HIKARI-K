@@ -5,6 +5,7 @@
 #   powershell -File scripts\serve_qwen4_loop.ps1                 # IQ2_XXS, loop 3 (default), 150k ctx
 #   powershell -File scripts\serve_qwen4_loop.ps1 -Profile iq1    # IQ1_S, loop 2 (default)
 #   powershell -File scripts\serve_qwen4_loop.ps1 -Profile iq1 -VisionLong # IQ1_S, loop 2 + 150k vision
+#   powershell -File scripts\serve_qwen4_loop.ps1 -Profile iq2 -Loop 1 -VisionLong # IQ2_XXS, no loop + tuned 150k vision
 param(
     [ValidateSet("iq2", "iq1")]
     [string]$Profile = "iq2",

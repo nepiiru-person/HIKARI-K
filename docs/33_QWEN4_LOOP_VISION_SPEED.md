@@ -19,7 +19,7 @@
 - IQ2の150k＋画像では、ctx>=65536のCPU mmproj設定がctx<65536のGPU0構成より **decode約2倍（7.73→15.49 tok/s）**、合計時間 **423.72→396.97秒**。
 - IQ1(loop2)の150k＋画像（ctx>=65536、cache4096）は **decode 31.32 tok/s**、217.93秒。旧loop3/cache3584の24.28 tok/sから改善した。
 - テキスト用プロファイルの最新値は IQ2 23.84 / IQ1 **33.33** tok/s（IQ1はloop2、`docs/34_QWEN4_IQ1_30TPS.md`）。
-- IQ2_XXS loopなし（`--loop 1`）の150k＋画像は **prefill 813.81 / decode 21.93 tok/s**・193.26秒、VRAM 7,613MiB（`docs/35_QWEN4_IQ2_LOOP1_VISION.md`）。
+- IQ2_XXS loopなし（`--loop 1`）の150k＋画像は最適化後 **prefill 924.14 / decode 26.73 tok/s**・169.90秒、VRAM 7,841MiB（初期21.93 tok/s、`docs/35_QWEN4_IQ2_LOOP1_VISION.md`）。
 - 応答は全条件でHIKARI-KのUIを正しく説明し、HTTP 200・非有限ロジットなし。
 
 ## 1. 短い画像入力（prompt約1,606〜1,607 tokens、max64生成）

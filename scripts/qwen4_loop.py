@@ -52,6 +52,10 @@ class LoopProfile:
     kv_gather_text: bool = False
     kv_gather_vision: bool = False
     cache_mib_vision_long: int = 3584
+    # tuned IQ2 loop1 (no loop) long-vision defaults
+    cache_mib_vision_long_loop1: int = 0
+    batch_vision_long_loop1: int = 0
+    env_vision_long_loop1: tuple[str, ...] = ()
     loop: int = 3
     ctx: int = 163840
 
@@ -67,6 +71,9 @@ PROFILES: dict[str, LoopProfile] = {
         kv_resident_vision=8192,
         kv_gather_text=True,
         kv_gather_vision=True,
+        cache_mib_vision_long_loop1=4608,
+        batch_vision_long_loop1=8192,
+        env_vision_long_loop1=("LLAMA_LM_HOST_FAST=1", "GGML_CUDA_HC_PROMPT_FUSE=1"),
     ),
     "iq1": LoopProfile(
         name="iq1",
@@ -133,6 +140,8 @@ def server_args(profile: LoopProfile, args) -> list[str]:
     use_vision = bool(args.mmproj or args.mmproj_path or vision_long)
     if args.cache_mib is not None:
         cache_mib = args.cache_mib
+    elif loop == 1 and vision_long and profile.cache_mib_vision_long_loop1 > 0:
+        cache_mib = profile.cache_mib_vision_long_loop1
     elif vision_long:
         cache_mib = profile.cache_mib_vision_long
     else:
@@ -144,13 +153,16 @@ def server_args(profile: LoopProfile, args) -> list[str]:
     else:
         kv_resident = profile.kv_resident_vision if use_vision else profile.kv_resident_text
     threads = 8 if vision_long else args.threads
+    batch = args.batch
+    if loop == 1 and vision_long and profile.batch_vision_long_loop1 > 0 and args.batch == 4096:
+        batch = profile.batch_vision_long_loop1
     cmd = [
         str(SERVER), "-m", str(profile.model),
         "--host", "127.0.0.1", "--port", str(args.port),
         "--ctx-size", str(args.ctx), "-ngl", "99", "--device", "CUDA0",
         "--load-mode", "auto",
         "--flash-attn", "on", "--cache-type-k", args.kv, "--cache-type-v", args.kv,
-        "--batch-size", str(args.batch), "--ubatch-size", str(args.ubatch),
+        "--batch-size", str(batch), "--ubatch-size", str(args.ubatch),
         "--threads", str(threads), "--parallel", "1",
         "--ctx-checkpoints", "0", "--cache-ram", "0",
         "--jinja", "--metrics", "--no-webui",
@@ -217,8 +229,11 @@ def cmd_start(args) -> int:
 
     LOGS_DIR.mkdir(exist_ok=True)
     use_vision = bool(args.mmproj or args.mmproj_path or vision_long)
+    loop = args.loop or p.loop
     if args.cache_mib is not None:
         cache_mib = args.cache_mib
+    elif loop == 1 and vision_long and p.cache_mib_vision_long_loop1 > 0:
+        cache_mib = p.cache_mib_vision_long_loop1
     elif vision_long:
         cache_mib = p.cache_mib_vision_long
     else:
@@ -240,6 +255,11 @@ def cmd_start(args) -> int:
         env["GGML_CUDA_KV_RESIDENT_GATHER"] = "1"
     else:
         env.pop("GGML_CUDA_KV_RESIDENT_GATHER", None)
+    if loop == 1 and vision_long:
+        for item in p.env_vision_long_loop1:
+            k, sep, v = item.partition("=")
+            if sep:
+                env[k] = v
     for item in args.env:
         k, sep, v = item.partition("=")
         if not sep:
@@ -413,7 +433,7 @@ def main() -> int:
     st.add_argument("--ubatch", type=int, default=4096)
     st.add_argument("--loop-cd", default="0")
     st.add_argument("--mmproj", "--vision", action="store_true", dest="mmproj", help="enable image input (vision projector on GPU0)")
-    st.add_argument("--vision-long", action="store_true", help="150k long-context vision: CPU mmproj + long cache (iq1=4096, iq2=3584) + threads8")
+    st.add_argument("--vision-long", action="store_true", help="150k long-context vision: CPU mmproj + long cache + threads8 (IQ2 loop1 uses tuned cache4608/batch8192 + LM_HOST_FAST/HC_PROMPT_FUSE)")
     st.add_argument("--mmproj-path", default="")
     st.add_argument("--trim-above-mb", type=float, default=5000.0, help="0 disables the RSS watchdog")
     st.add_argument("--trim-interval", type=float, default=0.25)

@@ -497,6 +497,12 @@
   152,377 tokens、128生成）: prefill 813.81 / decode **21.93 tok/s**・193.26秒、VRAM 7,613MiB、
   RSS peak 6,971.5MB（ロード直後、リクエスト後3,631.5MB）、system peak 15.74GB、hit 85.6%。
   loop3の15.49 tok/sより速いが30未満。詳細 `docs/35_QWEN4_IQ2_LOOP1_VISION.md`。
+- **IQ2_XXS loopなし 画像150k 高速化**: cache4608 + batch8192 + `LLAMA_LM_HOST_FAST=1` +
+  `GGML_CUDA_HC_PROMPT_FUSE=1` で prefill **924.14** / decode **26.73 tok/s**・169.90秒、
+  VRAM 7,841MiB、hit 88.6%（初期比 decode +21.9%、合計 -12.1%）。
+  cache4352/4608(batch4096)はOOM、cache4864はprefill崩壊のため不採用。
+  `qwen4_loop.py --profile iq2 --loop 1 --vision-long` の既定に組み込み。
+  結果: `results/memory_qwen4_vision_iq2xxs_loop1_cpu_mmproj_c4608_b8192_gather_full150k.json`。
 - 詳細: `docs/34_QWEN4_IQ1_30TPS.md`（セクション7）、結果:
   `results/memory_qwen4_native_loop_iq1s_loop2_c3584_u4096_kvres8192_gather_full150k.json`,
   `results/memory_qwen4_vision_loop_iq1s_loop2_cpu_mmproj_c4096_gather_full150k.json`,

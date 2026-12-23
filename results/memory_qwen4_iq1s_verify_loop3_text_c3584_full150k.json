@@ -1,0 +1,132 @@
+{
+  "mode": "mmap",
+  "profile": "qwen4-35b-a3b-131k",
+  "model": "P:\\AI Program\\AI\\models\\qwen4-35b-a3b\\UD-IQ1_S\\Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf",
+  "ctx": 163840,
+  "prompt_chars": 619000,
+  "question": "Write a detailed 100-word paragraph about the ocean.",
+  "image": null,
+  "image_bytes": 0,
+  "before": {
+    "system_used_gb": 9.76,
+    "system_available_gb": 7.12,
+    "vram": [
+      {
+        "index": "0",
+        "used_mib": 0,
+        "total_mib": 8192
+      },
+      {
+        "index": "1",
+        "used_mib": 1948,
+        "total_mib": 4096
+      }
+    ]
+  },
+  "after_load": {
+    "rss_mb": 2671.1,
+    "private_mb": 11769.9,
+    "vms_mb": 11769.9,
+    "system_used_gb": 11.78,
+    "system_available_gb": 5.1,
+    "vram": [
+      {
+        "index": "0",
+        "used_mib": 7571,
+        "total_mib": 8192
+      },
+      {
+        "index": "1",
+        "used_mib": 1948,
+        "total_mib": 4096
+      }
+    ],
+    "load_s": 7.6
+  },
+  "peak": {
+    "rss_mb": 4903.4,
+    "private_mb": 12154.7,
+    "system_used_gb": 14.86,
+    "vram": [
+      {
+        "index": "0",
+        "used_mib": 7721,
+        "total_mib": 8192
+      },
+      {
+        "index": "1",
+        "used_mib": 1954,
+        "total_mib": 4096
+      }
+    ]
+  },
+  "peak_raw": {
+    "rss_mb": 5045.4,
+    "private_mb": 12154.7,
+    "system_used_gb": 14.87,
+    "vram": [
+      {
+        "index": "0",
+        "used_mib": 7721,
+        "total_mib": 8192
+      },
+      {
+        "index": "1",
+        "used_mib": 1954,
+        "total_mib": 4096
+      }
+    ]
+  },
+  "trim": {
+    "above_mb": 5000.0,
+    "interval_s": 0.25,
+    "count": 1,
+    "enabled": true
+  },
+  "after_request": {
+    "rss_mb": 4058.8,
+    "private_mb": 11946.6,
+    "system_used_gb": 14.87,
+    "system_available_gb": 2.01,
+    "vram": [
+      {
+        "index": "0",
+        "used_mib": 7721,
+        "total_mib": 8192
+      },
+      {
+        "index": "1",
+        "used_mib": 1954,
+        "total_mib": 4096
+      }
+    ]
+  },
+  "request": {
+    "prompt_tokens": 151121,
+    "completion_tokens": 119,
+    "elapsed_s": 266.11,
+    "status": 200,
+    "prefill_tok_s": 576.91,
+    "decode_tok_s": 29.3,
+    "decode_tokens": 119
+  },
+  "timings": {
+    "cache_n": 0,
+    "prompt_n": 151121,
+    "prompt_ms": 261950.508,
+    "prompt_per_token_ms": 1.7333825742285982,
+    "prompt_per_second": 576.9066880374212,
+    "predicted_n": 119,
+    "predicted_ms": 4027.453,
+    "predicted_per_token_ms": 34.13095762711865,
+    "predicted_per_second": 29.29891422693201,
+    "moe_cache_hits": 66639,
+    "moe_cache_misses": 1337
+  },
+  "metrics_moe": {
+    "llamacpp:moe_cache_hits_total": 67289.0,
+    "llamacpp:moe_cache_misses_total": 1590.0,
+    "llamacpp:moe_cache_uploaded_bytes_total": 1146930000.0
+  },
+  "response_preview": "The ocean is a vast, ever-changing entity that covers more than seventy percent of our planet's surface. It is a dynamic system driven by winds, tides, and temperature gradients, creating currents that circulate heat and nutrients across the globe. From the sunlit shallows of coral reefs to the crushing darkness of the abyssal plains, the sea harbors an immense diversity of life. It serves as a cr"
+}

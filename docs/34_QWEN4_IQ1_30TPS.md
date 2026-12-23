@@ -22,6 +22,8 @@ IQ1_S を **loop2**（エンジンヘルプで `2 = recommended`）に変更し�
 - 画像: `docs/gui.png` 添付、MoE hit 55,321 / miss 2,914、MoE upload 2.27GB。
   応答はHIKARI-Kの3ペインUI（左モデル一覧、中央チャット、右設定）を正しく説明した。
 - 両条件ともHTTP 200、max 128生成、1条件の実測。Web検索は使用していない。
+- 追試（セクション7）でもloop2はテキスト **35.23** / 画像 **30.64** tok/s、loop3は29.30 / 22.30 tok/s。
+  loop4は現行loopファイルに4パス用テンソルがなく起動不可だった。
 
 ## 1. 変更前の状態とボトルネック
 
@@ -142,3 +144,40 @@ $env:GGML_CUDA_KV_RESIDENT_GATHER = "1"
 - 画像150kはCPU mmprojのため、短い画像チャットではGPU0 mmproj構成（ctx<65536）が速い。
 - VRAMピークはテキスト7,269MiB、画像7,785MiB（8,192MiB中）。他GPUアプリ併用時はOOMリスクがある。
 - 起動中のGUI/サーバーは、再起動後にloop2設定が反映される。
+
+## 7. loop2 / loop3 / loop4 再検証（2026-12-23、IQ1のみ）
+
+同一条件（ctx 163,840、150k、max 128生成、GATHER=1、RSS 5,000MBトリム）で再計測した。
+結果はローカル実測のみで、Web検索は使用していない。
+
+### 7.1 テキスト150k（cache3584）
+
+| loop | Prompt tokens | 生成 | Prefill tok/s | Decode tok/s | 合計秒 | VRAM peak | RSS peak | MoE hit率 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| **loop2** | 151,118 | 128 | **762.08** | **35.23** | **202.04** | 7,271MiB | 4,990.2MB | 97.4% |
+| loop3 | 151,121 | 119 | 576.91 | 29.30 | 266.11 | 7,721MiB | 4,903.4MB | 98.0% |
+| loop4 | — | — | — | — | — | — | — | 起動不可 |
+
+### 7.2 画像150k（`docs/gui.png`、CPU mmproj、cache4096、threads8、mtmd4096）
+
+| loop | Prompt tokens | 生成 | Prefill tok/s | Decode tok/s | 合計秒 | VRAM peak | RSS peak | MoE hit率 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| **loop2** | 152,378 | 128 | **710.65** | **30.64** | **218.73** | 7,785MiB | 4,982.3MB | 94.8% |
+| loop3 | 152,376 | 128 | 106.17 | 22.30 | 1,441.08 | 7,969MiB | 4,816.3MB | 96.2% |
+| loop4 | — | — | — | — | — | — | — | 起動不可 |
+
+- loop2の画像は前回31.32 tok/s、今回30.64 tok/sで、2回とも30 tok/s以上。
+- loop3の画像cache4096はログに `ggml_cuda_host_map: failed to map 7056.00 MiB of host memory: out of memory` が出て、
+  prefillが106.17 tok/sまで低下し合計1,441.08秒だった。loop3のcache3584（516.45 / 24.28 tok/s・300.45秒）より悪化。
+- loop3はテキスト・画像とも30 tok/s未達（テキストも再計測で29.30 tok/s）。
+- **loop4は検証不能**: 現行 `vendor/looped-qwen4/looped-qwen4-loop.gguf` には `loop2.*` と `loop3.*` のテンソルしかなく、
+  `loop4` 用テンソルが存在しない。`--loop 4` で起動すると以下で失敗する。
+  `qwen4exp loop: the file has no loop files for 4 passes (run: looped-qwen4 gguf-add-loop)`
+  証跡: `results/loop4_iq1_probe_error.log`。
+- 結論: 現行アーティファクトで150kのテキスト・画像両方を30 tok/s以上にできるのは **loop2のみ**。
+  loop2既定を維持する。loop4はloop4用テンソルを含むloopファイルがない限り速度・品質を評価できない。
+- 再検証JSON:
+  - `results/memory_qwen4_iq1s_verify_loop2_text_c3584_full150k.json`
+  - `results/memory_qwen4_iq1s_verify_loop3_text_c3584_full150k.json`
+  - `results/memory_qwen4_iq1s_verify_loop2_vision_c4096_full150k.json`
+  - `results/memory_qwen4_iq1s_verify_loop3_vision_c4096_full150k.json`

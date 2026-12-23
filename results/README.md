@@ -74,6 +74,11 @@
 | `memory_qwen4_vision_loop_iq1s_loop2_cpu_mmproj_c4096_gather_full150k.json` | **Vision 150k＋画像 CPU mmproj+cache4096+GATHER=1+threads8 (IQ1_S loop2・30 tok/s超)**: prefill **712.97** / decode **31.32 tok/s**、217.93秒、VRAM 7,785MiB、RSS peak 4,992.8MB、hit 95.0% |
 | `memory_qwen4_vision_loop_iq1s_loop2_cpu_mmproj_c3584_gather_full150k.json` | Vision 150k＋画像 loop2 IQ1_S cache3584比較: prefill 801.73 / decode 29.29 tok/s、194.63秒、VRAM 7,275MiB、hit 93.2%（decode 30未達） |
 | `memory_qwen4_vision_loop_iq1s_loop2_short_gpu0_gather.json` | Vision短入力 loop2 IQ1_S（docs/gui.png・1,606 tokens・64生成）GPU0 mmproj+cache1792+GATHER=1: prefill 206.70 / decode 22.60 tok/s・10.61秒、VRAM 6,601MiB |
+| `memory_qwen4_iq1s_verify_loop2_text_c3584_full150k.json` | **IQ1 loop2 テキスト150k 再検証**: prefill 762.08 / decode **35.23 tok/s**、202.04秒、VRAM 7,271MiB、hit 97.4% |
+| `memory_qwen4_iq1s_verify_loop3_text_c3584_full150k.json` | IQ1 loop3 テキスト150k 再検証: prefill 576.91 / decode 29.30 tok/s、266.11秒、VRAM 7,721MiB、hit 98.0%（30未達） |
+| `memory_qwen4_iq1s_verify_loop2_vision_c4096_full150k.json` | **IQ1 loop2 画像150k 再検証**: prefill 710.65 / decode **30.64 tok/s**、218.73秒、VRAM 7,785MiB、hit 94.8% |
+| `memory_qwen4_iq1s_verify_loop3_vision_c4096_full150k.json` | IQ1 loop3 画像150k cache4096 再検証: prefill 106.17 / decode 22.30 tok/s、1,441.08秒、VRAM 7,969MiB（host map OOM警告、30未達） |
+| `loop4_iq1_probe_error.log` | IQ1 `--loop 4` 起動失敗ログ: 現行loopファイルに4パス用テンソルなし（`the file has no loop files for 4 passes`） |
 | `agentic_ornith_smoke.json` | Ornith 9B agent smoke (bigrepo, csv, lru: 3/3) |
 | `fit_qwen4-*.json` | Qwen4-35B-A3B Q4/Q3 memory preflight (both infeasible on 8+4GB) |
 | `memory_gemma12_*.json` | Gemma4-12B Q4 at 32k/64k/262k-config |

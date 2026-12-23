@@ -483,7 +483,17 @@
   IQ1既定loop=2。GUI/WPF表示名をloop2に更新。
 - 注意: loop2での品質ベンチマークは未実施。既存品質値はloop3時点（docs/29）。
   150k＋画像は1枚・1条件の実測。
-- 詳細: `docs/34_QWEN4_IQ1_30TPS.md`、結果:
+- 追試（同日再計測、IQ1のみ）:
+  - テキスト150k: loop2 **35.23 tok/s**（prefill762.08、202.04秒、VRAM7,271MiB、hit97.4%）、
+    loop3 **29.30 tok/s**（prefill576.91、266.11秒、VRAM7,721MiB、hit98.0%）。
+  - 画像150k（CPU mmproj+cache4096）: loop2 **30.64 tok/s**（prefill710.65、218.73秒、VRAM7,785MiB、hit94.8%）、
+    loop3 22.30 tok/s（prefill106.17、1,441.08秒、VRAM7,969MiB、hit96.2%）。
+    loop3はhost map OOM警告（7056MiB）が出てprefillが大幅低下し、cache3584より悪化。
+  - **loop4は起動不可**: 現行loopファイルに `loop2.*`/`loop3.*` のみで4パス用テンソルなし。
+    エラー: `qwen4exp loop: the file has no loop files for 4 passes (run: looped-qwen4 gguf-add-loop)`。
+    証跡 `results/loop4_iq1_probe_error.log`。
+  - 現行構成で30 tok/s以上を両方満たすのはloop2のみ。loop2既定を維持。
+- 詳細: `docs/34_QWEN4_IQ1_30TPS.md`（セクション7）、結果:
   `results/memory_qwen4_native_loop_iq1s_loop2_c3584_u4096_kvres8192_gather_full150k.json`,
   `results/memory_qwen4_vision_loop_iq1s_loop2_cpu_mmproj_c4096_gather_full150k.json`,
   `results/memory_qwen4_vision_loop_iq1s_loop2_short_gpu0_gather.json`。

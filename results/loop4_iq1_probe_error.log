@@ -1,0 +1,16 @@
+0.00.056.085 W DEPRECATED: argument '--moe-cache-mib' specified multiple times, use comma-separated values instead (only last value will be used)
+0.00.056.092 W DEPRECATED: argument '--ubatch-size' specified multiple times, use comma-separated values instead (only last value will be used)
+0.00.056.238 I srv  llama_server: initializing ...
+0.00.056.250 I cmn  common_param: common_params_print_info: verbosity = 3 (adjust with the `-lv N` CLI arg)
+0.00.056.418 I srv  init_listene: The UI is disabled
+0.00.056.421 I srv  init_listene: Use --ui/--no-ui (or deprecated --webui/--no-webui) to enable/disable
+0.00.056.509 W srv  server_setup: security: no API key is set and CORS allows all origins (see https://github.com/ggml-org/llama.cpp/pull/25655)
+0.00.071.637 I srv    load_model: loading model 'P:\AI Program\AI\models\qwen4-35b-a3b\UD-IQ1_S\Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf'
+0.00.125.609 E gguf_init_from_file: failed to open GGUF file 'P:\AI Program\AI\models\qwen4-35b-a3b\UD-IQ1_S\Qwen4-35B-A3B-UD-IQ1_S-00002-of-00002.gguf' (No such file or directory)
+0.00.131.244 I common_moe_cache_load_mode: MoE cache: 0 MiB of model files, 9084 MiB of system memory available: load with mmap (the device lookup copies the experts it cannot map)
+0.00.295.975 E llama_model_load: error loading model: error loading model hyperparameters: qwen4exp loop: the file has no loop files for 4 passes (run: looped-qwen4 gguf-add-loop)
+0.00.295.982 E llama_model_load_from_file_impl: failed to load model
+0.00.295.985 E cmn  common_init_: failed to load model 'P:\AI Program\AI\models\qwen4-35b-a3b\UD-IQ1_S\Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf'
+0.00.295.986 E srv    load_model: failed to load model, 'P:\AI Program\AI\models\qwen4-35b-a3b\UD-IQ1_S\Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf'
+0.00.296.210 I srv   operator (): operator (): cleaning up before exit...
+0.00.297.637 E srv  server_run_i: exiting due to model loading error

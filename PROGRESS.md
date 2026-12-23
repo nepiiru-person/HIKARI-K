@@ -493,6 +493,10 @@
     エラー: `qwen4exp loop: the file has no loop files for 4 passes (run: looped-qwen4 gguf-add-loop)`。
     証跡 `results/loop4_iq1_probe_error.log`。
   - 現行構成で30 tok/s以上を両方満たすのはloop2のみ。loop2既定を維持。
+- 参考: IQ2_XXS loopなし（`--loop 1`、loopファイルなし）画像150k（CPU mmproj+cache4096+GATHER=1+threads8、
+  152,377 tokens、128生成）: prefill 813.81 / decode **21.93 tok/s**・193.26秒、VRAM 7,613MiB、
+  RSS peak 6,971.5MB（ロード直後、リクエスト後3,631.5MB）、system peak 15.74GB、hit 85.6%。
+  loop3の15.49 tok/sより速いが30未満。詳細 `docs/35_QWEN4_IQ2_LOOP1_VISION.md`。
 - 詳細: `docs/34_QWEN4_IQ1_30TPS.md`（セクション7）、結果:
   `results/memory_qwen4_native_loop_iq1s_loop2_c3584_u4096_kvres8192_gather_full150k.json`,
   `results/memory_qwen4_vision_loop_iq1s_loop2_cpu_mmproj_c4096_gather_full150k.json`,

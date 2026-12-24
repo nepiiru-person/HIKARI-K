@@ -172,9 +172,14 @@
 
       <Border Grid.Row="0" Background="#141924" BorderBrush="{StaticResource Border}" BorderThickness="0,0,0,1" Padding="24,0">
         <Grid>
-          <StackPanel VerticalAlignment="Center">
-            <TextBlock x:Name="TopModelTitle" Text="モデル未読み込み" FontSize="17" FontWeight="SemiBold"/>
-            <TextBlock x:Name="TopModelSub" Text="左のサイドバーからローカルモデルを選択してください" FontSize="11.5" Foreground="{StaticResource Muted}" Margin="0,2,0,0"/>
+          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <Border Background="#2A2548" CornerRadius="6" Padding="7,3" VerticalAlignment="Center" Margin="0,0,9,0">
+              <TextBlock Text="MODEL" FontSize="9.5" FontWeight="SemiBold" Foreground="{StaticResource AccentLight}"/>
+            </Border>
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock x:Name="TopModelTitle" Text="モデル未読み込み" FontSize="19" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" MaxWidth="470"/>
+              <TextBlock x:Name="TopModelSub" Text="左のサイドバーからローカルモデルを選択してください" FontSize="11.5" Foreground="{StaticResource Muted}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis" MaxWidth="520"/>
+            </StackPanel>
           </StackPanel>
           <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
             <Border x:Name="TopStatusPill" Background="#202736" CornerRadius="12" Padding="11,5" Margin="0,0,10,0">

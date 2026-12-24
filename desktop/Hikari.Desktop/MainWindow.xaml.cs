@@ -497,6 +497,24 @@ public partial class MainWindow : Window
         Qwen4SummaryText.Text = $"{v?.Quant ?? "—"} · {loop} · Vision {(_qwen4Vision ? "ON" : "OFF")}\n{ctx:N0} tokens · {mode}{tuned}";
     }
 
+    private void UpdateWindowTitle(string? modelName = null)
+    {
+        string name = modelName ?? "";
+        if (name.Length == 0 && _selected != null)
+        {
+            if (_selected.Configurable == "qwen4")
+            {
+                var v = ActiveVariant();
+                name = string.IsNullOrEmpty(v?.Quant) ? "Qwen4 35B-A3B" : $"Qwen4 35B-A3B · {v.Quant}";
+            }
+            else
+            {
+                name = PrettyName(_selected.Name);
+            }
+        }
+        Title = name.Length > 0 ? $"HIKARI-K — {name}" : "HIKARI-K";
+    }
+
     private void UpdateIdleTopBar()
     {
         if (_serverRunning || _serverStarting || _serverManaged || _selected == null) return;
@@ -505,13 +523,17 @@ public partial class MainWindow : Window
         {
             var v = ActiveVariant();
             string loop = _qwen4Loop == 1 ? "loopなし" : $"loop {_qwen4Loop}";
-            TopModelTitle.Text = $"Qwen4 35B-A3B · {v?.Quant ?? "—"}";
+            string modelName = $"Qwen4 35B-A3B · {v?.Quant ?? "—"}";
+            TopModelTitle.Text = modelName;
+            UpdateWindowTitle(modelName);
             TopModelSub.Text = $"{loop} · Vision {(_qwen4Vision ? "ON" : "OFF")} · {ctx:N0} context · {v?.SizeGb:0.00} GB";
             TopCtxText.Text = $"{ctx:N0} ctx";
         }
         else
         {
-            TopModelTitle.Text = PrettyName(_selected.Name);
+            string modelName = PrettyName(_selected.Name);
+            TopModelTitle.Text = modelName;
+            UpdateWindowTitle(modelName);
             TopModelSub.Text = $"{_selected.Quant} · {_selected.Ctx:N0} context · {_selected.SizeGb:0.00} GB";
             TopCtxText.Text = $"{_selected.Ctx:N0} ctx";
         }
@@ -945,7 +967,9 @@ public partial class MainWindow : Window
                 TopStatusPill.Background = Br("#1E3327");
                 var p = _profiles.FirstOrDefault(x => x.Name == prof);
                 bool qwen4Loaded = prof == "qwen4-35b-a3b" && loadedQuant.Length > 0;
-                TopModelTitle.Text = qwen4Loaded ? $"Qwen4 35B-A3B · {loadedQuant}" : (p != null ? PrettyName(p.Name) : prof);
+                string loadedName = qwen4Loaded ? $"Qwen4 35B-A3B · {loadedQuant}" : (p != null ? PrettyName(p.Name) : prof);
+                TopModelTitle.Text = loadedName;
+                UpdateWindowTitle(loadedName);
                 if (qwen4Loaded)
                 {
                     string loopTxt = loadedLoop == 1 ? "loopなし" : $"loop {loadedLoop}";
@@ -963,6 +987,7 @@ public partial class MainWindow : Window
                 TopStatusDot.Fill = YellowBrush;
                 TopStatusPill.Background = Br("#3A2F17");
                 TopModelTitle.Text = PrettyName(prof);
+                UpdateWindowTitle(PrettyName(prof));
                 TopModelSub.Text = "Loading model into VRAM…";
             }
             else
@@ -983,6 +1008,7 @@ public partial class MainWindow : Window
                     TopModelTitle.Text = "モデル未読み込み";
                     TopModelSub.Text = "左のサイドバーからローカルモデルを選択してください";
                     TopCtxText.Text = "—";
+                    UpdateWindowTitle();
                 }
             }
 

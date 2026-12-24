@@ -521,6 +521,8 @@
   右パネルのセクションカード化、配色・文字サイズ・余白・チェックボックス/ボタンの改善、
   日本語ラベル、モデル一覧の「設定可」バッジと構成サマリー表示。
 - スクリーンショットを `docs/gui.png` 更新。UI AutomationでQwen4選択画面を確認。
+- 2026-12-24 追記: Windowsタイトルバーにもモデル名を表示（例: `HIKARI-K — Qwen4 35B-A3B · IQ2_XXS`）。
+  上部ヘッダーに `MODEL` バッジを追加し、選択・ロード中のモデル名を大きく表示。
 - テスト: `tests/test_gui_qwen4_config.py` 追加、`pytest` 17 passed、`dotnet build` 成功。
 - 詳細: `docs/34_QWEN4_IQ1_30TPS.md`（セクション7）、結果:
   `results/memory_qwen4_native_loop_iq1s_loop2_c3584_u4096_kvres8192_gather_full150k.json`,

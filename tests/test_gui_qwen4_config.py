@@ -17,6 +17,7 @@ def test_qwen4_profiles_payload_exposes_one_configurable_entry():
     assert qwen4["configurable"] == "qwen4"
     assert qwen4["max_ctx"] == 163840
     assert [v["quant"] for v in qwen4["variants"]] == ["IQ2_XXS", "IQ1_S"]
+    assert all("profile" not in v for v in qwen4["variants"])
     assert [l["value"] for l in qwen4["loops"]] == [1, 2, 3]
     assert qwen4["default_variant"] == "IQ2_XXS"
     assert qwen4["default_loop"] == 3
@@ -81,16 +82,42 @@ def test_qwen4_api_model_object_has_id_and_metadata(monkeypatch):
     assert obj["object"] == "model"
     monkeypatch.setattr(gui.MANAGER, "ctx", 163840)
     monkeypatch.setattr(gui.MANAGER, "options", {
-        "quant": "IQ2_XXS", "variant_profile": "qwen4-35b-a3b-iq2-xxs-loop-vision",
-        "loop": 1, "vision": True,
+        "quant": "IQ2_XXS", "loop": 1, "vision": True,
     })
     loaded = gui._model_object(gui.QWEN4_FAMILY_NAME, True)
     assert loaded["id"] == "qwen4-35b-a3b"
     assert loaded["loaded"] is True
     assert loaded["context_length"] == 163840
     assert loaded["quantization"] == "IQ2_XXS"
-    assert loaded["variant_profile"] == "qwen4-35b-a3b-iq2-xxs-loop-vision"
     assert loaded["loop"] == 1 and loaded["vision"] is True
+    assert "variant_profile" not in loaded
+
+
+def test_qwen4_public_model_id_is_single_and_unified(monkeypatch):
+    monkeypatch.setattr(gui, "_detect_loaded_name", lambda: "")
+    ids = [m["id"] for m in gui._models_payload()["data"]]
+    assert ids.count(gui.QWEN4_FAMILY_NAME) == 1
+    assert not any(i.startswith(gui.QWEN4_FAMILY_NAME + "-") for i in ids)
+
+    monkeypatch.setattr(gui, "_detect_loaded_name", lambda: gui.QWEN4_FAMILY_NAME)
+    monkeypatch.setattr(gui.MANAGER, "ctx", 163840)
+    monkeypatch.setattr(gui.MANAGER, "options", {"quant": "IQ1_S", "loop": 2, "vision": True})
+    data = gui._models_payload()["data"]
+    qwen4 = next(m for m in data if m["id"] == gui.QWEN4_FAMILY_NAME)
+    assert qwen4["loaded"] is True
+    assert qwen4["quantization"] == "IQ1_S"
+    assert not any(i["id"].startswith(gui.QWEN4_FAMILY_NAME + "-") for i in data)
+    assert gui._matches_loaded("qwen4-35b-a3b-iq1s-loop-vision", gui.QWEN4_FAMILY_NAME)
+    assert gui._matches_loaded(gui.QWEN4_FAMILY_NAME, "qwen4-35b-a3b-iq2-xxs-loop")
+    assert not gui._matches_loaded("qwen35-4b", gui.QWEN4_FAMILY_NAME)
+
+
+def test_qwen4_canonical_storage_profile_resolution():
+    assert gui.resolve_storage_profile("qwen4-35b-a3b", "IQ2_XXS") == "qwen4-35b-a3b-iq2-xxs-loop-vision"
+    assert gui.resolve_storage_profile("qwen4-35b-a3b", "IQ1_S") == "qwen4-35b-a3b-iq1s-loop-vision"
+    assert gui.resolve_storage_profile("qwen35-4b", "IQ1_S") == "qwen35-4b"
+    with pytest.raises(ValueError):
+        gui.resolve_storage_profile("qwen4-35b-a3b", "NOPE")
 
 
 def test_qwen4_server_start_builds_configurable_command(tmp_path, monkeypatch):
@@ -123,6 +150,7 @@ def test_qwen4_server_start_builds_configurable_command(tmp_path, monkeypatch):
         assert res["cache_mib"] == 4608 and res["batch"] == 8192
         assert manager.profile_name == gui.QWEN4_FAMILY_NAME
         assert manager.options["mode"] == "vision_long"
+        assert "variant_profile" not in manager.options
         assert _after(captured["args"], "--loop") == "1"
         assert "--loop-file" not in captured["args"]
         assert "--mmproj" in captured["args"]

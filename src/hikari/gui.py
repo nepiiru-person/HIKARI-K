@@ -73,6 +73,24 @@ def qwen4_variant(quant: str | None) -> dict:
     raise ValueError(f"unknown Qwen4 quantization: {quant!r}")
 
 
+def canonical_model_id(name: str) -> str:
+    """One public model ID for every Qwen4 35B-A3B configuration."""
+    raw = str(name or "").strip()
+    if raw == QWEN4_FAMILY_NAME or raw.startswith(QWEN4_FAMILY_NAME + "-"):
+        return QWEN4_FAMILY_NAME
+    return raw
+
+
+def resolve_storage_profile(profile_name: str, quant: str | None = None) -> str:
+    """Map the public Qwen4 ID (+ quantization) to its internal catalog profile."""
+    name = str(profile_name or "").strip()
+    if name == QWEN4_FAMILY_NAME:
+        return qwen4_variant(quant)["profile"]
+    if name.startswith(QWEN4_FAMILY_NAME + "-") and name in PROFILES:
+        return name
+    return name
+
+
 def resolve_qwen4_config(quant: str | None, ctx, vision, loop) -> dict:
     variant = qwen4_variant(quant)
     base = get_profile(variant["profile"])
@@ -279,7 +297,6 @@ class ServerManager:
                     "mode": cfg["mode"],
                     "cache_mib": cfg["cache_mib"],
                     "batch": cfg["batch"],
-                    "variant_profile": variant["profile"],
                 }
             else:
                 p = get_profile(profile_name)
@@ -465,45 +482,49 @@ def _detect_loaded_name() -> str:
     if not MANAGER.healthy():
         return ""
     if MANAGER.profile_name:
-        return MANAGER.profile_name
+        return canonical_model_id(MANAGER.profile_name)
     try:
         props = MANAGER.props()
         raw = props.get("model_path") or props.get("model_alias") or ""
         if raw:
-            return Path(str(raw)).name
+            name = Path(str(raw)).name
+            if "Qwen4-35B-A3B" in name:
+                return QWEN4_FAMILY_NAME
+            return name
     except Exception:  # noqa: BLE001
         pass
     return ""
 
 
 def _matches_loaded(requested: str, loaded: str) -> bool:
-    req = requested.strip().lower()
+    req = canonical_model_id(requested).lower()
     if not req:
         return True
-    names = {loaded.strip().lower()}
+    loaded_c = canonical_model_id(loaded)
+    names = {loaded.strip().lower(), loaded_c.lower()}
     profile = PROFILES.get(loaded)
     if profile is not None:
         names.add(profile.gguf.name.lower())
         names.add(profile.gguf.stem.lower())
         names.add(profile.name.lower())
+        names.add(canonical_model_id(profile.name).lower())
     return req in names
 
 
 def _model_object(name: str, loaded: bool) -> dict:
     profile = PROFILES.get(name)
-    if profile is None and name == QWEN4_FAMILY_NAME:
+    if profile is None and canonical_model_id(name) == QWEN4_FAMILY_NAME:
         opts = MANAGER.options if loaded else {}
         return {
-            "id": name,
+            "id": QWEN4_FAMILY_NAME,
             "object": "model",
             "created": int(time.time()),
             "owned_by": "hikari-k",
             "loaded": bool(loaded),
             "status": "loaded" if loaded else "not_loaded",
-            "context_length": MANAGER.ctx if loaded else 0,
-            "quantization": opts.get("quant", ""),
+            "context_length": MANAGER.ctx if loaded else 163840,
+            "quantization": opts.get("quant", "") if loaded else "IQ2_XXS / IQ1_S",
             "license": "Apache-2.0",
-            "variant_profile": opts.get("variant_profile", ""),
             "loop": opts.get("loop", 0),
             "vision": bool(opts.get("vision", False)),
         }
@@ -521,13 +542,18 @@ def _model_object(name: str, loaded: bool) -> dict:
 
 
 def _models_payload() -> dict:
-    loaded = _detect_loaded_name()
+    loaded = canonical_model_id(_detect_loaded_name())
     names: list[str] = []
     if loaded:
         names.append(loaded)
     for name in PROFILES:
+        if name.startswith(QWEN4_FAMILY_NAME + "-"):
+            continue
         if name != loaded and is_profile_available(name):
             names.append(name)
+    if QWEN4_FAMILY_NAME not in names and any(
+            is_profile_available(v["profile"]) for v in QWEN4_VARIANTS):
+        names.append(QWEN4_FAMILY_NAME)
     return {"object": "list", "data": [_model_object(name, name == loaded) for name in names]}
 
 
@@ -621,12 +647,14 @@ class GatewayHandler(BaseHTTPRequestHandler):
             return
 
         if norm.startswith("/v1/models/") and method in ("GET", "HEAD"):
-            model_id = unquote(norm[len("/v1/models/"):])
+            model_id = canonical_model_id(unquote(norm[len("/v1/models/"):]))
             loaded = _detect_loaded_name()
             if loaded and _matches_loaded(model_id, loaded):
                 self._send_json(200, _model_object(loaded, True))
                 return
-            if model_id in PROFILES and is_profile_available(model_id):
+            qwen4_available = model_id == QWEN4_FAMILY_NAME and any(
+                is_profile_available(v["profile"]) for v in QWEN4_VARIANTS)
+            if qwen4_available or (model_id in PROFILES and is_profile_available(model_id)):
                 self._send_json(502, _openai_error(
                     f"Model '{model_id}' is not loaded. Loaded model: {loaded or 'none'}. "
                     "Load it in the HIKARI-K GUI first.",
@@ -861,7 +889,6 @@ def qwen4_family_payload() -> dict:
         entry = catalog_entry(v["profile"])
         variants.append({
             "quant": v["quant"],
-            "profile": v["profile"],
             "hint": v["hint"],
             "default_loop": v["default_loop"],
             "available": is_profile_available(v["profile"]),
@@ -1117,15 +1144,32 @@ class Handler(BaseHTTPRequestHandler):
             res = update_openai_port(port)
             return self._json(res, 200 if res.get("ok") else 400)
         if path == "/api/models/download":
-            return self._json(start_download(str(body.get("profile", ""))))
+            raw = str(body.get("profile", ""))
+            if raw == QWEN4_FAMILY_NAME:
+                try:
+                    storage = resolve_storage_profile(raw, body.get("quant"))
+                except ValueError as exc:
+                    return self._error(str(exc), 400)
+                return self._json(start_download(storage, display_profile=QWEN4_FAMILY_NAME))
+            return self._json(start_download(raw))
         if path == "/api/models/delete":
             running = MANAGER.healthy() or (MANAGER.proc is not None and MANAGER.proc.poll() is None)
             if running:
                 return self._error("stop the loaded model before deleting model files", 409)
+            raw = str(body.get("profile", ""))
+            if raw == QWEN4_FAMILY_NAME:
+                try:
+                    storage = resolve_storage_profile(raw, body.get("quant"))
+                except ValueError as exc:
+                    return self._error(str(exc), 400)
+            else:
+                storage = raw
             try:
-                res = delete_model(str(body.get("profile", "")))
+                res = delete_model(storage)
             except KeyError as exc:
                 return self._error(str(exc), 400)
+            if raw == QWEN4_FAMILY_NAME and res.get("ok"):
+                res["profile"] = QWEN4_FAMILY_NAME
             return self._json(res, 200 if res.get("ok") else 400)
         if path == "/api/chat":
             if not MANAGER.healthy():

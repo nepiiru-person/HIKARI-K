@@ -194,7 +194,7 @@ import requests
 
 base = "http://127.0.0.1:8765/v1"
 models = requests.get(f"{base}/models", timeout=10).json()
-model_id = models["data"][0]["id"]  # 例: "qwen4-35b-a3b-iq2-xxs"
+model_id = models["data"][0]["id"]  # 例: "qwen4-35b-a3b"（Qwen4は構成によらずこの統合ID）
 
 r = requests.post(
     f"{base}/chat/completions",
@@ -218,7 +218,7 @@ import base64, requests
 
 img_b64 = base64.b64encode(open("photo.png", "rb").read()).decode()
 payload = {
-    "model": "qwen4-35b-a3b-iq2-xxs",  # /v1/models のロード中ID
+    "model": "qwen4-35b-a3b",  # /v1/models のロード中ID（Qwen4は常にこのID）
     "messages": [{
         "role": "user",
         "content": [

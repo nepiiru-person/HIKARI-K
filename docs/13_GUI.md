@@ -28,8 +28,9 @@ the project's `.venv` (Python sidecar + llama.cpp).
 
 - **Window title bar / top header**: 選択中またはロード中のモデル名とモデルIDを表示
   （タイトルバー: `HIKARI-K — Qwen4 35B-A3B · IQ2_XXS [qwen4-35b-a3b]`）。
-  上部ヘッダーは `MODEL` バッジ + モデル名 + 構成サマリー + `ID: qwen4-35b-a3b · variant: ...`。
-  モデル詳細カードにも「モデルID」「バリアントID」を表示する。
+  上部ヘッダーは `MODEL` バッジ + モデル名 + 構成サマリー + `ID: qwen4-35b-a3b`。
+  Qwen4のモデルIDは構成にかかわらず常に `qwen4-35b-a3b`（内部バリアントIDは表示しない）。
+  モデル詳細カードにも「モデルID」を表示する。
 - **Left sidebar**
   - model search and local model list (quant, context, size, local/loaded/missing)
   - **Qwen4 35B-A3B configurator**（統合プロファイル1件）:
@@ -57,8 +58,13 @@ See `docs/18_OPENAI_COMPATIBLE_API.md` for the OpenAI-compatible API usage.
 
 ## Qwen4 35B-A3B configurable model
 
-- GUIのQwen4個別プロファイルは「Qwen4 35B-A3B」1件に統合し、内部プロファイル
-  (`qwen4-35b-a3b-iq{1s,2-xxs}-loop[-vision]`) はCLI/ベンチマーク用に保持する。
+- GUIのQwen4個別プロファイルは「Qwen4 35B-A3B」1件（モデルID `qwen4-35b-a3b`）に統合し、
+  内部プロファイル (`qwen4-35b-a3b-iq{1s,2-xxs}-loop[-vision]`) は実装・CLI/ベンチマーク用に保持する。
+  `/v1/models`、GUI、`scripts/models.py list` の既定表示には内部バリアントIDを出さない
+  （`models.py list --all` でのみ表示）。
+- CLIでのダウンロード/削除はモデルIDと量子化を指定:
+  `python scripts/models.py download qwen4-35b-a3b --quant IQ2_XXS` /
+  `delete qwen4-35b-a3b --quant IQ1_S --yes`。
 - 起動時に量子化・画像・loop・ctxから引数と環境変数を動的に組み立てる:
   - テキスト: cache3584、threads4、loop 1ならloopファイルなし。
   - 画像ショート（ctx<65536）: GPU0 mmproj + cache1792 + threads4。
@@ -110,8 +116,8 @@ llama-server.exe  (default 8766, CUDA0 only, Q4 KV, low-memory flags)
 | POST | `/api/settings/openai_port` | `{port}` change OpenAI gateway port live (persisted) |
 | POST | `/api/server/start` | `{profile, ctx}` または Qwen4動的構成 `{profile:"qwen4-35b-a3b", ctx, quant, vision, loop}` |
 | POST | `/api/server/stop` | stop managed server |
-| POST | `/api/models/download` | `{profile}` start Hugging Face download job |
-| POST | `/api/models/delete` | `{profile}` delete local primary GGUF (server must be stopped) |
+| POST | `/api/models/download` | `{profile}` または `{profile:"qwen4-35b-a3b", quant:"IQ2_XXS"}` start Hugging Face download job |
+| POST | `/api/models/delete` | `{profile}` または `{profile:"qwen4-35b-a3b", quant}` delete local primary GGUF (server must be stopped) |
 | POST | `/api/chat` | chat completion proxy |
 | POST | `/api/agent/start` | `{task, workspace, max_steps}` |
 | GET | `/api/agent/<id>` | live steps/status/summary |

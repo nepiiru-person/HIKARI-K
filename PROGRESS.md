@@ -523,7 +523,11 @@
 - スクリーンショットを `docs/gui.png` 更新。UI AutomationでQwen4選択画面を確認。
 - 2026-12-24 追記: Windowsタイトルバーにもモデル名を表示（例: `HIKARI-K — Qwen4 35B-A3B · IQ2_XXS [qwen4-35b-a3b]`）。
   上部ヘッダーに `MODEL` バッジと `ID: <モデルID>` を追加し、モデル名・モデルIDを大きく表示。
-  モデル詳細にモデルID / バリアントIDを表示。`/v1/models` の Qwen4 統合IDにも quant/ctx/loop/vision/variantを返す。
+  モデル詳細にモデルIDを表示。`/v1/models` の Qwen4 統合IDにも quant/ctx/loop/visionを返す。
+- 2026-12-24 追記2: Qwen4の公開モデルIDを **`qwen4-35b-a3b` に完全統一**。内部バリアントID
+  (`qwen4-35b-a3b-iq1s-loop-vision` 等) はGUIヘッダー・詳細・`/v1/models`・`/api/profiles`・
+  `models.py list` 既定表示から除外。GUIのダウンロード/削除とAPIは
+  `{profile:"qwen4-35b-a3b", quant}` で内部プロファイルへ解決する。
 - テスト: `tests/test_gui_qwen4_config.py` 追加、`pytest` 17 passed、`dotnet build` 成功。
 - 詳細: `docs/34_QWEN4_IQ1_30TPS.md`（セクション7）、結果:
   `results/memory_qwen4_native_loop_iq1s_loop2_c3584_u4096_kvres8192_gather_full150k.json`,

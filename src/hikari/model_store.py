@@ -311,7 +311,7 @@ def _download_worker(job: dict, entry: CatalogEntry, missing: list[tuple[RemoteF
                 _JOB.update(status="error", error=str(exc), finished_at=time.time())
 
 
-def start_download(profile_name: str) -> dict:
+def start_download(profile_name: str, display_profile: str | None = None) -> dict:
     """Start a background download of the profile's catalog files."""
     global _JOB
     if profile_name not in PROFILES:
@@ -345,7 +345,7 @@ def start_download(profile_name: str) -> dict:
     stage.mkdir(parents=True, exist_ok=True)
     job = {
         "id": uuid.uuid4().hex[:8],
-        "profile": profile_name,
+        "profile": display_profile or profile_name,
         "repo_id": entry.repo_id,
         "status": "downloading",
         "started": time.time(),

@@ -491,6 +491,22 @@ def _matches_loaded(requested: str, loaded: str) -> bool:
 
 def _model_object(name: str, loaded: bool) -> dict:
     profile = PROFILES.get(name)
+    if profile is None and name == QWEN4_FAMILY_NAME:
+        opts = MANAGER.options if loaded else {}
+        return {
+            "id": name,
+            "object": "model",
+            "created": int(time.time()),
+            "owned_by": "hikari-k",
+            "loaded": bool(loaded),
+            "status": "loaded" if loaded else "not_loaded",
+            "context_length": MANAGER.ctx if loaded else 0,
+            "quantization": opts.get("quant", ""),
+            "license": "Apache-2.0",
+            "variant_profile": opts.get("variant_profile", ""),
+            "loop": opts.get("loop", 0),
+            "vision": bool(opts.get("vision", False)),
+        }
     return {
         "id": name,
         "object": "model",

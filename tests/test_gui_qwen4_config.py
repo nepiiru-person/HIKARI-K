@@ -75,6 +75,24 @@ def test_qwen4_dynamic_args_and_env():
         gui.resolve_qwen4_config("IQ2_XXS", 163840, True, 4)
 
 
+def test_qwen4_api_model_object_has_id_and_metadata(monkeypatch):
+    obj = gui._model_object(gui.QWEN4_FAMILY_NAME, False)
+    assert obj["id"] == "qwen4-35b-a3b"
+    assert obj["object"] == "model"
+    monkeypatch.setattr(gui.MANAGER, "ctx", 163840)
+    monkeypatch.setattr(gui.MANAGER, "options", {
+        "quant": "IQ2_XXS", "variant_profile": "qwen4-35b-a3b-iq2-xxs-loop-vision",
+        "loop": 1, "vision": True,
+    })
+    loaded = gui._model_object(gui.QWEN4_FAMILY_NAME, True)
+    assert loaded["id"] == "qwen4-35b-a3b"
+    assert loaded["loaded"] is True
+    assert loaded["context_length"] == 163840
+    assert loaded["quantization"] == "IQ2_XXS"
+    assert loaded["variant_profile"] == "qwen4-35b-a3b-iq2-xxs-loop-vision"
+    assert loaded["loop"] == 1 and loaded["vision"] is True
+
+
 def test_qwen4_server_start_builds_configurable_command(tmp_path, monkeypatch):
     captured = {}
 

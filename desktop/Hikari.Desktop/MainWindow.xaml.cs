@@ -497,22 +497,27 @@ public partial class MainWindow : Window
         Qwen4SummaryText.Text = $"{v?.Quant ?? "—"} · {loop} · Vision {(_qwen4Vision ? "ON" : "OFF")}\n{ctx:N0} tokens · {mode}{tuned}";
     }
 
-    private void UpdateWindowTitle(string? modelName = null)
+    private void UpdateWindowTitle(string? modelName = null, string? modelId = null)
     {
         string name = modelName ?? "";
+        string id = modelId ?? "";
         if (name.Length == 0 && _selected != null)
         {
             if (_selected.Configurable == "qwen4")
             {
                 var v = ActiveVariant();
                 name = string.IsNullOrEmpty(v?.Quant) ? "Qwen4 35B-A3B" : $"Qwen4 35B-A3B · {v.Quant}";
+                if (id.Length == 0) id = "qwen4-35b-a3b";
             }
             else
             {
                 name = PrettyName(_selected.Name);
+                if (id.Length == 0) id = _selected.Name;
             }
         }
-        Title = name.Length > 0 ? $"HIKARI-K — {name}" : "HIKARI-K";
+        Title = name.Length > 0
+            ? (id.Length > 0 ? $"HIKARI-K — {name} [{id}]" : $"HIKARI-K — {name}")
+            : "HIKARI-K";
     }
 
     private void UpdateIdleTopBar()
@@ -524,8 +529,12 @@ public partial class MainWindow : Window
             var v = ActiveVariant();
             string loop = _qwen4Loop == 1 ? "loopなし" : $"loop {_qwen4Loop}";
             string modelName = $"Qwen4 35B-A3B · {v?.Quant ?? "—"}";
+            string modelId = "qwen4-35b-a3b";
             TopModelTitle.Text = modelName;
-            UpdateWindowTitle(modelName);
+            TopModelId.Text = string.IsNullOrEmpty(v?.Profile)
+                ? $"ID: {modelId}"
+                : $"ID: {modelId}  ·  variant: {v.Profile}";
+            UpdateWindowTitle(modelName, modelId);
             TopModelSub.Text = $"{loop} · Vision {(_qwen4Vision ? "ON" : "OFF")} · {ctx:N0} context · {v?.SizeGb:0.00} GB";
             TopCtxText.Text = $"{ctx:N0} ctx";
         }
@@ -533,7 +542,8 @@ public partial class MainWindow : Window
         {
             string modelName = PrettyName(_selected.Name);
             TopModelTitle.Text = modelName;
-            UpdateWindowTitle(modelName);
+            TopModelId.Text = $"ID: {_selected.Name}";
+            UpdateWindowTitle(modelName, _selected.Name);
             TopModelSub.Text = $"{_selected.Quant} · {_selected.Ctx:N0} context · {_selected.SizeGb:0.00} GB";
             TopCtxText.Text = $"{_selected.Ctx:N0} ctx";
         }
@@ -598,12 +608,12 @@ public partial class MainWindow : Window
             string loopLabel = _qwen4Loop == 1 ? "1 · なし" : _qwen4Loop == 2 ? "2 · 推奨" : "3 · 最深";
             string visionLabel = _qwen4Vision ? (p.Vision ? "ON（画像添付可）" : "ON（mmproj未導入）") : "OFF（テキスト専用）";
             string mode = !_qwen4Vision ? "テキスト専用" : ctx >= 65536 ? "画像ロング（CPU mmproj）" : "画像ショート（GPU0 mmproj）";
-            ModelDetails.Text = $"Qwen4 35B-A3B\n量子化: {q} · {v?.SizeGb:0.00} GB\n状態: {state}\n\nloop: {loopLabel}\n画像: {visionLabel}\nコンテキスト: {ctx:N0} tokens\nモード: {mode}\n\nライセンス: {p.License}\n{v?.Hint}\n{p.Note}";
+            ModelDetails.Text = $"Qwen4 35B-A3B\nモデルID: qwen4-35b-a3b\nバリアントID: {v?.Profile ?? "—"}\n量子化: {q} · {v?.SizeGb:0.00} GB\n状態: {state}\n\nloop: {loopLabel}\n画像: {visionLabel}\nコンテキスト: {ctx:N0} tokens\nモード: {mode}\n\nライセンス: {p.License}\n{v?.Hint}\n{p.Note}";
         }
         else
         {
             string visionText = p.Vision ? "Vision: 対応（画像添付可）" : "Vision: 未対応";
-            ModelDetails.Text = $"{PrettyName(p.Name)}\n{p.Model}\n\n{p.Quant} · {p.SizeGb:0.00} GB\n{visionText}\nLicense: {p.License}\n\n{p.Note}";
+            ModelDetails.Text = $"{PrettyName(p.Name)}\nモデルID: {p.Name}\n{p.Model}\n\n{p.Quant} · {p.SizeGb:0.00} GB\n{visionText}\nLicense: {p.License}\n\n{p.Note}";
         }
         UpdateIdleTopBar();
         UpdateActionButton();
@@ -951,6 +961,7 @@ public partial class MainWindow : Window
             string loadedQuant = opts.ValueKind == JsonValueKind.Object ? JStr(opts, "quant") : "";
             int loadedLoop = opts.ValueKind == JsonValueKind.Object ? JInt(opts, "loop") : 0;
             bool loadedVision = opts.ValueKind == JsonValueKind.Object && JBool(opts, "vision");
+            string loadedVariant = opts.ValueKind == JsonValueKind.Object ? JStr(opts, "variant_profile") : "";
             bool changed = (_loadedProfile != prof) || (_serverStarting != starting) || (_serverRunning != running);
             _serverRunning = running;
             _serverManaged = managed;
@@ -969,7 +980,12 @@ public partial class MainWindow : Window
                 bool qwen4Loaded = prof == "qwen4-35b-a3b" && loadedQuant.Length > 0;
                 string loadedName = qwen4Loaded ? $"Qwen4 35B-A3B · {loadedQuant}" : (p != null ? PrettyName(p.Name) : prof);
                 TopModelTitle.Text = loadedName;
-                UpdateWindowTitle(loadedName);
+                TopModelId.Text = prof.Length == 0
+                    ? "ID: —"
+                    : (qwen4Loaded && loadedVariant.Length > 0
+                        ? $"ID: {prof}  ·  variant: {loadedVariant}"
+                        : $"ID: {prof}");
+                UpdateWindowTitle(loadedName, prof);
                 if (qwen4Loaded)
                 {
                     string loopTxt = loadedLoop == 1 ? "loopなし" : $"loop {loadedLoop}";
@@ -987,7 +1003,8 @@ public partial class MainWindow : Window
                 TopStatusDot.Fill = YellowBrush;
                 TopStatusPill.Background = Br("#3A2F17");
                 TopModelTitle.Text = PrettyName(prof);
-                UpdateWindowTitle(PrettyName(prof));
+                TopModelId.Text = prof.Length > 0 ? $"ID: {prof}" : "ID: —";
+                UpdateWindowTitle(PrettyName(prof), prof);
                 TopModelSub.Text = "Loading model into VRAM…";
             }
             else
@@ -1007,6 +1024,7 @@ public partial class MainWindow : Window
                 {
                     TopModelTitle.Text = "モデル未読み込み";
                     TopModelSub.Text = "左のサイドバーからローカルモデルを選択してください";
+                    TopModelId.Text = "ID: —";
                     TopCtxText.Text = "—";
                     UpdateWindowTitle();
                 }

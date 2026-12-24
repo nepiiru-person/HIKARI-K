@@ -26,8 +26,10 @@ the project's `.venv` (Python sidecar + llama.cpp).
 
 ## Layout (LM Studio-like)
 
-- **Window title bar / top header**: 選択中またはロード中のモデル名を表示
-  （タイトルバー: `HIKARI-K — Qwen4 35B-A3B · IQ2_XXS`、上部ヘッダー: `MODEL` バッジ + モデル名 + 構成サマリー）。
+- **Window title bar / top header**: 選択中またはロード中のモデル名とモデルIDを表示
+  （タイトルバー: `HIKARI-K — Qwen4 35B-A3B · IQ2_XXS [qwen4-35b-a3b]`）。
+  上部ヘッダーは `MODEL` バッジ + モデル名 + 構成サマリー + `ID: qwen4-35b-a3b · variant: ...`。
+  モデル詳細カードにも「モデルID」「バリアントID」を表示する。
 - **Left sidebar**
   - model search and local model list (quant, context, size, local/loaded/missing)
   - **Qwen4 35B-A3B configurator**（統合プロファイル1件）:

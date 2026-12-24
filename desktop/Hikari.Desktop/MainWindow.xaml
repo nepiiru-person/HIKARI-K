@@ -179,6 +179,7 @@
             <StackPanel VerticalAlignment="Center">
               <TextBlock x:Name="TopModelTitle" Text="モデル未読み込み" FontSize="19" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" MaxWidth="470"/>
               <TextBlock x:Name="TopModelSub" Text="左のサイドバーからローカルモデルを選択してください" FontSize="11.5" Foreground="{StaticResource Muted}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis" MaxWidth="520"/>
+              <TextBlock x:Name="TopModelId" Text="ID: —" FontSize="10.5" FontFamily="Consolas" Foreground="#7F8BA1" Margin="0,2,0,0" TextTrimming="CharacterEllipsis" MaxWidth="520"/>
             </StackPanel>
           </StackPanel>
           <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">

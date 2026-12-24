@@ -28,6 +28,12 @@ the project's `.venv` (Python sidecar + llama.cpp).
 
 - **Left sidebar**
   - model search and local model list (quant, context, size, local/loaded/missing)
+  - **Qwen4 35B-A3B configurator**（統合プロファイル1件）:
+    - 量子化: `IQ2_XXS` / `IQ1_S`
+    - 画像入力（Vision）: ON / OFF
+    - loop回数: `1 · なし` / `2 · 推奨` / `3 · 最深`（loop4は現行テンプレート非対応）
+    - コンテキスト長: 8k〜163,840（画像ONは65,536以上で長文モードへ自動切替）
+    - 構成サマリー（選択中の量子化・loop・Vision・ctx・動作モード）をカード表示
   - context-length selector up to the model's native size
   - **Load Model** / **Eject**
   - **Download** for missing catalog models (with live progress bar) /
@@ -38,12 +44,27 @@ the project's `.venv` (Python sidecar + llama.cpp).
     tok/s metadata, Clear/Send, Enter-to-send (Shift+Enter newline)
   - **Agent**: workspace + task + max steps, live tool/observation trace, summary
   - **Bench**: cards loaded from `results/*.json`
-- **Right panel**
-  - System Prompt, Temperature, Top P, Max Tokens
-  - Context usage, model details, license/note
+- **Right panel**（カード分割で視認性を改善）
+  - 生成: System Prompt, Temperature, Top P, Max Tokens
+  - コンテキスト使用量、モデル詳細、ライセンス/note
   - **OpenAI-compatible API**: gateway URL, port setting + Apply, live status
 
 See `docs/18_OPENAI_COMPATIBLE_API.md` for the OpenAI-compatible API usage.
+
+## Qwen4 35B-A3B configurable model
+
+- GUIのQwen4個別プロファイルは「Qwen4 35B-A3B」1件に統合し、内部プロファイル
+  (`qwen4-35b-a3b-iq{1s,2-xxs}-loop[-vision]`) はCLI/ベンチマーク用に保持する。
+- 起動時に量子化・画像・loop・ctxから引数と環境変数を動的に組み立てる:
+  - テキスト: cache3584、threads4、loop 1ならloopファイルなし。
+  - 画像ショート（ctx<65536）: GPU0 mmproj + cache1792 + threads4。
+  - 画像ロング（ctx>=65536）: CPU mmproj (`--no-mmproj-offload`) + threads8 + mtmd4096。
+    - IQ1_S: loop2/1はcache4096、loop3はcache3584。
+    - IQ2_XXS: loop3/2はcache3584、loop1は最適化設定（cache4608 + batch8192 +
+      `LLAMA_LM_HOST_FAST=1` / `GGML_CUDA_HC_PROMPT_FUSE=1`）。
+  - 全構成で `GGML_CUDA_KV_RESIDENT_GATHER=1`、kv-resident8192。
+- loop4は現行 `looped-qwen4-loop.gguf` に4パス用テンソルがないため選択肢から除外し、
+  APIでもエラーを返す。
 
 ## Architecture
 
@@ -78,12 +99,12 @@ llama-server.exe  (default 8766, CUDA0 only, Q4 KV, low-memory flags)
 |---|---|---|
 | GET | `/` | sidecar ping |
 | GET | `/api/status` | server state + RAM/VRAM/GPU/RSS + active download progress |
-| GET | `/api/profiles` | model profiles + availability + `downloadable` / `missing_gb` / repo |
+| GET | `/api/profiles` | model profiles + availability + `downloadable` / `missing_gb` / repo; Qwen4は `configurable:"qwen4"` の統合エントリ（`variants` / `loops` / `max_ctx`） |
 | GET | `/api/benchmarks` | result cards from `results/` |
 | GET | `/api/logs` | llama-server log tail |
 | GET | `/api/settings` | gateway ports/URL/status (`openai_port`, `openai_url`, `gui_port`, `llama_port`) |
 | POST | `/api/settings/openai_port` | `{port}` change OpenAI gateway port live (persisted) |
-| POST | `/api/server/start` | `{profile, ctx}` |
+| POST | `/api/server/start` | `{profile, ctx}` または Qwen4動的構成 `{profile:"qwen4-35b-a3b", ctx, quant, vision, loop}` |
 | POST | `/api/server/stop` | stop managed server |
 | POST | `/api/models/download` | `{profile}` start Hugging Face download job |
 | POST | `/api/models/delete` | `{profile}` delete local primary GGUF (server must be stopped) |

@@ -41,6 +41,34 @@ public sealed class CtxOption
     public override string ToString() => Text;
 }
 
+public sealed class VariantOption
+{
+    public string Quant { get; set; } = "";
+    public string Profile { get; set; } = "";
+    public string Hint { get; set; } = "";
+    public string License { get; set; } = "";
+    public string Repo { get; set; } = "";
+    public string Note { get; set; } = "";
+    public bool Available { get; set; }
+    public bool Downloadable { get; set; }
+    public double SizeGb { get; set; }
+    public double MissingGb { get; set; }
+    public int DefaultLoop { get; set; } = 3;
+    public override string ToString()
+    {
+        string avail = Available ? "ローカル" : "未導入";
+        return $"{Quant}  ·  {Hint}  ({avail})";
+    }
+}
+
+public sealed class LoopOption
+{
+    public int Value { get; set; }
+    public string Label { get; set; } = "";
+    public string Hint { get; set; } = "";
+    public override string ToString() => Label;
+}
+
 public partial class MainWindow : Window
 {
     private sealed class ProfileDto
@@ -49,6 +77,13 @@ public partial class MainWindow : Window
         public bool Available, Downloadable, Vision;
         public int Ctx;
         public double SizeGb, MissingGb;
+        public string Configurable = "";
+        public List<VariantOption> Variants = new();
+        public List<LoopOption> Loops = new();
+        public string DefaultVariant = "";
+        public int DefaultLoop = 3;
+        public bool DefaultVision;
+        public int MaxCtx;
     }
 
     private readonly ApiClient _api = new();
@@ -72,6 +107,13 @@ public partial class MainWindow : Window
     private bool _apiPortInitialized;
     private string? _attachedImageDataUrl;
     private string _attachedImageName = "";
+    private bool _qwen4Ready, _qwen4Suppress, _qwen4Initialized;
+    private string _qwen4Quant = "";
+    private int _qwen4Loop = 3;
+    private bool _qwen4Vision;
+    private string _loadedQuant = "";
+    private int _loadedLoop;
+    private bool _loadedVision;
 
     public MainWindow()
     {
@@ -83,6 +125,7 @@ public partial class MainWindow : Window
         _agentTimer.Interval = TimeSpan.FromMilliseconds(1200);
         _agentTimer.Tick += async (_, _) => await PollAgentAsync();
         ShowView("chat");
+        _qwen4Ready = true;
     }
 
     // ---------- brushes / small helpers ----------
@@ -117,6 +160,7 @@ public partial class MainWindow : Window
     {
         "qwen35-4b" => "Qwen3.5-4B",
         "ornith-15-9b" => "Ornith 1.5 9B · 163k",
+        "qwen4-35b-a3b" => "Qwen4 35B-A3B",
         "gemma4-12b" => "Gemma 4 12B QAT",
         "gemma4-26b-a4b" => "Gemma 4 26B-A4B QAT",
         "deepseek-r1-8b" => "DeepSeek-R1-8B",
@@ -225,7 +269,45 @@ public partial class MainWindow : Window
                         SizeGb = JDouble(p, "size_gb"),
                         MissingGb = JDouble(p, "missing_gb"),
                         Repo = JStr(p, "repo"),
+                        Configurable = JStr(p, "configurable"),
+                        DefaultVariant = JStr(p, "default_variant"),
+                        DefaultLoop = JInt(p, "default_loop", 3),
+                        DefaultVision = JBool(p, "default_vision"),
+                        MaxCtx = JInt(p, "max_ctx", JInt(p, "ctx")),
                     });
+                    var dto = _profiles[^1];
+                    if (p.TryGetProperty("loops", out var loops) && loops.ValueKind == JsonValueKind.Array)
+                    {
+                        foreach (var l in loops.EnumerateArray())
+                        {
+                            dto.Loops.Add(new LoopOption
+                            {
+                                Value = JInt(l, "value"),
+                                Label = JStr(l, "label"),
+                                Hint = JStr(l, "hint"),
+                            });
+                        }
+                    }
+                    if (p.TryGetProperty("variants", out var variants) && variants.ValueKind == JsonValueKind.Array)
+                    {
+                        foreach (var v in variants.EnumerateArray())
+                        {
+                            dto.Variants.Add(new VariantOption
+                            {
+                                Quant = JStr(v, "quant"),
+                                Profile = JStr(v, "profile"),
+                                Hint = JStr(v, "hint"),
+                                License = JStr(v, "license"),
+                                Repo = JStr(v, "repo"),
+                                Note = JStr(v, "note"),
+                                Available = JBool(v, "available"),
+                                Downloadable = JBool(v, "downloadable"),
+                                SizeGb = JDouble(v, "size_gb"),
+                                MissingGb = JDouble(v, "missing_gb"),
+                                DefaultLoop = JInt(v, "default_loop", 3),
+                            });
+                        }
+                    }
                 }
             }
             string keepSelected = _selected?.Name ?? "";
@@ -251,20 +333,26 @@ public partial class MainWindow : Window
         _modelItems.Clear();
         foreach (var p in _profiles)
         {
-            string hay = (p.Name + " " + PrettyName(p.Name) + " " + p.Quant).ToLowerInvariant();
+            bool configurable = p.Configurable == "qwen4";
+            string hay = (p.Name + " " + PrettyName(p.Name) + " " + p.Quant + " " + p.Model).ToLowerInvariant();
+            if (configurable) hay += " qwen4 量子化 画像 loop vision";
             if (filter.Length > 0 && !hay.Contains(filter.ToLowerInvariant())) continue;
             bool loaded = _loadedProfile == p.Name && (_serverRunning || _serverStarting);
             bool starting = _loadedProfile == p.Name && _serverStarting;
+            string sub = configurable
+                ? "量子化・画像・loop・コンテキストを選択可能"
+                : $"{p.Quant} · {p.Ctx:N0} ctx · {p.SizeGb:0.00} GB";
+            string badge = !p.Available ? "missing" : starting ? "loading" : loaded ? "loaded" : configurable ? "設定可" : "local";
             var vm = new ProfileVm
             {
                 Name = p.Name,
-                Title = PrettyName(p.Name),
-                Sub = $"{p.Quant} · {p.Ctx:N0} ctx · {p.SizeGb:0.00} GB",
-                Badge = !p.Available ? "missing" : starting ? "loading" : loaded ? "loaded" : "local",
+                Title = configurable ? "Qwen4 35B-A3B" : PrettyName(p.Name),
+                Sub = sub,
+                Badge = badge,
                 DotBrush = !p.Available ? DimBrush : starting ? YellowBrush : loaded ? GreenBrush : AccentBrush,
                 TitleBrush = p.Available ? TextBrush : MutedBrush,
-                BadgeBg = !p.Available ? Br("#35252B") : starting ? Br("#3B3018") : loaded ? Br("#1F3A2B") : Br("#252A38"),
-                BadgeFg = !p.Available ? Br("#9C7C86") : starting ? YellowBrush : loaded ? GreenBrush : MutedBrush,
+                BadgeBg = !p.Available ? Br("#35252B") : starting ? Br("#3B3018") : loaded ? Br("#1F3A2B") : configurable ? Br("#2A2548") : Br("#252A38"),
+                BadgeFg = !p.Available ? Br("#9C7C86") : starting ? YellowBrush : loaded ? GreenBrush : configurable ? AccentBrush : MutedBrush,
             };
             _modelItems.Add(vm);
         }
@@ -276,6 +364,7 @@ public partial class MainWindow : Window
     private void SelectProfile(ProfileDto? p)
     {
         _selected = p;
+        UpdateQwen4ConfigPanel();
         UpdateContextOptions();
         UpdateModelDetails();
     }
@@ -285,9 +374,146 @@ public partial class MainWindow : Window
         if (_suppressSelection) return;
         if (ModelList.SelectedItem is ProfileVm vm)
         {
-            _selected = _profiles.FirstOrDefault(p => p.Name == vm.Name);
-            UpdateContextOptions();
-            UpdateModelDetails();
+            SelectProfile(_profiles.FirstOrDefault(p => p.Name == vm.Name));
+        }
+    }
+
+    private VariantOption? ActiveVariant()
+    {
+        if (_selected == null || _selected.Configurable != "qwen4") return null;
+        return (QuantBox?.SelectedItem as VariantOption) ?? _selected.Variants.FirstOrDefault();
+    }
+
+    private bool SelectedAvailable()
+    {
+        if (_selected == null) return false;
+        if (_selected.Configurable == "qwen4") return ActiveVariant()?.Available == true;
+        return _selected.Available;
+    }
+
+    private bool VisionEffective()
+    {
+        if (_selected == null) return false;
+        if (_selected.Configurable == "qwen4")
+            return _selected.Vision && VisionCheckBox?.IsChecked == true && ActiveVariant()?.Available == true;
+        return _selected.Vision;
+    }
+
+    private void UpdateLoadButtonState()
+    {
+        if (LoadButton != null)
+            LoadButton.IsEnabled = !_busy && !_serverRunning && !_serverStarting && SelectedAvailable();
+    }
+
+    private void UpdateQwen4ConfigPanel()
+    {
+        if (Qwen4ConfigPanel == null) return;
+        bool on = _selected?.Configurable == "qwen4";
+        Qwen4ConfigPanel.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+        if (!on || _selected == null) return;
+        var p = _selected;
+        _qwen4Suppress = true;
+        if (!_qwen4Initialized)
+        {
+            _qwen4Quant = p.DefaultVariant;
+            var def = p.Variants.FirstOrDefault(v => v.Quant == p.DefaultVariant) ?? p.Variants.FirstOrDefault();
+            if (def != null)
+            {
+                _qwen4Quant = def.Quant;
+                _qwen4Loop = def.DefaultLoop > 0 ? def.DefaultLoop : p.DefaultLoop;
+            }
+            else
+            {
+                _qwen4Loop = p.DefaultLoop;
+            }
+            _qwen4Vision = p.DefaultVision;
+            _qwen4Initialized = true;
+        }
+        QuantBox.ItemsSource = null;
+        QuantBox.ItemsSource = p.Variants;
+        var selVariant = p.Variants.FirstOrDefault(v => v.Quant == _qwen4Quant)
+                         ?? p.Variants.FirstOrDefault(v => v.Quant == p.DefaultVariant)
+                         ?? p.Variants.FirstOrDefault();
+        if (selVariant != null)
+        {
+            _qwen4Quant = selVariant.Quant;
+            QuantBox.SelectedItem = selVariant;
+        }
+        LoopBox.ItemsSource = null;
+        LoopBox.ItemsSource = p.Loops;
+        if (_qwen4Loop <= 0) _qwen4Loop = selVariant?.DefaultLoop ?? p.DefaultLoop;
+        var selLoop = p.Loops.FirstOrDefault(l => l.Value == _qwen4Loop) ?? p.Loops.FirstOrDefault();
+        if (selLoop != null)
+        {
+            _qwen4Loop = selLoop.Value;
+            LoopBox.SelectedItem = selLoop;
+        }
+        VisionCheckBox.IsChecked = _qwen4Vision;
+        _qwen4Suppress = false;
+        UpdateQwen4Summary();
+    }
+
+    private void Qwen4Config_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_qwen4Suppress || !_qwen4Ready) return;
+        if (sender == QuantBox && QuantBox.SelectedItem is VariantOption v)
+        {
+            _qwen4Quant = v.Quant;
+            _qwen4Loop = v.DefaultLoop;
+            _qwen4Suppress = true;
+            if (LoopBox?.ItemsSource is System.Collections.IEnumerable loops)
+            {
+                var items = loops.Cast<LoopOption>().ToList();
+                var lo = items.FirstOrDefault(l => l.Value == _qwen4Loop) ?? items.FirstOrDefault();
+                if (lo != null)
+                {
+                    _qwen4Loop = lo.Value;
+                    LoopBox.SelectedItem = lo;
+                }
+            }
+            _qwen4Suppress = false;
+        }
+        if (LoopBox?.SelectedItem is LoopOption l) _qwen4Loop = l.Value;
+        if (VisionCheckBox != null) _qwen4Vision = VisionCheckBox.IsChecked == true;
+        UpdateQwen4Summary();
+        UpdateModelDetails();
+    }
+
+    private void UpdateQwen4Summary()
+    {
+        if (Qwen4SummaryText == null) return;
+        if (_selected == null || _selected.Configurable != "qwen4")
+        {
+            Qwen4SummaryText.Text = "—";
+            return;
+        }
+        var v = ActiveVariant();
+        int ctx = (ContextBox?.SelectedItem as CtxOption)?.Value ?? _selected.Ctx;
+        string loop = _qwen4Loop == 1 ? "loopなし" : $"loop {_qwen4Loop}";
+        string mode = !_qwen4Vision ? "テキスト専用" : ctx >= 65536 ? "画像ロング（CPU mmproj）" : "画像ショート（GPU0 mmproj）";
+        string tuned = (v?.Quant == "IQ2_XXS" && _qwen4Vision && ctx >= 65536 && _qwen4Loop == 1)
+            ? "\ncache4608 · batch8192 · 高速化設定"
+            : "";
+        Qwen4SummaryText.Text = $"{v?.Quant ?? "—"} · {loop} · Vision {(_qwen4Vision ? "ON" : "OFF")}\n{ctx:N0} tokens · {mode}{tuned}";
+    }
+
+    private void UpdateIdleTopBar()
+    {
+        if (_serverRunning || _serverStarting || _serverManaged || _selected == null) return;
+        int ctx = (ContextBox?.SelectedItem as CtxOption)?.Value ?? _selected.Ctx;
+        if (_selected.Configurable == "qwen4")
+        {
+            var v = ActiveVariant();
+            string loop = _qwen4Loop == 1 ? "loopなし" : $"loop {_qwen4Loop}";
+            TopModelTitle.Text = $"Qwen4 35B-A3B · {v?.Quant ?? "—"}";
+            TopModelSub.Text = $"{loop} · Vision {(_qwen4Vision ? "ON" : "OFF")} · {ctx:N0} context · {v?.SizeGb:0.00} GB";
+            TopCtxText.Text = $"{ctx:N0} ctx";
+        }
+        else
+        {
+            TopModelTitle.Text = PrettyName(_selected.Name);
+            TopModelSub.Text = $"{_selected.Quant} · {_selected.Ctx:N0} context · {_selected.SizeGb:0.00} GB";
+            TopCtxText.Text = $"{_selected.Ctx:N0} ctx";
         }
     }
 
@@ -307,10 +533,19 @@ public partial class MainWindow : Window
             if (n == _selected.Ctx) preferred = o;
         }
         ContextBox.SelectedItem = preferred ?? ContextBox.Items.Cast<CtxOption>().LastOrDefault();
+        if (ContextHintText != null)
+            ContextHintText.Text = _selected.Configurable == "qwen4"
+                ? "画像は65,536で自動切替"
+                : $"最大 {_selected.Ctx:N0}";
         UpdateContextInfo();
     }
 
-    private void ContextBox_SelectionChanged(object sender, SelectionChangedEventArgs e) => UpdateContextInfo();
+    private void ContextBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        UpdateContextInfo();
+        UpdateQwen4Summary();
+        UpdateIdleTopBar();
+    }
 
     private void UpdateContextInfo()
     {
@@ -328,19 +563,30 @@ public partial class MainWindow : Window
             ModelDetails.Text = "—";
             UpdateActionButton();
             UpdateImageUi();
+            UpdateLoadButtonState();
             return;
         }
         var p = _selected;
-        string visionText = p.Vision ? "Vision: 対応（画像添付可）" : "Vision: 未対応";
-        ModelDetails.Text = $"{PrettyName(p.Name)}\n{p.Model}\n\n{p.Quant} · {p.SizeGb:0.00} GB\n{visionText}\nLicense: {p.License}\n\n{p.Note}";
-        if (!_serverRunning && !_serverStarting && !_serverManaged)
+        if (p.Configurable == "qwen4")
         {
-            TopModelTitle.Text = PrettyName(p.Name);
-            TopModelSub.Text = $"{p.Quant} · {p.Ctx:N0} context · {p.SizeGb:0.00} GB";
-            TopCtxText.Text = $"{p.Ctx:N0} ctx";
+            var v = ActiveVariant();
+            int ctx = (ContextBox?.SelectedItem as CtxOption)?.Value ?? p.Ctx;
+            string q = v?.Quant ?? "—";
+            string state = v == null ? "—" : v.Available ? "ローカル利用可能" : v.Downloadable ? $"未導入（ダウンロード {v.MissingGb:0.0} GB）" : "未導入";
+            string loopLabel = _qwen4Loop == 1 ? "1 · なし" : _qwen4Loop == 2 ? "2 · 推奨" : "3 · 最深";
+            string visionLabel = _qwen4Vision ? (p.Vision ? "ON（画像添付可）" : "ON（mmproj未導入）") : "OFF（テキスト専用）";
+            string mode = !_qwen4Vision ? "テキスト専用" : ctx >= 65536 ? "画像ロング（CPU mmproj）" : "画像ショート（GPU0 mmproj）";
+            ModelDetails.Text = $"Qwen4 35B-A3B\n量子化: {q} · {v?.SizeGb:0.00} GB\n状態: {state}\n\nloop: {loopLabel}\n画像: {visionLabel}\nコンテキスト: {ctx:N0} tokens\nモード: {mode}\n\nライセンス: {p.License}\n{v?.Hint}\n{p.Note}";
         }
+        else
+        {
+            string visionText = p.Vision ? "Vision: 対応（画像添付可）" : "Vision: 未対応";
+            ModelDetails.Text = $"{PrettyName(p.Name)}\n{p.Model}\n\n{p.Quant} · {p.SizeGb:0.00} GB\n{visionText}\nLicense: {p.License}\n\n{p.Note}";
+        }
+        UpdateIdleTopBar();
         UpdateActionButton();
         UpdateImageUi();
+        UpdateLoadButtonState();
     }
 
     private void UpdateActionButton()
@@ -363,15 +609,36 @@ public partial class MainWindow : Window
             ModelActionButton.IsEnabled = false;
             return;
         }
-        if (_selected.Available)
+        bool available, downloadable;
+        double missing;
+        if (_selected.Configurable == "qwen4")
+        {
+            var v = ActiveVariant();
+            if (v == null)
+            {
+                ModelActionButton.Content = "No variant";
+                ModelActionButton.IsEnabled = false;
+                return;
+            }
+            available = v.Available;
+            downloadable = v.Downloadable;
+            missing = v.MissingGb;
+        }
+        else
+        {
+            available = _selected.Available;
+            downloadable = _selected.Downloadable;
+            missing = _selected.MissingGb;
+        }
+        if (available)
         {
             bool loaded = _loadedProfile == _selected.Name && (_serverRunning || _serverStarting);
             ModelActionButton.Content = loaded ? "Delete (eject first)" : "Delete local file";
             ModelActionButton.IsEnabled = !_busy && !loaded;
         }
-        else if (_selected.Downloadable)
+        else if (downloadable)
         {
-            ModelActionButton.Content = _selected.MissingGb > 0 ? $"Download ({_selected.MissingGb:0.0} GB)" : "Download";
+            ModelActionButton.Content = missing > 0 ? $"Download ({missing:0.0} GB)" : "Download";
             ModelActionButton.IsEnabled = !_busy;
         }
         else
@@ -384,8 +651,8 @@ public partial class MainWindow : Window
     private void UpdateImageUi()
     {
         if (AttachImageButton != null)
-            AttachImageButton.IsEnabled = !_busy && _selected?.Vision == true;
-        if (_selected == null || !_selected.Vision)
+            AttachImageButton.IsEnabled = !_busy && VisionEffective();
+        if (!VisionEffective())
             ClearAttachedImage();
     }
 
@@ -401,9 +668,9 @@ public partial class MainWindow : Window
 
     private void AttachImage_Click(object sender, RoutedEventArgs e)
     {
-        if (_selected == null || !_selected.Vision)
+        if (!VisionEffective())
         {
-            SidebarNotice.Text = "画像入力は Qwen4 ビジョン対応モデルでのみ利用できます。";
+            SidebarNotice.Text = "画像入力は Qwen4 の「画像入力（Vision）」をONにした場合のみ利用できます。";
             return;
         }
         var dlg = new OpenFileDialog
@@ -456,7 +723,22 @@ public partial class MainWindow : Window
     private async void ModelAction_Click(object sender, RoutedEventArgs e)
     {
         if (_selected == null || _busy) return;
-        if (_selected.Available)
+        string actionName = _selected.Name;
+        string displayName = PrettyName(_selected.Name);
+        bool available = _selected.Available, downloadable = _selected.Downloadable;
+        double sizeGb = _selected.SizeGb, missingGb = _selected.MissingGb;
+        if (_selected.Configurable == "qwen4")
+        {
+            var v = ActiveVariant();
+            if (v == null) return;
+            actionName = v.Profile;
+            displayName = $"Qwen4 35B-A3B {v.Quant}";
+            available = v.Available;
+            downloadable = v.Downloadable;
+            sizeGb = v.SizeGb;
+            missingGb = v.MissingGb;
+        }
+        if (available)
         {
             bool loaded = _loadedProfile == _selected.Name && (_serverRunning || _serverStarting);
             if (loaded)
@@ -466,15 +748,15 @@ public partial class MainWindow : Window
             }
             var confirm = MessageBox.Show(
                 this,
-                $"Delete {PrettyName(_selected.Name)} ({_selected.SizeGb:0.00} GB)?\n\n{_selected.Model}",
+                $"Delete {displayName} ({sizeGb:0.00} GB)?\n\n{_selected.Model}",
                 "Delete model file",
                 MessageBoxButton.YesNo,
                 MessageBoxImage.Warning);
             if (confirm != MessageBoxResult.Yes) return;
             try
             {
-                var d = await _api.PostAsync("/api/models/delete", new { profile = _selected.Name });
-                SidebarNotice.Text = $"Deleted {PrettyName(_selected.Name)} · freed {JDouble(d, "freed_gb"):0.00} GB";
+                var d = await _api.PostAsync("/api/models/delete", new { profile = actionName });
+                SidebarNotice.Text = $"Deleted {displayName} · freed {JDouble(d, "freed_gb"):0.00} GB";
                 await LoadProfilesAsync();
             }
             catch (Exception ex)
@@ -482,13 +764,13 @@ public partial class MainWindow : Window
                 SidebarNotice.Text = "Delete failed: " + ex.Message;
             }
         }
-        else if (_selected.Downloadable)
+        else if (downloadable)
         {
             try
             {
-                var d = await _api.PostAsync("/api/models/download", new { profile = _selected.Name });
+                var d = await _api.PostAsync("/api/models/download", new { profile = actionName });
                 if (d.TryGetProperty("download", out var dl)) SetDownloadFields(dl);
-                SidebarNotice.Text = $"Downloading {PrettyName(_selected.Name)}…";
+                SidebarNotice.Text = $"Downloading {displayName}…";
                 UpdateActionButton();
             }
             catch (Exception ex)
@@ -515,7 +797,9 @@ public partial class MainWindow : Window
     private void SetBusy(bool busy)
     {
         _busy = busy;
-        LoadButton.IsEnabled = !busy && !_serverRunning && !_serverStarting && _selected?.Available == true;
+        if (Qwen4ConfigPanel != null) Qwen4ConfigPanel.IsEnabled = !busy;
+        if (ContextBox != null) ContextBox.IsEnabled = !busy;
+        UpdateLoadButtonState();
         SendButton.IsEnabled = !busy;
         UpdateActionButton();
         UpdateImageUi();
@@ -523,13 +807,27 @@ public partial class MainWindow : Window
 
     private async void LoadModel_Click(object sender, RoutedEventArgs e)
     {
-        if (_selected == null || !_selected.Available || _busy) return;
+        if (_selected == null || !SelectedAvailable() || _busy) return;
         int ctx = (ContextBox.SelectedItem as CtxOption)?.Value ?? _selected.Ctx;
+        object body;
+        string label;
+        if (_selected.Configurable == "qwen4")
+        {
+            var v = ActiveVariant();
+            if (v == null) return;
+            body = new { profile = "qwen4-35b-a3b", ctx, quant = v.Quant, vision = _qwen4Vision, loop = _qwen4Loop };
+            label = $"Qwen4 35B-A3B {v.Quant} · loop {_qwen4Loop} · Vision {(_qwen4Vision ? "ON" : "OFF")}";
+        }
+        else
+        {
+            body = new { profile = _selected.Name, ctx };
+            label = PrettyName(_selected.Name);
+        }
         SetBusy(true);
-        SidebarNotice.Text = $"Loading {PrettyName(_selected.Name)} at {ctx:N0} ctx…";
+        SidebarNotice.Text = $"Loading {label} at {ctx:N0} ctx…";
         try
         {
-            await _api.PostAsync("/api/server/start", new { profile = _selected.Name, ctx });
+            await _api.PostAsync("/api/server/start", body);
             bool ok = await WaitForServerAsync(120);
             if (!ok) SidebarNotice.Text = "Server did not become ready. Check the log.";
         }
@@ -626,11 +924,19 @@ public partial class MainWindow : Window
             string prof = JStr(s, "profile");
             int ctx = JInt(s, "ctx");
             string err = JStr(s, "error");
+            JsonElement opts = s.TryGetProperty("options", out var optEl) && optEl.ValueKind == JsonValueKind.Object
+                ? optEl : default;
+            string loadedQuant = opts.ValueKind == JsonValueKind.Object ? JStr(opts, "quant") : "";
+            int loadedLoop = opts.ValueKind == JsonValueKind.Object ? JInt(opts, "loop") : 0;
+            bool loadedVision = opts.ValueKind == JsonValueKind.Object && JBool(opts, "vision");
             bool changed = (_loadedProfile != prof) || (_serverStarting != starting) || (_serverRunning != running);
             _serverRunning = running;
             _serverManaged = managed;
             _serverStarting = starting;
             _loadedProfile = prof.Length > 0 ? prof : _loadedProfile;
+            _loadedQuant = running ? loadedQuant : "";
+            _loadedLoop = running ? loadedLoop : 0;
+            _loadedVision = running && loadedVision;
 
             if (running)
             {
@@ -638,8 +944,17 @@ public partial class MainWindow : Window
                 TopStatusDot.Fill = GreenBrush;
                 TopStatusPill.Background = Br("#1E3327");
                 var p = _profiles.FirstOrDefault(x => x.Name == prof);
-                TopModelTitle.Text = p != null ? PrettyName(p.Name) : prof;
-                TopModelSub.Text = $"{p?.Quant ?? "local"} · {(ctx > 0 ? ctx : p?.Ctx ?? 0):N0} context";
+                bool qwen4Loaded = prof == "qwen4-35b-a3b" && loadedQuant.Length > 0;
+                TopModelTitle.Text = qwen4Loaded ? $"Qwen4 35B-A3B · {loadedQuant}" : (p != null ? PrettyName(p.Name) : prof);
+                if (qwen4Loaded)
+                {
+                    string loopTxt = loadedLoop == 1 ? "loopなし" : $"loop {loadedLoop}";
+                    TopModelSub.Text = $"{loopTxt} · Vision {(loadedVision ? "ON" : "OFF")} · {(ctx > 0 ? ctx : p?.Ctx ?? 0):N0} context";
+                }
+                else
+                {
+                    TopModelSub.Text = $"{p?.Quant ?? "local"} · {(ctx > 0 ? ctx : p?.Ctx ?? 0):N0} context";
+                }
                 TopCtxText.Text = $"{(ctx > 0 ? ctx : p?.Ctx ?? 0):N0} ctx";
             }
             else if (starting)
@@ -654,25 +969,29 @@ public partial class MainWindow : Window
             {
                 TopStatusText.Text = "Not loaded";
                 TopStatusDot.Fill = MutedBrush;
-                TopStatusPill.Background = Br("#22262F");
+                TopStatusPill.Background = Br("#202736");
                 _loadedProfile = "";
+                _loadedQuant = "";
+                _loadedLoop = 0;
+                _loadedVision = false;
                 if (_selected != null)
                 {
-                    TopModelTitle.Text = PrettyName(_selected.Name);
-                    TopModelSub.Text = $"{_selected.Quant} · {_selected.Ctx:N0} context · {_selected.SizeGb:0.00} GB";
-                    TopCtxText.Text = $"{_selected.Ctx:N0} ctx";
+                    UpdateIdleTopBar();
                 }
                 else
                 {
-                    TopModelTitle.Text = "No model loaded";
-                    TopModelSub.Text = "Select a local model from the left sidebar";
+                    TopModelTitle.Text = "モデル未読み込み";
+                    TopModelSub.Text = "左のサイドバーからローカルモデルを選択してください";
+                    TopCtxText.Text = "—";
                 }
             }
 
             if (starting) SidebarNotice.Text = $"Loading {PrettyName(prof)}…";
             else if (err.Length > 0) SidebarNotice.Text = "Error: " + err;
-            else if (running) SidebarNotice.Text = $"Loaded: {PrettyName(prof)} · {(ctx > 0 ? ctx : 0):N0} ctx";
-            else if (_selected != null && !_selected.Available) SidebarNotice.Text = "Model file is missing.";
+            else if (running) SidebarNotice.Text = prof == "qwen4-35b-a3b" && loadedQuant.Length > 0
+                ? $"Loaded: Qwen4 35B-A3B {loadedQuant} · loop {loadedLoop} · Vision {(loadedVision ? "ON" : "OFF")} · {(ctx > 0 ? ctx : 0):N0} ctx"
+                : $"Loaded: {PrettyName(prof)} · {(ctx > 0 ? ctx : 0):N0} ctx";
+            else if (_selected != null && !SelectedAvailable()) SidebarNotice.Text = "Model file is missing.";
             else if (_selected != null) SidebarNotice.Text = "Ready. Press Load Model.";
 
             if (downloadDone) { SidebarNotice.Text = downloadMsg; await LoadProfilesAsync(); }
@@ -688,7 +1007,7 @@ public partial class MainWindow : Window
                     ApiStatusText.Text = $"Listening on :{_openaiPort} · no model loaded (chat returns 502)";
             }
 
-            LoadButton.IsEnabled = !_busy && !running && !starting && _selected?.Available == true;
+            UpdateLoadButtonState();
             EjectButton.IsEnabled = managed && (running || starting);
             UpdateActionButton();
 
@@ -902,9 +1221,9 @@ public partial class MainWindow : Window
             SidebarNotice.Text = "Load a model before sending a message.";
             return;
         }
-        if (hasImage && (_selected == null || !_selected.Vision))
+        if (hasImage && !VisionEffective())
         {
-            SidebarNotice.Text = "画像入力は Qwen4 ビジョン対応モデルでのみ利用できます。";
+            SidebarNotice.Text = "画像入力は Qwen4 の「画像入力（Vision）」をONにした場合のみ利用できます。";
             return;
         }
         if (text.Length == 0) text = "この画像について説明してください。";

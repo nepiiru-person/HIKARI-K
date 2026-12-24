@@ -21,6 +21,8 @@ ubatch4096、threads8、mtmd-batch4096、RSS 5,000MB超でEmptyWorkingSetトリ�
 - 26.73 tok/sは30 tok/s未満。今回の条件・現行アーティファクトでは30には届いていない。
 - 応答はHIKARI-Kの3ペインUIを正常に説明（HTTP 200、非有限ロジットなし）。
 - 最適化構成は、`qwen4_loop.py --profile iq2 --loop 1 --vision-long` の既定値に組み込んだ。
+- GUIの「Qwen4 35B-A3B」統合エントリでも、量子化=IQ2_XXS / 画像=ON / ctx>=65536 / loop=1を選ぶと
+  この最適化設定（cache4608 + batch8192 + `LLAMA_LM_HOST_FAST` / `GGML_CUDA_HC_PROMPT_FUSE`）が自動適用される。
 
 ## 1. 初期計測（cache4096、batch4096）
 

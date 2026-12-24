@@ -503,6 +503,25 @@
   cache4352/4608(batch4096)はOOM、cache4864はprefill崩壊のため不採用。
   `qwen4_loop.py --profile iq2 --loop 1 --vision-long` の既定に組み込み。
   結果: `results/memory_qwen4_vision_iq2xxs_loop1_cpu_mmproj_c4608_b8192_gather_full150k.json`。
+
+### GUI Qwen4 35B-A3B 動的構成とUI刷新（2026-12-24）
+
+- GUIのQwen4個別プロファイルを **「Qwen4 35B-A3B」1エントリ**へ統合し、GUIから
+  **量子化（IQ2_XXS / IQ1_S）・画像（Vision ON/OFF）・コンテキスト長（8k〜163,840）・
+  loop回数（1=なし / 2=推奨 / 3=最深）** を選択可能にした。
+- `/api/profiles` に `configurable:"qwen4"` の統合エントリ（`variants`/`loops`/`max_ctx`）を返し、
+  `/api/server/start` は `{profile:"qwen4-35b-a3b", ctx, quant, vision, loop}` を受けて
+  引数・環境変数を動的生成（ServerManager）。
+  - テキスト: cache3584 / threads4。
+  - 画像ショート（ctx<65536）: GPU0 mmproj / cache1792 / threads4。
+  - 画像ロング（ctx>=65536）: CPU mmproj / cache（IQ1 loop3=3584、IQ1 loop1/2=4096、
+    IQ2 loop2/3=3584、IQ2 loop1=4608）+ batch8192 + `LLAMA_LM_HOST_FAST`/`GGML_CUDA_HC_PROMPT_FUSE`。
+  - 全構成で GATHER=1、kv-resident8192。loop4は現行loopファイルに4パス用テンソルがなくAPIでも拒否。
+- GUIデザイン刷新: 左サイドバーのQwen4構成カード、コンテキスト/読み込み/リソースのカード化、
+  右パネルのセクションカード化、配色・文字サイズ・余白・チェックボックス/ボタンの改善、
+  日本語ラベル、モデル一覧の「設定可」バッジと構成サマリー表示。
+- スクリーンショットを `docs/gui.png` 更新。UI AutomationでQwen4選択画面を確認。
+- テスト: `tests/test_gui_qwen4_config.py` 追加、`pytest` 17 passed、`dotnet build` 成功。
 - 詳細: `docs/34_QWEN4_IQ1_30TPS.md`（セクション7）、結果:
   `results/memory_qwen4_native_loop_iq1s_loop2_c3584_u4096_kvres8192_gather_full150k.json`,
   `results/memory_qwen4_vision_loop_iq1s_loop2_cpu_mmproj_c4096_gather_full150k.json`,

@@ -36,8 +36,140 @@ from .model_store import (
     profile_size_bytes,
     start_download,
 )
-from .profiles import PROFILES, get_profile
+from .profiles import PROFILES, QWEN4_LOOP_GGUF, QWEN4_LOOP_SERVER, QWEN4_MMPROJ, get_profile
 from .sandbox import Workspace
+
+
+QWEN4_FAMILY_NAME = "qwen4-35b-a3b"
+QWEN4_ENGRAM = ROOT / "models" / "qwen4-35b-a3b" / "engram" / "Qwen4-35B-A3B-engram-IQ4_NL.gguf"
+QWEN4_VARIANTS = (
+    {
+        "quant": "IQ2_XXS",
+        "profile": "qwen4-35b-a3b-iq2-xxs-loop-vision",
+        "hint": "高品質 · 12GB級",
+        "default_loop": 3,
+    },
+    {
+        "quant": "IQ1_S",
+        "profile": "qwen4-35b-a3b-iq1s-loop-vision",
+        "hint": "高速・軽量 · 10GB級",
+        "default_loop": 2,
+    },
+)
+QWEN4_LOOP_OPTIONS = (
+    {"value": 1, "label": "1 · なし", "hint": "loopなし（軽量・高速）"},
+    {"value": 2, "label": "2 · 推奨", "hint": "バランス（IQ1_S 推奨）"},
+    {"value": 3, "label": "3 · 最深", "hint": "深い推論（IQ2_XXS 推奨）"},
+)
+
+
+def qwen4_variant(quant: str | None) -> dict:
+    key = str(quant or "").strip().lower()
+    if not key:
+        return QWEN4_VARIANTS[0]
+    for v in QWEN4_VARIANTS:
+        if v["quant"].lower() == key:
+            return v
+    raise ValueError(f"unknown Qwen4 quantization: {quant!r}")
+
+
+def resolve_qwen4_config(quant: str | None, ctx, vision, loop) -> dict:
+    variant = qwen4_variant(quant)
+    base = get_profile(variant["profile"])
+    try:
+        ctx_i = int(ctx or base.ctx)
+    except (TypeError, ValueError):
+        raise ValueError("context must be an integer") from None
+    if not (4096 <= ctx_i <= base.ctx):
+        raise ValueError(f"context must be 4096..{base.ctx}")
+    if isinstance(vision, str):
+        vision_b = vision.strip().lower() in ("1", "true", "yes", "on")
+    else:
+        vision_b = bool(vision)
+    raw_loop = variant["default_loop"] if loop in (None, "", 0) else loop
+    try:
+        loop_i = int(raw_loop)
+    except (TypeError, ValueError):
+        raise ValueError("loop must be 1, 2, or 3") from None
+    if loop_i not in (1, 2, 3):
+        raise ValueError("loop must be 1, 2, or 3 (loop4 requires a loop file with 4-pass tensors)")
+    long_vision = vision_b and ctx_i >= 65536
+    batch = 4096
+    threads = 4
+    if not vision_b:
+        cache_mib = 3584
+        mode = "text"
+    elif not long_vision:
+        cache_mib = 1792
+        mode = "vision_short"
+    else:
+        mode = "vision_long"
+        threads = 8
+        if variant["quant"] == "IQ1_S":
+            cache_mib = 3584 if loop_i == 3 else 4096
+        elif loop_i == 1:
+            cache_mib = 4608
+            batch = 8192
+        else:
+            cache_mib = 3584
+    return {
+        "quant": variant["quant"],
+        "variant": variant,
+        "base": base,
+        "profile": variant["profile"],
+        "ctx": ctx_i,
+        "vision": vision_b,
+        "loop": loop_i,
+        "long_vision": long_vision,
+        "mode": mode,
+        "cache_mib": cache_mib,
+        "batch": batch,
+        "threads": threads,
+    }
+
+
+def qwen4_server_env(cfg: dict) -> dict[str, str]:
+    env = {
+        "LLAMA_QSA_COMPACT_INDEXER": "1",
+        "GGML_CUDA_KV_RESIDENT_GATHER": "1",
+    }
+    if (cfg["quant"] == "IQ2_XXS" and cfg["vision"] and cfg["long_vision"]
+            and cfg["loop"] == 1):
+        env["LLAMA_LM_HOST_FAST"] = "1"
+        env["GGML_CUDA_HC_PROMPT_FUSE"] = "1"
+    return env
+
+
+def qwen4_server_args(port: int, cfg: dict) -> list[str]:
+    base = cfg["base"]
+    ctx = cfg["ctx"]
+    loop = cfg["loop"]
+    vision = cfg["vision"]
+    long_vision = cfg["long_vision"]
+    args = [
+        str(QWEN4_LOOP_SERVER), "-m", str(base.gguf),
+        "--host", "127.0.0.1", "--port", str(port),
+        "--ctx-size", str(ctx), "-ngl", "all", "--device", "CUDA0",
+        "--load-mode", "auto",
+        "--flash-attn", "on", "--cache-type-k", base.kv, "--cache-type-v", base.kv,
+        "--batch-size", str(cfg["batch"]), "--ubatch-size", "4096",
+        "--threads", str(cfg["threads"]), "--parallel", "1",
+        "--ctx-checkpoints", "0", "--cache-ram", "0",
+        "--jinja", "--metrics", "--no-webui",
+        "--ple", str(QWEN4_ENGRAM),
+        "--cpu-moe", "--lazy-mode", "on", "-ot", "per_layer_token_embd=CPU",
+        "--fit", "off", "--moe-cache-mib", str(cfg["cache_mib"]),
+        "--kv-resident", "8192",
+    ]
+    if vision:
+        if long_vision:
+            args += ["--no-mmproj-offload", "--mtmd-batch-max-tokens", "4096"]
+        args += ["--mmproj", str(QWEN4_MMPROJ)]
+    if loop > 1:
+        args += ["--loop-file", str(QWEN4_LOOP_GGUF), "--loop", str(loop), "--loop-cd", "0"]
+    else:
+        args += ["--loop", "1"]
+    return args
 
 
 def _default_llama_server() -> Path:
@@ -66,6 +198,7 @@ class ServerManager:
         self.proc: subprocess.Popen | None = None
         self.profile_name = ""
         self.ctx = 0
+        self.options: dict = {}
         self.started_at = 0.0
         self.error = ""
         self.log_out = None
@@ -110,43 +243,81 @@ class ServerManager:
         args += ["--jinja", "--metrics", "--no-webui"]
         return args
 
-    def start(self, profile_name: str, ctx: int) -> dict:
+    def start(self, profile_name: str, ctx: int, quant: str | None = None,
+              vision: bool | None = None, loop: int | None = None) -> dict:
         with self.lock:
             if self.healthy():
                 return {"ok": False, "error": "llama-server is already running (managed or external)"}
             if self.proc is not None and self.proc.poll() is None:
                 return {"ok": False, "error": "server process is still alive"}
-            p = get_profile(profile_name)
-            if not is_profile_available(profile_name):
-                return {"ok": False, "error": f"model files missing for {profile_name}: {p.gguf}"}
-            ctx = int(ctx or p.ctx)
-            if not (4096 <= ctx <= p.ctx):
-                return {"ok": False, "error": f"context must be 4096..{p.ctx}"}
+            extra_env: dict[str, str]
+            options: dict = {}
+            if profile_name == QWEN4_FAMILY_NAME:
+                try:
+                    cfg = resolve_qwen4_config(
+                        quant, ctx, vision if vision is not None else False, loop
+                    )
+                except ValueError as exc:
+                    return {"ok": False, "error": str(exc)}
+                variant = cfg["variant"]
+                if not is_profile_available(variant["profile"]):
+                    return {"ok": False, "error": f"model files missing for Qwen4 {cfg['quant']}: {cfg['base'].gguf}"}
+                if cfg["vision"] and not Path(QWEN4_MMPROJ).exists():
+                    return {"ok": False, "error": f"vision projector missing: {QWEN4_MMPROJ}"}
+                if cfg["loop"] > 1 and not Path(QWEN4_LOOP_GGUF).exists():
+                    return {"ok": False, "error": f"loop file missing: {QWEN4_LOOP_GGUF}"}
+                if not Path(QWEN4_LOOP_SERVER).exists():
+                    return {"ok": False, "error": f"Qwen4 loop engine missing: {QWEN4_LOOP_SERVER}"}
+                ctx = cfg["ctx"]
+                args = qwen4_server_args(self.port, cfg)
+                extra_env = qwen4_server_env(cfg)
+                trim_above_mb = 5000.0
+                options = {
+                    "quant": cfg["quant"],
+                    "vision": cfg["vision"],
+                    "loop": cfg["loop"],
+                    "mode": cfg["mode"],
+                    "cache_mib": cfg["cache_mib"],
+                    "batch": cfg["batch"],
+                    "variant_profile": variant["profile"],
+                }
+            else:
+                p = get_profile(profile_name)
+                if not is_profile_available(profile_name):
+                    return {"ok": False, "error": f"model files missing for {profile_name}: {p.gguf}"}
+                ctx = int(ctx or p.ctx)
+                if not (4096 <= ctx <= p.ctx):
+                    return {"ok": False, "error": f"context must be 4096..{p.ctx}"}
+                args = self._args(p, ctx)
+                extra_env = {}
+                for item in getattr(p, "env", ()):
+                    key, _, value = item.partition("=")
+                    if key:
+                        extra_env[key] = value
+                trim_above_mb = getattr(p, "trim_above_mb", 0.0)
             LOGS_DIR.mkdir(exist_ok=True)
             out_path = LOGS_DIR / "gui_server.out.log"
             err_path = LOGS_DIR / "gui_server.err.log"
             self.log_out = open(out_path, "w", encoding="utf-8")
             self.log_err = open(err_path, "w", encoding="utf-8")
             env = {**os.environ, "CUDA_DEVICE_ORDER": "PCI_BUS_ID", "CUDA_VISIBLE_DEVICES": "0"}
-            for item in getattr(p, "env", ()):
-                key, _, value = item.partition("=")
-                if key:
-                    env[key] = value
+            env.update(extra_env)
             try:
                 self.proc = subprocess.Popen(
-                    self._args(p, ctx), cwd=ROOT, env=env,
+                    args, cwd=ROOT, env=env,
                     stdout=self.log_out, stderr=self.log_err,
                     creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
                 )
             except Exception as exc:  # noqa: BLE001
                 self.error = str(exc)
                 return {"ok": False, "error": self.error}
-            self._start_trim_watchdog(self.proc.pid, getattr(p, "trim_above_mb", 0.0))
+            self._start_trim_watchdog(self.proc.pid, trim_above_mb)
             self.profile_name = profile_name
             self.ctx = ctx
+            self.options = options
             self.started_at = time.time()
             self.error = ""
-            return {"ok": True, "pid": self.proc.pid, "profile": profile_name, "ctx": ctx}
+            return {"ok": True, "pid": self.proc.pid, "profile": profile_name, "ctx": ctx, **options}
 
     def _stop_trim_watchdog(self) -> None:
         if self._trim_stop is not None:
@@ -212,6 +383,7 @@ class ServerManager:
             self.proc = None
             self.profile_name = ""
             self.ctx = 0
+            self.options = {}
             self.started_at = 0
             return {"ok": True}
 
@@ -239,6 +411,7 @@ class ServerManager:
             "external": external,
             "profile": self.profile_name,
             "ctx": self.ctx or props.get("default_generation_settings", {}).get("n_ctx"),
+            "options": dict(self.options),
             "pid": self.proc.pid if managed else None,
             "uptime_s": round(time.time() - self.started_at) if managed and self.started_at else 0,
             "health": healthy,
@@ -665,11 +838,56 @@ def system_status(manager: ServerManager) -> dict:
     }
 
 
+def qwen4_family_payload() -> dict:
+    variants = []
+    for v in QWEN4_VARIANTS:
+        p = PROFILES[v["profile"]]
+        entry = catalog_entry(v["profile"])
+        variants.append({
+            "quant": v["quant"],
+            "profile": v["profile"],
+            "hint": v["hint"],
+            "default_loop": v["default_loop"],
+            "available": is_profile_available(v["profile"]),
+            "size_gb": round(profile_size_bytes(v["profile"]) / 1e9, 2),
+            "missing_gb": round(missing_bytes(v["profile"]) / 1e9, 2),
+            "downloadable": entry is not None,
+            "repo": entry.repo_id if entry is not None else "",
+            "license": p.license,
+            "note": p.note,
+        })
+    default = variants[0]
+    return {
+        "name": QWEN4_FAMILY_NAME,
+        "model": "Qwen4-35B-A3B",
+        "available": any(v["available"] for v in variants),
+        "ctx": max(PROFILES[v["profile"]].ctx for v in QWEN4_VARIANTS),
+        "quant": "IQ2_XXS / IQ1_S",
+        "size_gb": default["size_gb"],
+        "downloadable": any(v["downloadable"] for v in variants),
+        "missing_gb": default["missing_gb"],
+        "repo": default["repo"],
+        "vision": Path(QWEN4_MMPROJ).exists(),
+        "license": default["license"],
+        "note": "量子化・画像入力・コンテキスト長・loop回数をGUIから選択可能。"
+                "loop: 1=なし / 2=推奨 / 3=最深（loop4は現行テンプレート非対応）。",
+        "ngl": "all",
+        "order": 2,
+        "configurable": "qwen4",
+        "variants": variants,
+        "loops": [dict(x) for x in QWEN4_LOOP_OPTIONS],
+        "default_variant": default["quant"],
+        "default_loop": default["default_loop"],
+        "default_vision": False,
+        "max_ctx": max(PROFILES[v["profile"]].ctx for v in QWEN4_VARIANTS),
+    }
+
+
 def profiles_payload() -> list[dict]:
     preferred = {"qwen35-4b": 0, "ornith-15-9b": 1}
     out = []
     for name, p in PROFILES.items():
-        if getattr(p, "hidden", False):
+        if getattr(p, "hidden", False) or name.startswith("qwen4-35b-a3b"):
             continue
         entry = catalog_entry(name)
         out.append({
@@ -688,6 +906,7 @@ def profiles_payload() -> list[dict]:
             "ngl": p.ngl,
             "order": preferred.get(name, 50),
         })
+    out.append(qwen4_family_payload())
     out.sort(key=lambda x: (x["order"], not x["available"], x["name"]))
     return out
 
@@ -865,7 +1084,10 @@ class Handler(BaseHTTPRequestHandler):
             return self._error(f"bad json: {exc}", 400)
 
         if path == "/api/server/start":
-            return self._json(MANAGER.start(body.get("profile", "qwen35-4b"), int(body.get("ctx") or 0)))
+            return self._json(MANAGER.start(
+                body.get("profile", "qwen35-4b"), int(body.get("ctx") or 0),
+                quant=body.get("quant"), vision=body.get("vision"), loop=body.get("loop"),
+            ))
         if path == "/api/server/stop":
             return self._json(MANAGER.stop())
         if path == "/api/settings/openai_port":

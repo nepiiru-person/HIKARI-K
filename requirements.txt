@@ -14,3 +14,4 @@ scipy
 pytest
 requests
 psutil
+rich

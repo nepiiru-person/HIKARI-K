@@ -534,6 +534,29 @@
   `results/memory_qwen4_vision_loop_iq1s_loop2_cpu_mmproj_c4096_gather_full150k.json`,
   `results/memory_qwen4_vision_loop_iq1s_loop2_short_gpu0_gather.json`。
 
+### WPF GUI廃止・TUI移行（2026-12-25）
+
+- デスクトップWPF GUI（`desktop/Hikari.Desktop`）を削除し、Python + `rich` の
+  **TUI**（`src/hikari/tui.py`）へ移行。`scripts/tui.ps1` を追加し、
+  `scripts/gui.ps1` はTUIを起動する互換エイリアスに変更。
+- TUIの機能を「モデルロード」「RAM/VRAM/RSS表示（既存 `/api/status`）」
+  「システムプロンプト管理」の3つに限定。チャット・エージェント・ベンチUIは廃止。
+  - モデル一覧・選択は ↑/↓、ロードは Enter、取り外しは u。
+  - Qwen4 35B-A3B は `t` 量子化、`v` 画像、`o` loop、`c` コンテキスト長を変更可能。
+  - システムプロンプトは `p` で編集（複数行、Ctrl+S保存/Escキャンセル）。
+- サイドカーにシステムプロンプト保存を追加:
+  - `logs/gui_settings.json` の `system_prompt` を読み書き。
+  - 既定は汎用プロンプト `You are a helpful assistant. Answer in the user's language.`。
+    旧WPFのHIKARI-K Agent用プロンプトは削除。
+  - `/api/settings/system_prompt` で取得・更新可能。`/api/status` と `/api/settings` にも含む。
+  - `/v1/chat/completions` へ設定プロンプトを先頭の単一systemメッセージとして自動注入
+    （クライアントのsystemメッセージは結合、空設定で無効化）。
+- TUIはサイドカーを自動起動し、旧バージョンのサイドカーが残っている場合は互換性チェックで停止を促す。
+  自分が起動した場合のみ終了時に管理サーバーを停止する。
+- テスト: `tests/test_tui.py`・`tests/test_gui_system_prompt.py` 追加、`pytest` 26 passed。
+- ドキュメント: `docs/13_GUI.md`（TUI仕様）、`docs/18_OPENAI_COMPATIBLE_API.md`、
+  `docs/17_MODEL_MANAGEMENT.md`、`docs/20_QWEN4_VISION.md`、README 更新。
+
 ### Qwen4 150k/20tok/s/6GB RAM 徹底調査 (2026-12-19)
 
 - 調査レポート `docs/23_QWEN4_150K_20TPS_RESEARCH.md` を作成。Web/GitHub/HF APIで

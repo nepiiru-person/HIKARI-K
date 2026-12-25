@@ -27,7 +27,7 @@ HIKARI-K は、Apache-2.0 / MIT のオープンウェイトモデルを切り替
 - ワークスペース封じ込め・コマンド許可リスト・タイムアウト付きの自律コーディングエージェント
 - 262k 超のための HIMA (BM25 + 近傍展開の階層メモリ、retrieval)
 - Needle / HumanEval / MBPP / GSM8K / 自作 agentic 7 タスクの再現可能な評価
-- WPFデスクトップGUI（LM Studio風3ペイン: チャット、モデル切替、サーバー管理、エージェント実行、ベンチマーク閲覧）
+- WPFデスクトップGUIを廃止し、**TUI**（`src/hikari/tui.py`、モデルロード・RAM/VRAM表示・システムプロンプト管理）へ移行（チャットUIは廃止）
 - ライセンス台帳、環境ハッシュ、試行錯誤の記録
 
 **作っていないもの**
@@ -136,15 +136,15 @@ powershell -ExecutionPolicy Bypass -File scripts\stop_qwen4_loop.ps1
 .\.venv\Scripts\python.exe scripts\run_suite.py humaneval --limit 0 --workers 1
 ```
 
-## GUI (WPF)
-
-![HIKARI-K WPF GUI](docs/gui.png)
+## TUI (terminal UI)
 
 ```powershell
-# GUI起動（初回は自動ビルド）
-# 既定: OpenAI互換API 8765 / 内部llama-server 8766 / GUI制御API 8770
-powershell -File scripts\gui.ps1
-powershell -File scripts\gui.ps1 -Port 8780 -OpenAiPort 8775 -LlamaPort 8767
+# TUI起動
+# 既定: OpenAI互換API 8765 / 内部llama-server 8766 / TUI制御API 8770
+powershell -ExecutionPolicy Bypass -File scripts\tui.ps1
+powershell -ExecutionPolicy Bypass -File scripts\tui.ps1 -Port 8780 -OpenAiPort 8775 -LlamaPort 8767
+# 旧エントリポイントはTUIのエイリアス
+powershell -ExecutionPolicy Bypass -File scripts\gui.ps1
 
 # 単体サーバーのポート変更（既定 8765）
 powershell -File scripts\serve.ps1 -Port 8767
@@ -152,27 +152,25 @@ powershell -File scripts\serve.ps1 -Port 8767
 $env:HIKARI_BASE_URL = "http://127.0.0.1:8765"
 ```
 
-**WPF (.NET 8 / `net8.0-windows`) のネイティブデスクトップアプリ**です。HTML/ブラウザは使いません。
-LM Studio 風の3ペイン構成で、左にモデル一覧・検索・コンテキスト選択・Load/Eject・
-**Download / Delete**、中央にチャット / エージェント / ベンチマーク、右に System Prompt・Temperature・
-Top P・Max Tokens と **OpenAI-compatible API のURL・ポート設定** を配置しています。
-RAM/VRAM/GPU/RSS をライブ表示します。
+**HIKARI-K TUI** は Python + `rich` のターミナルダッシュボードです（旧WPF GUIは廃止）。
+チャットUIは搭載せず、次の3機能に絞っています。
 
-**Qwen4 35B-A3B は1つの統合エントリから構成を変更可能**です。量子化（IQ2_XXS / IQ1_S）、
-画像入力（Vision ON/OFF）、loop回数（1=なし / 2=推奨 / 3=最深）、コンテキスト長を選ぶと、
-テキスト/画像ショート/画像ロングの各モードに応じた引数・キャッシュ・エンジン設定で起動します。
-UIはカード型セクションとモデル設定カードで整理し、選択中構成のサマリーを表示します。
-詳細は `docs/13_GUI.md`・`docs/35_QWEN4_IQ2_LOOP1_VISION.md`。
+- **モデルロード**: 一覧から `↑↓` で選択し `Enter` でロード、`u` で取り外し。
+- **Qwen4 35B-A3B構成**: `t` 量子化（IQ2_XXS / IQ1_S）、`v` 画像ON/OFF、`o` loop（1/2/3）、
+  `c` コンテキスト長を変更可能。モデルIDは `qwen4-35b-a3b` に統一。
+- **RAM / VRAM / RSS表示**: 既存のシステムモニタをライブ表示。
+- **システムプロンプト**: `p` で編集し、`/v1/chat/completions` に自動注入（空で無効化）。
+  既定は汎用プロンプトで、HIKARI-K Agent用プロンプトは使用しません。
 
 **OpenAI互換API**: `http://127.0.0.1:8765/v1` に外部クライアントから接続可能。
 `/v1/models` は未ロードでも一覧を返し、モデル未ロード時の推論リクエストは **502** を返します。
-**Qwen4は画像入力対応**（WPFの「画像を添付」または `image_url` data URL）。
-使い方の詳細は `docs/18_OPENAI_COMPATIBLE_API.md`・`docs/20_QWEN4_VISION.md`、モデル管理は `docs/17_MODEL_MANAGEMENT.md`。
+**Qwen4は画像入力対応**（APIの `image_url` data URL。TUIでは `v` でVisionを有効化）。
+使い方の詳細は `docs/13_GUI.md`・`docs/18_OPENAI_COMPATIBLE_API.md`・`docs/20_QWEN4_VISION.md`、モデル管理は `docs/17_MODEL_MANAGEMENT.md`。
 
 構成:
-- `desktop/Hikari.Desktop/` — WPF アプリ本体（XAML + C#）
-- `src/hikari/gui.py` — WPF が自動起動するローカルAPIサイドカー＋OpenAI互換ゲートウェイ
-- `scripts/gui.ps1` — ビルド＋起動
+- `src/hikari/tui.py` — TUI本体（rich、モデルロード・リソース表示・システムプロンプト編集）
+- `src/hikari/gui.py` — TUIが自動起動するローカルAPIサイドカー＋OpenAI互換ゲートウェイ
+- `scripts/tui.ps1` — TUI起動（`scripts/gui.ps1` は互換エイリアス）
 
 詳細は `docs/13_GUI.md`。
 
@@ -225,6 +223,7 @@ Qwen3.5-4B の 262k は、260,166 tokens を 374.5秒で prefill（デスクト�
 
 ## 更新履歴
 
+- **2026-12-25**: デスクトップWPF GUIを廃止し、**TUI**（`src/hikari/tui.py`）へ移行。チャット・エージェント・ベンチUIを削除し、モデルロード、RAM/VRAM使用量表示、システムプロンプト管理に集約。システムプロンプトは `logs/gui_settings.json` に保存し、`/v1/chat/completions` に自動注入（既定は汎用プロンプト、旧HIKARI-K Agentプロンプトは廃止）。`scripts/tui.ps1` 追加、`scripts/gui.ps1` は互換エイリアス化。詳細 `docs/13_GUI.md`。
 - **2026-12-23**: Qwen4 IQ1_Sを**loop2**（エンジンヘルプでrecommended）に変更し、150kでテキスト **33.33 tok/s** / 画像 **31.32 tok/s**（30 tok/s超）を達成。IQ1 Vision長文のMoEキャッシュを4096MiBへ増量。IQ2はloop3のまま。詳細 `docs/34_QWEN4_IQ1_30TPS.md`。
 - **2026-12-23**: 重複プロファイルを統合。Ornith 9Bの131k/163kを `ornith-15-9b`（163k）に統一、旧Qwen4プレーンプロファイル2件はGUI非表示（ベンチ再現用に保持）、画像の短コンテキスト用/150k用を `*-loop-vision` 1つ（ctx<65536/>=65536で自動切替）に統合。
 - **2026-12-22**: Looped-Qwen4 画像入力（Vision）を高速化。Visionに `GGML_CUDA_KV_RESIDENT_GATHER=1` を適用し、短〜中用 `*-loop-vision` と150k長文用 `*-loop-vision-150k`（CPU mmproj + cache3584）を追加。150k＋画像で IQ2_XXS decode 15.49 tok/s、IQ1_S decode 24.28 tok/s。詳細 `docs/33_QWEN4_LOOP_VISION_SPEED.md`。

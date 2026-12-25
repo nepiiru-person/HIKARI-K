@@ -45,16 +45,17 @@ Qwen4 の Q2_K_XL / IQ2_XXS は共有 Engram を参照するよう `src/hikari/p
 Qwen4 の4量子化（IQ1_S / IQ2_XXS / Q2_K_XL / Q4_K_XL）は、共有 Engram が無ければ
 自動で一緒にダウンロードする。既にある場合は再利用する。
 
-### GUI（WPF）
+### TUI / APIサイドカー
 
-左サイドバーのモデル選択の下に、選択中プロファイルに応じたボタンが出る。
+TUIはモデルロードとリソース表示に専念し、チャットUIは搭載していません。
+モデルのダウンロード・削除はCLIまたはAPIから行います。
 
-- **missing のモデル** → `Download (xx.x GB)` ボタン。押すと `hf_hub_download` で
-  バックグラウンドDLし、プログレスバーと % を表示。完了後に一覧を自動更新。
-- **local のモデル** → `Delete local file` ボタン。確認ダイアログ後に削除。
+- **missing のモデル** → API `POST /api/models/download`（CLIは `scripts/models.py download`）。
+  バックグラウンドDLし、`/api/status` の `download` に進捗を返す。
+- **local のモデル** → API `POST /api/models/delete`（CLIは `scripts/models.py delete`）。
   ロード中のモデルは削除不可（先に Eject）。削除中は llama-server 稼働も拒否。
 - 削除するのは原則そのプロファイルの主GGUFのみ。共有 Engram / Qwen4 vision mmproj は残す。
-- DL中は他モデルのDLボタンを無効化（同時1件）。中断したDLは `models/_downloads/`
+- DL中は他モデルのDLを無効化（同時1件）。中断したDLは `models/_downloads/`
   に部分ファイルが残り、次回 `hf_hub_download` が再開を試みる。
 - 空き容量が「必要量 + 0.5GB」未満の場合は開始前にエラー表示。
 
@@ -64,20 +65,22 @@ Qwen4 の4量子化（IQ1_S / IQ2_XXS / Q2_K_XL / Q4_K_XL）は、共有 Engram 
 # 一覧（local/missing, 必要サイズ, repo）
 .\.venv\Scripts\python.exe scripts\models.py list
 
-# ユーザーが選んだモデルをダウンロード
-.\.venv\Scripts\python.exe scripts\models.py download qwen4-35b-a3b-q4-xl
+# ユーザーが選んだモデルをダウンロード（Qwen4は統合ID + --quant）
+.\.venv\Scripts\python.exe scripts\models.py download qwen4-35b-a3b --quant IQ2_XXS
 
 # 削除（--yes で確認省略）
-.\.venv\Scripts\python.exe scripts\models.py delete qwen4-35b-a3b-q2-xl --yes
+.\.venv\Scripts\python.exe scripts\models.py delete qwen4-35b-a3b --quant IQ1_S --yes
 ```
 
-### API（WPF sidecar）
+### API（TUI sidecar）
 
-- `POST /api/models/download` `{"profile": "..."}` — DLジョブ開始
-- `POST /api/models/delete` `{"profile": "..."}` — 主GGUF削除（サーバー停止中のみ）
+- `POST /api/models/download` `{"profile": "qwen4-35b-a3b", "quant": "IQ2_XXS"}` — DLジョブ開始
+- `POST /api/models/delete` `{"profile": "qwen4-35b-a3b", "quant": "IQ2_XXS"}` — 主GGUF削除（サーバー停止中のみ）
 - `GET /api/status` の `download` フィールド — 進捗スナップショット
   （`status, profile, pct, bytes, total_bytes, current_file, error`）
 - `GET /api/profiles` — `available`, `downloadable`, `size_gb`, `missing_gb`, `repo`
+- `GET /api/settings/system_prompt` / `POST /api/settings/system_prompt` `{"prompt": "..."}` — システムプロンプト（`/v1/chat/completions` に自動注入）
+- TUIの `p` キーでも編集可能（`logs/gui_settings.json` に保存）
 
 ## 3. 注意
 

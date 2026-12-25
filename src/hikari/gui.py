@@ -478,6 +478,54 @@ def saved_openai_port() -> int | None:
     return value if _valid_port(value) else None
 
 
+DEFAULT_SYSTEM_PROMPT = "You are a helpful assistant. Answer in the user's language."
+
+
+def get_system_prompt() -> str:
+    data = _load_settings()
+    if "system_prompt" in data and isinstance(data["system_prompt"], str):
+        return data["system_prompt"].strip()
+    return DEFAULT_SYSTEM_PROMPT
+
+
+def inject_system_prompt(messages: list, prompt: str) -> list:
+    """Ensure the configured system prompt is the first (single) system message."""
+    if not prompt.strip() or not isinstance(messages, list):
+        return messages
+    prompt = prompt.strip()
+    system_parts = [prompt]
+    rest = []
+    for m in messages:
+        if isinstance(m, dict) and m.get("role") == "system":
+            content = m.get("content")
+            if isinstance(content, str):
+                c = content.strip()
+                if c and c != prompt:
+                    system_parts.append(c)
+            else:
+                rest.append(m)
+        else:
+            rest.append(m)
+    return [{"role": "system", "content": "\n\n".join(system_parts)}] + rest
+
+
+def inject_system_prompt_payload(payload: dict, path: str, method: str = "POST") -> bool:
+    """Apply the configured system prompt to an OpenAI chat-completions payload."""
+    if method != "POST" or path not in ("/v1/chat/completions", "/chat/completions"):
+        return False
+    msgs = payload.get("messages")
+    if not isinstance(msgs, list):
+        return False
+    prompt = get_system_prompt()
+    if not prompt:
+        return False
+    new_msgs = inject_system_prompt(msgs, prompt)
+    if new_msgs is msgs:
+        return False
+    payload["messages"] = new_msgs
+    return True
+
+
 def _detect_loaded_name() -> str:
     if not MANAGER.healthy():
         return ""
@@ -657,7 +705,7 @@ class GatewayHandler(BaseHTTPRequestHandler):
             if qwen4_available or (model_id in PROFILES and is_profile_available(model_id)):
                 self._send_json(502, _openai_error(
                     f"Model '{model_id}' is not loaded. Loaded model: {loaded or 'none'}. "
-                    "Load it in the HIKARI-K GUI first.",
+                    "Load it in the HIKARI-K TUI/API first.",
                     "server_error", "model_not_loaded",
                 ))
                 return
@@ -696,10 +744,12 @@ class GatewayHandler(BaseHTTPRequestHandler):
                 if isinstance(req_model, str) and req_model.strip() and not _matches_loaded(req_model, loaded):
                     self._send_json(502, _openai_error(
                         f"Model '{req_model}' is not loaded. Loaded model: {loaded}. "
-                        "Load it in the HIKARI-K GUI first.",
+                        "Load it in the HIKARI-K TUI/API first.",
                         "server_error", "model_not_loaded",
                     ))
                     return
+                if inject_system_prompt_payload(payload, norm, method):
+                    body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
             stream_flag = bool(payload.get("stream")) if isinstance(payload, dict) else False
             self._proxy(method, parsed, body, stream_flag)
             return
@@ -822,6 +872,8 @@ def settings_payload() -> dict:
         "openai_error": GATEWAY_ERROR,
         "gui_port": GUI_LISTEN_PORT,
         "llama_port": MANAGER.port,
+        "system_prompt": get_system_prompt(),
+        "default_system_prompt": DEFAULT_SYSTEM_PROMPT,
     }
 
 
@@ -829,13 +881,22 @@ def update_openai_port(port: int) -> dict:
     if not _valid_port(port):
         return {"ok": False, "error": "port must be 1..65535"}
     if port == GUI_LISTEN_PORT:
-        return {"ok": False, "error": f"port {port} is used by the GUI control API"}
+        return {"ok": False, "error": f"port {port} is used by the TUI control API"}
     if port == MANAGER.port:
         return {"ok": False, "error": f"port {port} is used by the internal llama-server"}
     ok, err = change_openai_port(port)
     if not ok:
         return {"ok": False, "error": err}
     _save_settings({"openai_port": port})
+    return {"ok": True, **settings_payload()}
+
+
+def update_system_prompt(prompt: object) -> dict:
+    if not isinstance(prompt, str):
+        return {"ok": False, "error": "prompt must be a string"}
+    if len(prompt) > 65536:
+        return {"ok": False, "error": "prompt is too long (max 65536 chars)"}
+    _save_settings({"system_prompt": prompt.strip()})
     return {"ok": True, **settings_payload()}
 
 
@@ -1093,7 +1154,10 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:  # noqa: N802
         path = urlparse(self.path).path
         if path == "/":
-            return self._json({"ok": True, "service": "HIKARI-K API sidecar", "ui": "WPF"})
+            return self._json({
+                "ok": True, "service": "HIKARI-K API sidecar", "ui": "TUI",
+                "version": 2, "features": ["system_prompt", "qwen4_config"],
+            })
         if path == "/api/status":
             return self._json({
                 "ok": True,
@@ -1143,6 +1207,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self._error("port must be an integer 1..65535", 400)
             res = update_openai_port(port)
             return self._json(res, 200 if res.get("ok") else 400)
+        if path == "/api/settings/system_prompt":
+            res = update_system_prompt(body.get("prompt"))
+            return self._json(res, 200 if res.get("ok") else 400)
         if path == "/api/models/download":
             raw = str(body.get("profile", ""))
             if raw == QWEN4_FAMILY_NAME:
@@ -1177,6 +1244,9 @@ class Handler(BaseHTTPRequestHandler):
             messages = body.get("messages") or []
             if not isinstance(messages, list) or not messages:
                 return self._error("messages must be a non-empty list", 400)
+            prompt = get_system_prompt()
+            if prompt:
+                messages = inject_system_prompt(messages, prompt)
             max_tokens = max(1, min(int(body.get("max_tokens", 768)), 8192))
             temperature = max(0.0, min(float(body.get("temperature", 0.2)), 2.0))
             try:

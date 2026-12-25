@@ -1,10 +1,11 @@
-# HIKARI-K OpenAI互換API・GUIポート設定 使い方
+# HIKARI-K OpenAI互換API・TUIポート設定 使い方
 
-最終更新: 2026-12-19
+最終更新: 2026-12-25
 
-HIKARI-K の WPF GUI は、外部クライアント（OpenAI SDK / curl / 他のチャットUIなど）から
+HIKARI-K の TUI/APIサイドカーは、外部クライアント（OpenAI SDK / curl / 他のチャットUIなど）から
 接続できる **OpenAI互換ゲートウェイ** を提供します。  
 モデルをロードしていない状態でも `/v1/models` は応答し、推論リクエストには **502** を返します。
+`/v1/chat/completions` には、TUI/設定で保存したシステムプロンプトが自動注入されます。
 
 ---
 
@@ -13,8 +14,8 @@ HIKARI-K の WPF GUI は、外部クライアント（OpenAI SDK / curl / 他の
 | 用途 | 既定ポート | 待受 | 説明 |
 |---|---:|---|---|
 | OpenAI互換ゲートウェイ | **8765** | 127.0.0.1 | 外部クライアントが接続するポート（`/v1/...`） |
-| GUI内部 llama-server | **8766** | 127.0.0.1 | GUIが起動・停止する内部推論サーバー |
-| GUI制御API (sidecar) | **8770** | 127.0.0.1 | WPFクライアントが使う管理API（通常は直接使わない） |
+| TUI内部 llama-server | **8766** | 127.0.0.1 | TUIが起動・停止する内部推論サーバー |
+| TUI制御API (sidecar) | **8770** | 127.0.0.1 | TUIが使う管理API（通常は直接使わない） |
 
 接続先URL（既定）: `http://127.0.0.1:8765/v1`
 
@@ -23,30 +24,32 @@ HIKARI-K の WPF GUI は、外部クライアント（OpenAI SDK / curl / 他の
 
 ---
 
-## 2. GUIの起動とポート指定
+## 2. TUIの起動とポート指定
 
 ### 2.1 起動時に指定する
 
 ```powershell
-# 既定で起動（OpenAI 8765 / 内部llama 8766 / GUI制御 8770）
-powershell -File scripts\gui.ps1
+# 既定で起動（OpenAI 8765 / 内部llama 8766 / TUI制御 8770）
+powershell -ExecutionPolicy Bypass -File scripts\tui.ps1
+# 旧エントリポイントも同じTUIを起動
+powershell -ExecutionPolicy Bypass -File scripts\gui.ps1
 
-# 例: GUI制御 8780 / OpenAI 8775 / 内部llama 8767
-powershell -File scripts\gui.ps1 -Port 8780 -OpenAiPort 8775 -LlamaPort 8767
+# 例: TUI制御 8780 / OpenAI 8775 / 内部llama 8767
+powershell -ExecutionPolicy Bypass -File scripts\tui.ps1 -Port 8780 -OpenAiPort 8775 -LlamaPort 8767
 ```
 
-`-Port` は **GUI制御API** のポート、`-OpenAiPort` が **外部公開するOpenAI互換API** のポート、
-`-LlamaPort` が **GUI内部のllama-server** のポートです。
+`-Port` は **TUI制御API** のポート、`-OpenAiPort` が **外部公開するOpenAI互換API** のポート、
+`-LlamaPort` が **TUI内部のllama-server** のポートです。
 
-### 2.2 exeを直接起動する場合
+### 2.2 Pythonモジュールを直接起動する場合
 
 ```powershell
-.\desktop\Hikari.Desktop\bin\Release\net8.0-windows\Hikari.Desktop.exe `
-  --gui-port 8780 --openai-port 8775 --llama-port 8767
+$env:PYTHONPATH="$PWD\src"
+.\.venv\Scripts\python.exe -m hikari.tui --gui-port 8780 --openai-port 8775 --llama-port 8767
 ```
 
 - `--port` は `--gui-port` の別名です。
-- `Hikari.Desktop.exe` は `--llama-port` と `--openai-port` を Python サイドカーへ引き渡します。
+- Pythonモジュールは `--llama-port` と `--openai-port` をそのままサイドカーへ渡します。
 
 ### 2.3 環境変数で指定する
 
@@ -54,7 +57,7 @@ powershell -File scripts\gui.ps1 -Port 8780 -OpenAiPort 8775 -LlamaPort 8767
 $env:HIKARI_GUI_PORT = "8780"
 $env:HIKARI_OPENAI_PORT = "8775"
 $env:HIKARI_LLAMA_PORT = "8767"
-powershell -File scripts\gui.ps1
+powershell -ExecutionPolicy Bypass -File scripts\tui.ps1
 ```
 
 ### 2.4 サイドカーを直接起動する
@@ -66,29 +69,27 @@ $env:PYTHONPATH = "$PWD\src"
 
 ---
 
-## 3. GUI画面からOpenAI APIポートを変更する
+## 3. OpenAI APIポートを変更する
 
-1. GUI右上の **⚙ Settings** を開く。
-2. 右パネル下部の **OpenAI-compatible API** を確認する。
-   - 現在の接続先URL（例: `http://127.0.0.1:8765/v1`）
-   - 現在の状態（`Listening on :8765 · no model loaded (chat returns 502)` など）
-3. **Port** 欄に新しいポート番号（1〜65535）を入力し、**Apply** を押す。
-4. 成功するとゲートウェイが即時に新しいポートへ切り替わり、表示URLも更新される。
-   - 使用中のポートや、GUI制御API・内部llama-serverと重複するポートは拒否される。
-   - 変更したポートは `logs/gui_settings.json` に保存され、次回起動時にも使われる。
+WPFの設定画面は廃止されたため、起動引数・環境変数・APIで変更します。
+
+- 起動引数: `scripts\tui.ps1 -OpenAiPort 8775` / `python -m hikari.tui --openai-port 8775`
+- 実行中の変更: `POST /api/settings/openai_port` `{"port": 8775}`（`logs/gui_settings.json` に保存）
+- 現在のURL/状態は `GET /api/settings` または `GET /api/status` の `openai_url` / `openai_running` で確認
 
 ### ポート決定の優先順位
 
-1. 起動引数 `--openai-port` / `gui.ps1 -OpenAiPort`
+1. 起動引数 `--openai-port` / `tui.ps1 -OpenAiPort`
 2. 環境変数 `HIKARI_OPENAI_PORT`
-3. GUIで保存した設定（`logs/gui_settings.json`）
+3. 保存した設定（`logs/gui_settings.json`、APIから変更可能）
 4. 既定値 `8765`
 
 ---
 
 ## 4. モデルのロードと502の挙動
 
-- GUIの左サイドバーでモデルを選び、**Load Model** を押すとロード完了。
+- TUIのモデル一覧でモデルを選び、**Enter** でロード（`u` で取り外し）。
+  または `POST /api/server/start` でロードする。
 - **モデル未ロード時**
   - `GET /v1/models` は **200** を返す（ローカルにあるモデルを `loaded: false` で列挙）。
   - `POST /v1/chat/completions` などの推論系 `/v1/*` は **502** を返す。
@@ -96,7 +97,7 @@ $env:PYTHONPATH = "$PWD\src"
     ```json
     {
       "error": {
-        "message": "No model is loaded in HIKARI-K. Load a model in the GUI first.",
+        "message": "No model is loaded in HIKARI-K. Load a model in the TUI/API first.",
         "type": "server_error",
         "param": null,
         "code": "model_not_loaded"
@@ -107,8 +108,18 @@ $env:PYTHONPATH = "$PWD\src"
   - `/v1/*` は内部llama-serverへプロキシされる。
   - `GET /v1/models` のロード中モデルは `loaded: true` / `status: "loaded"` になる。
   - リクエストの `model` がロード中モデルと一致しない場合は **502**（`code: "model_not_loaded"`）。
-    `model` には `/v1/models` の `id`（プロファイル名）、GGUFファイル名、または拡張子なしファイル名を指定できる。
+    `model` には `/v1/models` の `id`（Qwen4は `qwen4-35b-a3b` に統一）、GGUFファイル名、または拡張子なしファイル名を指定できる。
     `model` を省略した場合はロード中モデルへ送られる。
+
+### 4.1 システムプロンプトの自動注入
+
+- 既定: `You are a helpful assistant. Answer in the user's language.`
+  （旧WPFのHIKARI-K Agent用プロンプトは廃止）
+- TUIの `p` キー、または `POST /api/settings/system_prompt` `{"prompt": "..."}` で変更。
+  `logs/gui_settings.json` に保存される。
+- `POST /v1/chat/completions` の `messages` に対し、設定プロンプトを **先頭の単一systemメッセージ** として挿入する。
+  クライアントのsystemメッセージがある場合は設定プロンプトと結合する。
+- 設定プロンプトを空にすると注入しない。
 
 ---
 
@@ -145,7 +156,8 @@ $env:PYTHONPATH = "$PWD\src"
 ```
 
 > `/v1/models` の一覧対象は、ローカルにファイルが揃っているプロファイルです。
-> 未ダウンロードのモデルはGUIまたは `scripts/models.py` からダウンロードできます。
+> Qwen4 35B-A3B は構成にかかわらず `qwen4-35b-a3b` の1件として表示されます（量子化・Vision・loopはロード時のオプション）。
+> 未ダウンロードのモデルはCLIまたはAPIからダウンロードできます。
 
 ---
 
@@ -280,7 +292,7 @@ $env:HIKARI_LLAMA_PORT = "8775"
 
 ## 7. ポート設定API（上級者向け）
 
-GUIの設定画面は以下のサイドカーAPIを呼び出しています。
+TUI/クライアントは以下のサイドカーAPIを呼び出しています。
 
 ```powershell
 # 現在の設定を取得
@@ -313,4 +325,4 @@ Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8770/api/settings/openai_po
 
 - ゲートウェイは既定で **127.0.0.1 のみ** にバインドされ、**認証はありません**。信頼できるローカル環境以外へ公開しないでください。
 - セキュリティ上、インターネットへ直接公開する場合はリバースプロキシ等で認証を追加してください。
-- `scripts/gui.ps1 -Port` はGUI制御APIのポートであり、OpenAI APIのポートは `-OpenAiPort` です。
+- `scripts/tui.ps1 -Port` はTUI制御APIのポートであり、OpenAI APIのポートは `-OpenAiPort` です（`scripts/gui.ps1` はTUIの互換エイリアス）。

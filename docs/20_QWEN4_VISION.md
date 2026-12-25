@@ -1,10 +1,11 @@
 # Qwen4 画像入力（Vision）使い方
 
-最終更新: 2026-12-19
+最終更新: 2026-12-25
 
 HIKARI-K の Qwen4-35B-A3B プロファイルで、**画像を入力して質問する（マルチモーダル）**
-ことができるようになりました。WPF GUI のチャット欄から画像を添付するか、
+ことができるようになりました。TUIで `v` を押してVisionを有効にするか、
 OpenAI互換APIの `image_url`（data URL）で送信できます。
+（旧WPF GUIのチャット欄・画像添付UIは廃止しました。）
 
 ## 1. 追加・変更したもの
 
@@ -14,23 +15,17 @@ OpenAI互換APIの `image_url`（data URL）で送信できます。
   llama-server 起動時に自動で `--mmproj <path>` が渡されます。
 - Qwen4 のモデルカタログに mmproj を共有依存として追加。
   新規に Qwen4 をダウンロードすると mmproj も自動で取得され、モデル削除時は保持されます。
-- **WPF GUI**: チャット入力欄に **「画像を添付」** ボタンと添付ファイル表示・「画像を外す」を追加。
-  - Qwen4 ビジョン対応モデルを選択しているときだけ有効。
-  - PNG / JPEG / WebP / GIF / BMP、最大32MB。
-  - 画像は base64 data URL として `/api/chat` → llama-server に送信。
-  - 右パネルの Model details に `Vision: 対応（画像添付可）` と表示。
+- **TUI / API**: TUIでQwen4の `v` キーを押してVisionをONにし、`Enter` でロード。
+  画像はOpenAI互換APIの `/v1/chat/completions` に `image_url`（data URL）で送信する。
+  旧WPF GUIのチャット欄・画像添付ボタン・`/api/chat` 経由の画像送信は廃止（`/api/chat` 自体は互換用に残るがTUIでは使わない）。
 - **OpenAI互換ゲートウェイ**（既定 `http://127.0.0.1:8765/v1`）でも、
   `content` 配列の `image_url` に対応（llama-serverへそのままプロキシ）。
 
-## 2. WPF GUIでの使い方
+## 2. TUIでの使い方
 
-1. `powershell -File scripts\gui.ps1` でGUIを起動（実行中の場合は再起動。コード更新後は `-Rebuild`）。
-2. 左サイドバーで **Qwen4-35B-A3B IQ2_XXS** または **Q2_K_XL** を選択し、**Load Model**。
-   - 右パネルに `Vision: 対応（画像添付可）` と出ていることを確認。
-3. チャット欄の **「画像を添付」** を押して画像ファイルを選ぶ。
-   - 入力欄の上に `画像: filename (xx KB)` と表示される。
-4. 質問文を入力して **Send**（画像だけ添付して送信すると「この画像について説明してください。」を送信）。
-5. 2枚目以降の画像は、一度送信するごとに付け直してください。会話履歴には画像も保持されます。
+1. `powershell -ExecutionPolicy Bypass -File scripts\tui.ps1` でTUIを起動。
+2. モデル一覧で **Qwen4 35B-A3B** を選択し、`v` で画像入力をON、`Enter` でロード。
+3. 画像付きの質問はOpenAI互換API（`/v1/chat/completions`）へ `image_url` data URLで送信する。
 
 ## 3. OpenAI互換APIで画像を送る
 
@@ -40,7 +35,7 @@ OpenAI互換の vision 形式:
 
 ```json
 {
-  "model": "qwen4-35b-a3b-iq2-xxs",
+  "model": "qwen4-35b-a3b",
   "messages": [
     {
       "role": "user",
@@ -62,7 +57,7 @@ import base64, requests
 
 img_b64 = base64.b64encode(open("photo.png", "rb").read()).decode()
 payload = {
-    "model": "qwen4-35b-a3b-iq2-xxs",
+    "model": "qwen4-35b-a3b",
     "messages": [{
         "role": "user",
         "content": [
@@ -83,7 +78,7 @@ print(r.status_code, r.json()["choices"][0]["message"]["content"])
 
 ### 3.2 サイドカー `/api/chat` を使う場合
 
-WPFが使う `/api/chat` も同じ `messages` 配列（`content` に `text` / `image_url`）を受け付けます。
+互換用の `/api/chat` も同じ `messages` 配列（`content` に `text` / `image_url`）を受け付けます（TUIでは使用しません）。
 bodyサイズ上限は 64MB です。
 
 ## 4. 動作確認結果（ローカル実測）
@@ -115,7 +110,7 @@ bodyサイズ上限は 64MB です。
 - `models/qwen4-35b-a3b/mmproj/mmproj-F16.gguf`
 - `src/hikari/profiles.py` — `QWEN4_MMPROJ` と `ModelProfile.mmproj`
 - `src/hikari/model_store.py` — mmproj の自動DL・利用可能判定
-- `src/hikari/gui.py` — `--mmproj` 起動引数、`vision` フラグ、`/api/chat` 画像転送
-- `desktop/Hikari.Desktop/MainWindow.xaml(.cs)` — 画像添付UI
+- `src/hikari/gui.py` — `--mmproj` 起動引数、`vision` フラグ、OpenAI互換APIの画像プロキシ
+- `src/hikari/tui.py` — Qwen4のVision ON/OFF（`v`キー）とモデルロード
 - `docs/18_OPENAI_COMPATIBLE_API.md` — OpenAI互換API全般
 - `docs/16_QWEN4_100K_SPEED.md` — Qwen4 速度計測（vision追加前のcache3072設定）

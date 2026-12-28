@@ -1,0 +1,276 @@
+{
+  "id": "gemma_gemma4-26b-a4b_Q4_0_8192_text",
+  "model_id": "gemma4-26b-a4b",
+  "title": "Gemma 4 26B-A4B QAT",
+  "family": "Gemma",
+  "quant": "Q4_0",
+  "ctx": 8192,
+  "vision": false,
+  "loop": null,
+  "started_at": "2026-12-27 15:41:39",
+  "status": "ok",
+  "error": "",
+  "before": {
+    "timestamp": 1798353699.4663188,
+    "gpus": [
+      {
+        "index": 0,
+        "name": "NVIDIA GeForce RTX 2080 SUPER",
+        "used_mib": 0,
+        "total_mib": 8192,
+        "util_pct": 0.0,
+        "temp_c": 41.0,
+        "vram_pct": 0.0
+      },
+      {
+        "index": 1,
+        "name": "NVIDIA GeForce GTX 1650",
+        "used_mib": 847,
+        "total_mib": 4096,
+        "util_pct": 8.0,
+        "temp_c": 35.0,
+        "vram_pct": 20.7
+      }
+    ],
+    "ram": {
+      "total_gb": 16.88,
+      "used_gb": 5.18,
+      "available_gb": 11.69,
+      "pct": 30.7
+    },
+    "cpu_pct": 0.8,
+    "disk": {
+      "P:\\": {
+        "total_gb": 259.69,
+        "used_gb": 218.61,
+        "free_gb": 41.08,
+        "pct": 84.2
+      },
+      "C:\\": {
+        "total_gb": 465.02,
+        "used_gb": 363.65,
+        "free_gb": 101.37,
+        "pct": 78.2
+      }
+    }
+  },
+  "after_load": {
+    "timestamp": 1798353733.8742883,
+    "gpus": [
+      {
+        "index": 0,
+        "name": "NVIDIA GeForce RTX 2080 SUPER",
+        "used_mib": 6121,
+        "total_mib": 8192,
+        "util_pct": 27.0,
+        "temp_c": 40.0,
+        "vram_pct": 74.7
+      },
+      {
+        "index": 1,
+        "name": "NVIDIA GeForce GTX 1650",
+        "used_mib": 847,
+        "total_mib": 4096,
+        "util_pct": 7.0,
+        "temp_c": 35.0,
+        "vram_pct": 20.7
+      }
+    ],
+    "ram": {
+      "total_gb": 16.88,
+      "used_gb": 14.69,
+      "available_gb": 2.19,
+      "pct": 87.0
+    },
+    "cpu_pct": 23.1,
+    "disk": {
+      "P:\\": {
+        "total_gb": 259.69,
+        "used_gb": 218.61,
+        "free_gb": 41.08,
+        "pct": 84.2
+      },
+      "C:\\": {
+        "total_gb": 465.02,
+        "used_gb": 363.65,
+        "free_gb": 101.37,
+        "pct": 78.2
+      }
+    },
+    "load_s": 34.08,
+    "server_info": {
+      "profile": "gemma4-26b-a4b",
+      "ctx": 8192,
+      "quant": "Q4_0",
+      "vision": false
+    }
+  },
+  "after_test": {
+    "timestamp": 1798353745.4966354,
+    "gpus": [
+      {
+        "index": 0,
+        "name": "NVIDIA GeForce RTX 2080 SUPER",
+        "used_mib": 6139,
+        "total_mib": 8192,
+        "util_pct": 22.0,
+        "temp_c": 42.0,
+        "vram_pct": 74.9
+      },
+      {
+        "index": 1,
+        "name": "NVIDIA GeForce GTX 1650",
+        "used_mib": 847,
+        "total_mib": 4096,
+        "util_pct": 8.0,
+        "temp_c": 35.0,
+        "vram_pct": 20.7
+      }
+    ],
+    "ram": {
+      "total_gb": 16.88,
+      "used_gb": 14.75,
+      "available_gb": 2.13,
+      "pct": 87.4
+    },
+    "cpu_pct": 39.1,
+    "disk": {
+      "P:\\": {
+        "total_gb": 259.69,
+        "used_gb": 218.61,
+        "free_gb": 41.08,
+        "pct": 84.2
+      },
+      "C:\\": {
+        "total_gb": 465.02,
+        "used_gb": 363.65,
+        "free_gb": 101.37,
+        "pct": 78.2
+      }
+    }
+  },
+  "load_s": 34.08,
+  "load_sampler": {
+    "samples": 111,
+    "duration_s": 33.71,
+    "cpu_pct_avg": 19.0,
+    "cpu_pct_max": 61.6,
+    "ram_used_gb_avg": 9.12,
+    "ram_used_gb_max": 15.14,
+    "ram_pct_avg": 54.0,
+    "ram_pct_max": 89.7,
+    "gpus": [
+      {
+        "index": 0,
+        "vram_used_mib_avg": 4499.0,
+        "vram_used_mib_max": 6121,
+        "vram_pct_max": 74.7,
+        "util_pct_avg": 5.5,
+        "util_pct_max": 27.0,
+        "temp_c_max": 44.0
+      },
+      {
+        "index": 1,
+        "vram_used_mib_avg": 847.0,
+        "vram_used_mib_max": 847,
+        "vram_pct_max": 20.7,
+        "util_pct_avg": 7.8,
+        "util_pct_max": 8.0,
+        "temp_c_max": 35.0
+      }
+    ]
+  },
+  "test_sampler": {
+    "samples": 36,
+    "duration_s": 10.99,
+    "cpu_pct_avg": 51.9,
+    "cpu_pct_max": 69.4,
+    "ram_used_gb_avg": 14.75,
+    "ram_used_gb_max": 14.77,
+    "ram_pct_avg": 87.4,
+    "ram_pct_max": 87.5,
+    "gpus": [
+      {
+        "index": 0,
+        "vram_used_mib_avg": 6138.0,
+        "vram_used_mib_max": 6139,
+        "vram_pct_max": 74.9,
+        "util_pct_avg": 34.3,
+        "util_pct_max": 57.0,
+        "temp_c_max": 45.0
+      },
+      {
+        "index": 1,
+        "vram_used_mib_avg": 847.0,
+        "vram_used_mib_max": 847,
+        "vram_pct_max": 20.7,
+        "util_pct_avg": 7.7,
+        "util_pct_max": 8.0,
+        "temp_c_max": 35.0
+      }
+    ]
+  },
+  "requests": [
+    {
+      "status": 200,
+      "elapsed_s": 4.088,
+      "error": "",
+      "prompt_tokens": 50,
+      "completion_tokens": 96,
+      "finish_reason": "length",
+      "prefill_tok_s": 48.07,
+      "decode_tok_s": 31.86,
+      "prompt_ms": 1040.1,
+      "predicted_ms": 2982.1,
+      "response_preview": "Here are the three main advantages of running LLMs locally:\n\n* **Privacy and Security:** Your data never leaves your machine, ensuring that sensitive information and proprietary prompts are not used to train external models or exposed to th",
+      "has_reasoning_content": false,
+      "overall_tok_s": 23.48,
+      "kind": "text",
+      "id": "text_en",
+      "prompt": "Describe the three main advantages of running LLMs locally. Answer in three concise bullet points."
+    },
+    {
+      "status": 200,
+      "elapsed_s": 3.616,
+      "error": "",
+      "prompt_tokens": 60,
+      "completion_tokens": 96,
+      "finish_reason": "length",
+      "prefill_tok_s": 93.35,
+      "decode_tok_s": 32.63,
+      "prompt_ms": 642.8,
+      "predicted_ms": 2911.3,
+      "response_preview": "8GBのGPUでローカルLLMを動かす際の主な注意点は、以下の3点です。\n\n* **量子化（Quantization）の活用**\n  モデルのパラメータを軽量化（4bitや8bitなど）してメモリ消費を抑える必要があります。未量子化（FP16など）のモデルは、8GBではメモリ不足（OOM）で動作しない可能性が高いです。\n* **VRAM容量とモデルサイズの",
+      "has_reasoning_content": false,
+      "overall_tok_s": 26.55,
+      "kind": "text",
+      "id": "text_jp",
+      "prompt": "ローカルLLMを8GBのGPUで動かす際の注意点を3つ、簡潔に箇条書きで説明してください。"
+    },
+    {
+      "status": 200,
+      "elapsed_s": 2.977,
+      "error": "",
+      "prompt_tokens": 56,
+      "completion_tokens": 79,
+      "finish_reason": "stop",
+      "prefill_tok_s": 92.12,
+      "decode_tok_s": 33.9,
+      "prompt_ms": 607.9,
+      "predicted_ms": 2300.7,
+      "response_preview": "```python\ndef fib(n):\n    if n <= 0:\n        return 0\n    elif n == 1:\n        return 1\n    \n    a, b = 0, 1\n    for _ in range(2, n + 1):\n        a, b = b, a + b\n    return b\n```",
+      "has_reasoning_content": false,
+      "overall_tok_s": 26.54,
+      "kind": "text",
+      "id": "text_code",
+      "prompt": "Write a Python function `fib(n)` that returns the n-th Fibonacci number iteratively. Output only the code."
+    }
+  ],
+  "text_total_s": 10.68,
+  "image_total_s": 0.0,
+  "total_test_s": 10.68,
+  "text_decode_tok_s_avg": 32.8,
+  "image_decode_tok_s_avg": null,
+  "text_prefill_tok_s_avg": 77.85,
+  "image_prefill_tok_s_avg": null
+}

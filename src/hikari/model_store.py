@@ -15,155 +15,26 @@ import uuid
 from dataclasses import dataclass
 from pathlib import Path
 
+from . import model_registry
+from .model_registry import CatalogEntry, RemoteFile
 from .profiles import PROFILES, ROOT, get_profile
 
 MODELS_DIR = ROOT / "models"
 DISK_MARGIN_BYTES = 512 * 1024 * 1024
 SHARED_QWEN4_ENGRAM = "qwen4-35b-a3b/engram/Qwen4-35B-A3B-engram-IQ4_NL.gguf"
 SHARED_QWEN4_MMPROJ = "qwen4-35b-a3b/mmproj/mmproj-F16.gguf"
-_QWEN4_REPO = "unsloth/Qwen4-35B-A3B-GGUF"
-_QWEN4_ENGRAM_REPO_FILE = "UD-Q2_K_XL/Qwen4-35B-A3B-UD-Q2_K_XL-00002-of-00002.gguf"
-_QWEN4_ENGRAM_BYTES = 11_520_258_240
-_QWEN4_MMPROJ_BYTES = 899_283_200
+
+CATALOG: dict[str, CatalogEntry] = {}
 
 
-@dataclass(frozen=True)
-class RemoteFile:
-    repo_file: str
-    dest: str  # relative to MODELS_DIR, POSIX separators
-    size_bytes: int = 0
+def reload_catalog() -> None:
+    doc = model_registry.load_doc()
+    _profiles, catalog = model_registry.build_runtime(doc)
+    CATALOG.clear()
+    CATALOG.update(catalog)
 
 
-@dataclass(frozen=True)
-class CatalogEntry:
-    repo_id: str
-    files: tuple[RemoteFile, ...]
-
-
-def _single(repo_id: str, repo_file: str, dest: str, size_bytes: int) -> CatalogEntry:
-    return CatalogEntry(repo_id, (RemoteFile(repo_file, dest, size_bytes),))
-
-
-def _qwen4(main_file: str, dest: str, size_bytes: int) -> CatalogEntry:
-    return CatalogEntry(
-        _QWEN4_REPO,
-        (
-            RemoteFile(main_file, dest, size_bytes),
-            RemoteFile(_QWEN4_ENGRAM_REPO_FILE, SHARED_QWEN4_ENGRAM, _QWEN4_ENGRAM_BYTES),
-            RemoteFile("mmproj-F16.gguf", SHARED_QWEN4_MMPROJ, _QWEN4_MMPROJ_BYTES),
-        ),
-    )
-
-
-def _qwen4_text(main_file: str, dest: str, size_bytes: int) -> CatalogEntry:
-    # Looped text-only profiles do not load the vision projector.
-    return CatalogEntry(
-        _QWEN4_REPO,
-        (
-            RemoteFile(main_file, dest, size_bytes),
-            RemoteFile(_QWEN4_ENGRAM_REPO_FILE, SHARED_QWEN4_ENGRAM, _QWEN4_ENGRAM_BYTES),
-        ),
-    )
-
-
-CATALOG: dict[str, CatalogEntry] = {
-    "qwen35-4b": _single(
-        "unsloth/Qwen3.5-4B-GGUF", "Qwen3.5-4B-Q4_K_M.gguf",
-        "qwen35-4b/Qwen3.5-4B-Q4_K_M.gguf", 2_740_937_888,
-    ),
-    "ornith-15-9b": _single(
-        "ornith-ai/Ornith-1.5-9B-GGUF", "Ornith-1.5-9B-Q4_K_M.gguf",
-        "ornith-15-9b/Ornith-1.5-9B-Q4_K_M.gguf", 5_780_090_816,
-    ),
-    "gemma4-12b": _single(
-        "google/gemma-4-12B-it-qat-q4_0-gguf", "gemma-4-12b-it-qat-q4_0.gguf",
-        "gemma4-12b/gemma-4-12b-it-qat-q4_0.gguf", 6_975_879_296,
-    ),
-    "gemma4-26b-a4b": _single(
-        "google/gemma-4-26B-A4B-it-qat-q4_0-gguf", "gemma-4-26B_q4_0-it.gguf",
-        "gemma4-26b-a4b/gemma-4-26B_q4_0-it.gguf", 14_439_363_584,
-    ),
-    "deepseek-r1-8b": _single(
-        "unsloth/DeepSeek-R1-0528-Qwen3-8B-GGUF", "DeepSeek-R1-0528-Qwen3-8B-Q4_K_M.gguf",
-        "deepseek-r1-0528-qwen3-8b/DeepSeek-R1-0528-Qwen3-8B-Q4_K_M.gguf", 5_027_785_216,
-    ),
-    "phi4-mini": _single(
-        "unsloth/Phi-4-mini-instruct-GGUF", "Phi-4-mini-instruct-Q4_K_M.gguf",
-        "phi-4-mini/Phi-4-mini-instruct-Q4_K_M.gguf", 2_491_874_272,
-    ),
-    "qwen38-27b-q3": _single(
-        "unsloth/Qwen3.8-27B-GGUF", "Qwen3.8-27B-UD-Q3_K_XL.gguf",
-        "qwen3.8-27b/Qwen3.8-27B-UD-Q3_K_XL.gguf", 13_146_393_504,
-    ),
-    "ornith-35b-a3b-q4": _single(
-        "ornith-ai/Ornith-1.5-35B-A3B-GGUF", "Ornith-1.5-35B-Q4_K_M.gguf",
-        "ornith-15-35b-a3b/Ornith-1.5-35B-Q4_K_M.gguf", 21_713_463_040,
-    ),
-    "ornith-35b-a3b-q3": _single(
-        "bartowski/Ornith-1.5-35B-A3B-GGUF", "Ornith-1.5-35B-A3B-Q3_K_M.gguf",
-        "ornith-15-35b-a3b/Ornith-1.5-35B-A3B-Q3_K_M.gguf", 16_696_952_480,
-    ),
-    "ornith-35b-a3b-q2": _single(
-        "bartowski/Ornith-1.5-35B-A3B-GGUF", "Ornith-1.5-35B-A3B-Q2_K.gguf",
-        "ornith-15-35b-a3b/Ornith-1.5-35B-A3B-Q2_K.gguf", 13_085_779_616,
-    ),
-    "qwen4-35b-a3b-131k": _qwen4(
-        "UD-IQ1_S/Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf",
-        "qwen4-35b-a3b/UD-IQ1_S/Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf",
-        9_752_076_384,
-    ),
-    "qwen4-35b-a3b-q4-xl": _qwen4(
-        "UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf",
-        "qwen4-35b-a3b/UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf",
-        24_719_106_144,
-    ),
-    "qwen4-35b-a3b-q2-xl": _qwen4(
-        "UD-Q2_K_XL/Qwen4-35B-A3B-UD-Q2_K_XL-00001-of-00002.gguf",
-        "qwen4-35b-a3b/UD-Q2_K_XL/Qwen4-35B-A3B-UD-Q2_K_XL-00001-of-00002.gguf",
-        16_161_538_144,
-    ),
-    "qwen4-35b-a3b-iq2-xxs": _qwen4(
-        "UD-IQ2_XXS/Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf",
-        "qwen4-35b-a3b/UD-IQ2_XXS/Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf",
-        11_876_524_128,
-    ),
-    "qwen4-35b-a3b-iq2-xxs-loop": _qwen4_text(
-        "UD-IQ2_XXS/Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf",
-        "qwen4-35b-a3b/UD-IQ2_XXS/Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf",
-        11_876_524_128,
-    ),
-    "qwen4-35b-a3b-iq1s-loop": _qwen4_text(
-        "UD-IQ1_S/Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf",
-        "qwen4-35b-a3b/UD-IQ1_S/Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf",
-        9_752_076_384,
-    ),
-    "qwen4-35b-a3b-iq2-xxs-loop-vision": _qwen4(
-        "UD-IQ2_XXS/Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf",
-        "qwen4-35b-a3b/UD-IQ2_XXS/Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf",
-        11_876_524_128,
-    ),
-    "qwen4-35b-a3b-iq1s-loop-vision": _qwen4(
-        "UD-IQ1_S/Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf",
-        "qwen4-35b-a3b/UD-IQ1_S/Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf",
-        9_752_076_384,
-    ),
-    "qwen4-35b-a3b-q4": _single(
-        "bartowski/Qwen4-35B-A3B-GGUF", "Qwen4-35B-A3B-Q4_K_M.gguf",
-        "qwen4-35b-a3b/Qwen4-35B-A3B-Q4_K_M.gguf", 37_308_182_816,
-    ),
-    "qwen4-35b-a3b-q3": _single(
-        "bartowski/Qwen4-35B-A3B-GGUF", "Qwen4-35B-A3B-Q3_K_M.gguf",
-        "qwen4-35b-a3b/Qwen4-35B-A3B-Q3_K_M.gguf", 29_715_747_104,
-    ),
-    "bonsai-25-27b-q2": _single(
-        "prism-ml/Ternary-Bonsai-2.5-27B-GGUF", "Ternary-Bonsai-2.5-27B-Q2_0.gguf",
-        "bonsai-25-27b/Ternary-Bonsai-2.5-27B-Q2_0.gguf", 7_673_194_848,
-    ),
-    "bonsai-25-27b-ptq": _single(
-        "prism-ml/Ternary-Bonsai-2.5-27B-GGUF", "Ternary-Bonsai-2.5-27B-PTQ1_0.gguf",
-        "bonsai-25-27b/Ternary-Bonsai-2.5-27B-PTQ1_0.gguf", 5_993_834_848,
-    ),
-}
+reload_catalog()
 
 _LOCK = threading.Lock()
 _JOB: dict | None = None
@@ -221,20 +92,37 @@ def missing_bytes(profile_name: str) -> int:
 def delete_model(profile_name: str) -> dict:
     p = get_profile(profile_name)
     root = _models_dir().resolve()
-    target = p.gguf.resolve()
-    if root not in target.parents:
-        return {"ok": False, "error": "refusing to delete outside models directory"}
-    if not target.exists():
-        return {"ok": False, "error": f"model file is already missing: {target.name}"}
+    entry = CATALOG.get(profile_name)
+    targets: list[Path] = []
+    if entry is not None:
+        for f in entry.files:
+            if getattr(f, "shared", False):
+                continue
+            target = (_models_dir() / f.dest).resolve()
+            if target not in targets:
+                targets.append(target)
+    if not targets:
+        targets = [p.gguf.resolve()]
+    for target in targets:
+        if root not in target.parents:
+            return {"ok": False, "error": "refusing to delete outside models directory"}
+    existing = [t for t in targets if t.exists()]
+    if not existing:
+        return {"ok": False, "error": f"model file is already missing: {p.gguf.name}"}
+    freed = 0
+    deleted: list[str] = []
     try:
-        freed = target.stat().st_size
-        target.unlink()
+        for target in existing:
+            freed += target.stat().st_size
+            target.unlink()
+            deleted.append(str(target))
     except OSError as exc:
         return {"ok": False, "error": str(exc)}
     return {
         "ok": True,
         "profile": profile_name,
-        "path": str(target),
+        "path": deleted[0],
+        "deleted_files": deleted,
         "freed_bytes": freed,
         "freed_gb": round(freed / 1e9, 2),
     }

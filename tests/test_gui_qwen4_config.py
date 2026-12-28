@@ -31,14 +31,28 @@ def test_qwen4_dynamic_args_and_env():
     assert _after(args, "--loop") == "1"
     assert "--loop-file" not in args
     assert _after(args, "--moe-cache-mib") == "4608"
-    assert _after(args, "--batch-size") == "8192"
+    assert _after(args, "--batch-size") == "4096"
+    assert _after(args, "--ubatch-size") == "2048"
     assert _after(args, "--threads") == "8"
-    assert "--no-mmproj-offload" in args
+    assert _after(args, "--device") == "CUDA0,CUDA1"
+    assert _after(args, "--split-mode") == "none"
+    assert _after(args, "--main-gpu") == "0"
+    assert "--mmproj-offload" in args
+    assert _after(args, "--mmproj-device") == "CUDA1"
+    assert "--no-mmproj-offload" not in args
+    assert _after(args, "--mtmd-batch-max-tokens") == "4096"
     assert "--mmproj" in args
+    assert cfg["trim_above_mb"] == 7500.0
+    assert cfg["trim_after_load"] is True
+    assert cfg["warmup"] is True
+    assert len(gui.qwen4_warmup_specs(cfg)) == 14
     env = gui.qwen4_server_env(cfg)
+    assert env["CUDA_VISIBLE_DEVICES"] == "0,1"
     assert env["GGML_CUDA_KV_RESIDENT_GATHER"] == "1"
     assert env["LLAMA_LM_HOST_FAST"] == "1"
     assert env["GGML_CUDA_HC_PROMPT_FUSE"] == "1"
+    assert env["LLAMA_MOE_LAYER_MAJOR_SERVER"] == "1"
+    assert env["LLAMA_MOE_LAYER_MAJOR"] == "1"
 
     # IQ1 loop2 long vision: cache4096, loop-file present.
     cfg = gui.resolve_qwen4_config("IQ1_S", 163840, True, 2)
@@ -47,9 +61,18 @@ def test_qwen4_dynamic_args_and_env():
     assert "--loop-file" in args
     assert _after(args, "--moe-cache-mib") == "4096"
     assert _after(args, "--batch-size") == "4096"
+    assert _after(args, "--ubatch-size") == "4096"
+    assert _after(args, "--device") == "CUDA0"
+    assert "--split-mode" not in args
+    assert "--no-mmproj-offload" in args
+    assert cfg["trim_above_mb"] == 5000.0
+    assert cfg["trim_after_load"] is False
+    assert cfg["warmup"] is False
+    assert gui.qwen4_warmup_specs(cfg) == []
     env = gui.qwen4_server_env(cfg)
     assert "LLAMA_LM_HOST_FAST" not in env
     assert "GGML_CUDA_HC_PROMPT_FUSE" not in env
+    assert "CUDA_VISIBLE_DEVICES" not in env
 
     # IQ1 loop3 long vision uses cache3584 (measured best for loop3).
     cfg = gui.resolve_qwen4_config("IQ1_S", 163840, True, 3)
@@ -62,6 +85,7 @@ def test_qwen4_dynamic_args_and_env():
     assert _after(args, "--moe-cache-mib") == "1792"
     assert _after(args, "--threads") == "4"
     assert "--no-mmproj-offload" not in args
+    assert "--split-mode" not in args
     assert "--mmproj" in args
     assert "--mtmd-batch-max-tokens" not in args
 
@@ -95,6 +119,7 @@ def test_qwen4_api_model_object_has_id_and_metadata(monkeypatch):
 
 def test_qwen4_public_model_id_is_single_and_unified(monkeypatch):
     monkeypatch.setattr(gui, "_detect_loaded_name", lambda: "")
+    monkeypatch.setattr(gui, "_model_is_available", lambda model: True)
     ids = [m["id"] for m in gui._models_payload()["data"]]
     assert ids.count(gui.QWEN4_FAMILY_NAME) == 1
     assert not any(i.startswith(gui.QWEN4_FAMILY_NAME + "-") for i in ids)
@@ -109,7 +134,7 @@ def test_qwen4_public_model_id_is_single_and_unified(monkeypatch):
     assert not any(i["id"].startswith(gui.QWEN4_FAMILY_NAME + "-") for i in data)
     assert gui._matches_loaded("qwen4-35b-a3b-iq1s-loop-vision", gui.QWEN4_FAMILY_NAME)
     assert gui._matches_loaded(gui.QWEN4_FAMILY_NAME, "qwen4-35b-a3b-iq2-xxs-loop")
-    assert not gui._matches_loaded("qwen35-4b", gui.QWEN4_FAMILY_NAME)
+    assert not gui._matches_loaded("another-model", gui.QWEN4_FAMILY_NAME)
 
 
 def test_qwen4_canonical_storage_profile_resolution():
@@ -134,10 +159,24 @@ def test_qwen4_server_start_builds_configurable_command(tmp_path, monkeypatch):
         captured["env"] = env
         return FakeProc()
 
+    trim_calls = []
+
     monkeypatch.setattr(gui, "LOGS_DIR", tmp_path)
     monkeypatch.setattr(gui.subprocess, "Popen", fake_popen)
-    monkeypatch.setattr(gui.ServerManager, "_start_trim_watchdog", lambda self, pid, mb: None)
+    monkeypatch.setattr(gui.ServerManager, "_start_trim_watchdog",
+                        lambda self, pid, mb, **kw: trim_calls.append((pid, mb, kw)))
+    monkeypatch.setattr(gui.ServerManager, "_start_qwen4_warmup",
+                        lambda self, specs, **kw: captured.update(warmup=specs, warmup_kw=kw))
     monkeypatch.setattr(gui.ServerManager, "healthy", lambda self: False)
+    monkeypatch.setattr(gui, "is_profile_available", lambda name: True)
+    mmproj = tmp_path / "mmproj.gguf"
+    loop_gguf = tmp_path / "loop.gguf"
+    loop_server = tmp_path / "llama-server.exe"
+    for f in (mmproj, loop_gguf, loop_server):
+        f.write_bytes(b"x")
+    monkeypatch.setattr(gui, "QWEN4_MMPROJ", mmproj)
+    monkeypatch.setattr(gui, "QWEN4_LOOP_GGUF", loop_gguf)
+    monkeypatch.setattr(gui, "QWEN4_LOOP_SERVER", loop_server)
 
     manager = gui.ServerManager(8766)
     try:
@@ -147,16 +186,26 @@ def test_qwen4_server_start_builds_configurable_command(tmp_path, monkeypatch):
         assert res["ok"], res
         assert res["profile"] == gui.QWEN4_FAMILY_NAME
         assert res["quant"] == "IQ2_XXS" and res["vision"] is True and res["loop"] == 1
-        assert res["cache_mib"] == 4608 and res["batch"] == 8192
+        assert res["cache_mib"] == 4608 and res["batch"] == 4096 and res["ubatch"] == 2048
+        assert res["trim_above_mb"] == 7500.0 and res["trim_after_load"] is True
+        assert res["warmup"] is True
         assert manager.profile_name == gui.QWEN4_FAMILY_NAME
         assert manager.options["mode"] == "vision_long"
         assert "variant_profile" not in manager.options
         assert _after(captured["args"], "--loop") == "1"
         assert "--loop-file" not in captured["args"]
+        assert _after(captured["args"], "--device") == "CUDA0,CUDA1"
+        assert _after(captured["args"], "--mmproj-device") == "CUDA1"
         assert "--mmproj" in captured["args"]
+        assert len(captured["warmup"]) == 14
+        assert captured["warmup_kw"]["trim_after_load"] is True
+        assert trim_calls == [(4321, 10000.0, {"interval": 2.0, "cooldown": 30.0})]
+        assert captured["env"]["CUDA_VISIBLE_DEVICES"] == "0,1"
         assert captured["env"]["LLAMA_LM_HOST_FAST"] == "1"
         assert captured["env"]["GGML_CUDA_HC_PROMPT_FUSE"] == "1"
         assert captured["env"]["GGML_CUDA_KV_RESIDENT_GATHER"] == "1"
+        assert captured["env"]["LLAMA_MOE_LAYER_MAJOR_SERVER"] == "1"
+        assert captured["env"]["LLAMA_MOE_LAYER_MAJOR"] == "1"
 
         manager.proc = None
         bad = manager.start(

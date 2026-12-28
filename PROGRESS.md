@@ -557,6 +557,69 @@
 - ドキュメント: `docs/13_GUI.md`（TUI仕様）、`docs/18_OPENAI_COMPATIBLE_API.md`、
   `docs/17_MODEL_MANAGEMENT.md`、`docs/20_QWEN4_VISION.md`、README 更新。
 
+### TUI不具合修正・改善（2026-12-25 追記）
+
+- **サイドカー残留プロセス修正**: 終了時の `Popen.terminate()` はWindowsのvenvランチャーのみを
+  終了し実体 `hikari.gui` が残っていた（実環境で8770/8765を占有する孤児プロセスを確認）。
+  終了時は `taskkill /T /F` でプロセスツリーを停止。`hikari.gui` に `--parent-pid` 監視を追加し、
+  ターミナル強制終了時もサイドカーとllama-serverを自動停止する。
+- **レイアウト修正**: 従来は固定サイズの右カラムで `80x24` 等ではMODEL CONFIGが潰れ、
+  RESOURCES/フッターが折り返して崩れていた。端末サイズに応じたレスポンシブ配置
+  （最小76x22、80x24で全パネル表示、高さに応じconfig 4段階切替、1モデル1行＋スクロール）に変更。
+- **入力ブロック解消**: `/api/status`・`/api/profiles` をバックグラウンドポーリング化し、
+  UIスレッドのHTTP待ちを除去。リサイズ検知・ロード中スピナーも追加。
+- **ロード失敗の可視化**: サーバー異常終了時のエラーとログ末尾の原因行をフッターに表示し、
+  完了時は「ロード完了」を通知。外部起動サーバーの誤ったEject成功表示も修正。
+- **プロンプト編集強化**: カーソル移動（←→↑↓/Home/End/PgUp/PgDn/Delete）、カーソル反転表示、
+  長文スクロールに対応。POSIX入力のCtrl+S(XOFF)・バッファ取りこぼし・例外時二重yieldも修正。
+- **その他**: 定期的なプロファイル更新で選択モデルを名前で維持、未導入量子化は初期選択から回避、
+  TUIの状態文言を「未ロード/ロード中/ロード済み」に統一、`pytest` 設定を `pyproject.toml` に追加。
+- テスト: `tests/test_tui.py` を拡張し、全30 passed。孤児プロセス/親監視は実プロセスで検証済み。
+
+### TUIマウス操作・スクロール対応と入力バグ修正（2026-12-25 追記2）
+
+- **システムプロンプトに `H` / `P` が入る不具合を修正**: Windowsの `msvcrt` 版キー入力で
+  矢印キーの2バイト目 (`\xe0` + `H`/`P`) を `kbhit()` のタイミング次第で取りこぼし、
+  残った `H`/`P` が編集モードで文字として挿入されていた。Windowsは `ReadConsoleInputW` で
+  キー/マウスを `INPUT_RECORD` として直接読む方式に変更（msvcrtフォールバックも2バイト目を
+  無条件取得に修正）。
+- **クリック・ホイール対応**: WindowsはコンソールモードでQuickEditを無効化し
+  `ENABLE_MOUSE_INPUT` を有効化、POSIXはSGRマウスレポートを有効化。
+  - モデル行クリックで選択、ダブルクリックでロード、ホイールで選択移動
+  - MODEL CONFIGの量子化/画像/loop/ctxクリックで切替
+  - システムプロンプト本文クリックで編集開始・クリック位置へカーソル移動、ホイールでスクロール
+  - フッターのキー説明クリックで実行
+- **スクロール対応**: 長いシステムプロンプトを通常表示でもホイール・`PgUp/PgDn`・`Home/End`で
+  スクロールし、タイトルに表示行範囲を表示。編集中のホイールはカーソルを動かさず表示のみ移動。
+- **テスト**: SGRマウス/エスケープ解析、Windows `INPUT_RECORD` 変換（矢印でH/Pを出さない）、
+  クリック/ホイール/ダブルクリック/プロンプトスクロールを追加し、全34 passed。
+
+### TUI JSONモデル管理・設定画面・API管理画面（2026-12-26）
+
+- **モデル定義を `models.json` へ完全移行**: `profiles.py` / `model_store.py` / `tui.py` から
+  モデル一覧・ダウンロード元・表示名のハードコードを削除。`src/hikari/model_registry.py` が
+  `models.json`（`HIKARI_MODELS_JSON` で変更可）を読み、`PROFILES` / `CATALOG` / GUIペイロードを生成。
+  Qwen4 loopエンジン用プロファイル（`scripts/qwen4_loop.py`）も `models.json` の `loop_profiles` を参照。
+- **TUI機能追加**:
+  - 全モデル共通: コンテキスト長をポップアップのテキスト入力で設定（`c`/クリック、範囲検証）。
+  - 画像対応モデル: メイン設定・設定画面の両方で `● ON / ○ OFF` ラジオ切替（JSONへ保存）。
+  - 全モデル: 量子化一覧から選択可能。未導入量子化はダウンロード確認→`/api/models/download`。
+  - モデルID・表示名・HF URL・お気に入り・量子化選択をJSONへ保存（モデルID変更可）。
+  - Hugging Face URLからモデル追加（`.gguf`量子化・mmprojをHF APIで自動検出、共有mmproj付きDL）。
+  - 量子化の再取得（Hugging Faceから追加量子化をマージ）。
+  - ローカル削除（非共有ファイル/分割シャード削除、JSONには残す）とJSON削除（ローカルは残す）を分離。
+  - `models/` に残ったJSON外GGUFを local-only モデルとして検出・一覧表示・削除可能。
+- **画面切替/ポップアップ**: ヘッダータブ `1 Main / 2 Models / 3 API`、`Settings` 画面、
+  共通テキスト入力モーダル（カーソル/Home/End/Delete/エラー表示、クリックボタン）、確認モーダル。
+  マウスホイール/クリックも各画面・モーダルに対応。
+- **API機能**:
+  - モデル管理API: `GET /api/models/json`, `POST /api/models/json/add|update|delete`,
+    `POST /api/models/quantizations/refresh`, 既存 `download/delete` をモデルID+量子化へ拡張。
+  - `POST /api/server/start` が任意モデルの量子化・画像ON/OFFを解決（mmprojをvision OFFで省略）。
+  - `3 API` 画面でOpenAI互換API URL/状態/ポートを確認・変更（`/api/settings/openai_port`）、
+    エンドポイント一覧を表示（スクロール対応）。
+- **テスト**: `tests/test_model_registry.py` 追加、TUI設定/画面/API/JSON操作テスト追加、全39 passed。
+
 ### Qwen4 150k/20tok/s/6GB RAM 徹底調査 (2026-12-19)
 
 - 調査レポート `docs/23_QWEN4_150K_20TPS_RESEARCH.md` を作成。Web/GitHub/HF APIで
@@ -727,3 +790,20 @@ Q4 KV のため、モデルカードの BF16 評価とは数値が異なる。
 - HumanEval/MBPP は公開データであり、学習汚染の可能性がある。
 - 隠しテスト 7 タスクは小規模で、SWE-bench のような標準 agentic 指標ではない。
 - サンドボックスはセキュリティ境界ではない (事故防止用)。
+
+## 6. Qwen4 IQ2_XXS loop1 ctx131072 Vision 高速化（2026-12-28）
+
+- 対象: Qwen4 35B-A3B IQ2_XXS、loop1、ctx131072、Vision ON。
+- 採用: GPU1 mmproj（`--device CUDA0,CUDA1 --split-mode none --main-gpu 0
+  --mmproj-offload --mmproj-device CUDA1`）+ cache4608 + batch4096 + ubatch2048 +
+  layer-major env + ロード後1回トリム（緊急時のみ10000MB超・30秒クールダウン）+
+  汎用14プロンプト×64トークン自動ウォームアップ。
+- 実測（サイドカー経由TUIテスト行列、5プロンプト、max96/64）:
+  - run3: 平均64.28 / 最低58.42 / 最高68.91 tok/s、load 48.08秒
+  - run4: 平均62.59 / 最低57.43 / 最高67.79 tok/s、load 49.19秒
+- 知見: RSS 5000MB超の連続EmptyWorkingSetは推論中のホットページを追い出し、
+  同一設定でも平均50〜58 tok/s程度まで低下した。ロード後1回に限定すると62〜64 tok/s台で安定。
+- ローカル実測のみ。Web検索は使用していない。品質ベンチは未再実行。
+- 詳細: `docs/36_QWEN4_IQ2_LOOP1_50TPS.md`、JSON:
+  `results/tui_test_iq2_loop1_131072_vision_2026-12-28_run3/` /
+  `results/tui_test_iq2_loop1_131072_vision_2026-12-28_run4/`。

@@ -1,0 +1,315 @@
+{
+  "id": "qwen4_qwen4-35b-a3b_IQ2_XXS_8192_vision",
+  "model_id": "qwen4-35b-a3b",
+  "title": "Qwen4 35B-A3B",
+  "family": "Qwen4",
+  "quant": "IQ2_XXS",
+  "ctx": 8192,
+  "vision": true,
+  "loop": 3,
+  "started_at": "2026-12-27 15:28:03",
+  "status": "ok",
+  "error": "",
+  "before": {
+    "timestamp": 1798352882.9341397,
+    "gpus": [
+      {
+        "index": 0,
+        "name": "NVIDIA GeForce RTX 2080 SUPER",
+        "used_mib": 0,
+        "total_mib": 8192,
+        "util_pct": 0.0,
+        "temp_c": 44.0,
+        "vram_pct": 0.0
+      },
+      {
+        "index": 1,
+        "name": "NVIDIA GeForce GTX 1650",
+        "used_mib": 840,
+        "total_mib": 4096,
+        "util_pct": 8.0,
+        "temp_c": 35.0,
+        "vram_pct": 20.5
+      }
+    ],
+    "ram": {
+      "total_gb": 16.88,
+      "used_gb": 6.85,
+      "available_gb": 10.02,
+      "pct": 40.6
+    },
+    "cpu_pct": 3.9,
+    "disk": {
+      "P:\\": {
+        "total_gb": 259.69,
+        "used_gb": 218.6,
+        "free_gb": 41.09,
+        "pct": 84.2
+      },
+      "C:\\": {
+        "total_gb": 465.02,
+        "used_gb": 363.64,
+        "free_gb": 101.37,
+        "pct": 78.2
+      }
+    }
+  },
+  "after_load": {
+    "timestamp": 1798352889.9508264,
+    "gpus": [
+      {
+        "index": 0,
+        "name": "NVIDIA GeForce RTX 2080 SUPER",
+        "used_mib": 6429,
+        "total_mib": 8192,
+        "util_pct": 14.0,
+        "temp_c": 46.0,
+        "vram_pct": 78.5
+      },
+      {
+        "index": 1,
+        "name": "NVIDIA GeForce GTX 1650",
+        "used_mib": 840,
+        "total_mib": 4096,
+        "util_pct": 8.0,
+        "temp_c": 35.0,
+        "vram_pct": 20.5
+      }
+    ],
+    "ram": {
+      "total_gb": 16.88,
+      "used_gb": 10.02,
+      "available_gb": 6.85,
+      "pct": 59.4
+    },
+    "cpu_pct": 3.9,
+    "disk": {
+      "P:\\": {
+        "total_gb": 259.69,
+        "used_gb": 218.6,
+        "free_gb": 41.09,
+        "pct": 84.2
+      },
+      "C:\\": {
+        "total_gb": 465.02,
+        "used_gb": 363.64,
+        "free_gb": 101.37,
+        "pct": 78.2
+      }
+    },
+    "load_s": 6.68,
+    "server_info": {
+      "profile": "qwen4-35b-a3b",
+      "ctx": 8192,
+      "quant": "IQ2_XXS",
+      "vision": true,
+      "loop": 3
+    }
+  },
+  "after_test": {
+    "timestamp": 1798352955.495133,
+    "gpus": [
+      {
+        "index": 0,
+        "name": "NVIDIA GeForce RTX 2080 SUPER",
+        "used_mib": 6609,
+        "total_mib": 8192,
+        "util_pct": 40.0,
+        "temp_c": 51.0,
+        "vram_pct": 80.7
+      },
+      {
+        "index": 1,
+        "name": "NVIDIA GeForce GTX 1650",
+        "used_mib": 840,
+        "total_mib": 4096,
+        "util_pct": 7.0,
+        "temp_c": 35.0,
+        "vram_pct": 20.5
+      }
+    ],
+    "ram": {
+      "total_gb": 16.88,
+      "used_gb": 10.53,
+      "available_gb": 6.35,
+      "pct": 62.4
+    },
+    "cpu_pct": 2.3,
+    "disk": {
+      "P:\\": {
+        "total_gb": 259.69,
+        "used_gb": 218.6,
+        "free_gb": 41.09,
+        "pct": 84.2
+      },
+      "C:\\": {
+        "total_gb": 465.02,
+        "used_gb": 363.64,
+        "free_gb": 101.37,
+        "pct": 78.2
+      }
+    }
+  },
+  "load_s": 6.68,
+  "load_sampler": {
+    "samples": 22,
+    "duration_s": 6.41,
+    "cpu_pct_avg": 13.1,
+    "cpu_pct_max": 27.9,
+    "ram_used_gb_avg": 8.25,
+    "ram_used_gb_max": 10.03,
+    "ram_pct_avg": 48.9,
+    "ram_pct_max": 59.4,
+    "gpus": [
+      {
+        "index": 0,
+        "vram_used_mib_avg": 2503.0,
+        "vram_used_mib_max": 6399,
+        "vram_pct_max": 78.1,
+        "util_pct_avg": 7.0,
+        "util_pct_max": 19.0,
+        "temp_c_max": 46.0
+      },
+      {
+        "index": 1,
+        "vram_used_mib_avg": 840.0,
+        "vram_used_mib_max": 840,
+        "vram_pct_max": 20.5,
+        "util_pct_avg": 7.8,
+        "util_pct_max": 8.0,
+        "temp_c_max": 35.0
+      }
+    ]
+  },
+  "test_sampler": {
+    "samples": 215,
+    "duration_s": 64.83,
+    "cpu_pct_avg": 12.8,
+    "cpu_pct_max": 54.7,
+    "ram_used_gb_avg": 10.41,
+    "ram_used_gb_max": 10.56,
+    "ram_pct_avg": 61.7,
+    "ram_pct_max": 62.6,
+    "gpus": [
+      {
+        "index": 0,
+        "vram_used_mib_avg": 6555.0,
+        "vram_used_mib_max": 6609,
+        "vram_pct_max": 80.7,
+        "util_pct_avg": 30.3,
+        "util_pct_max": 52.0,
+        "temp_c_max": 51.0
+      },
+      {
+        "index": 1,
+        "vram_used_mib_avg": 840.0,
+        "vram_used_mib_max": 840,
+        "vram_pct_max": 20.5,
+        "util_pct_avg": 7.6,
+        "util_pct_max": 8.0,
+        "temp_c_max": 36.0
+      }
+    ]
+  },
+  "requests": [
+    {
+      "status": 200,
+      "elapsed_s": 11.051,
+      "error": "",
+      "prompt_tokens": 60,
+      "completion_tokens": 96,
+      "finish_reason": "length",
+      "prefill_tok_s": 13.04,
+      "decode_tok_s": 14.86,
+      "prompt_ms": 4599.6,
+      "predicted_ms": 6391.6,
+      "response_preview": "- **Privacy & Data Security** — Sensitive information never leaves your device, eliminating risks of data exposure to third-party servers or compliance violations.\n- **Offline & Unmetered Access** — No internet connection or API costs requi",
+      "has_reasoning_content": false,
+      "overall_tok_s": 8.69,
+      "kind": "text",
+      "id": "text_en",
+      "prompt": "Describe the three main advantages of running LLMs locally. Answer in three concise bullet points."
+    },
+    {
+      "status": 200,
+      "elapsed_s": 10.677,
+      "error": "",
+      "prompt_tokens": 69,
+      "completion_tokens": 96,
+      "finish_reason": "length",
+      "prefill_tok_s": 17.3,
+      "decode_tok_s": 14.3,
+      "prompt_ms": 3988.8,
+      "predicted_ms": 6641.8,
+      "response_preview": "# 8GB GPUでローカルLLMを動かす際の注意点\n\n1. **モデルサイズと量子化の選択**\n   8GB VRAMに収まるのは概ね7Bパラメータモデルまで。GGUF形式の4bit量子化（Q4_K_Mなど）を使うことで、7Bモデルを約4〜5GBに収められますが、精度が若干低下する点に注意が必要です。\n\n2. **コン",
+      "has_reasoning_content": false,
+      "overall_tok_s": 8.99,
+      "kind": "text",
+      "id": "text_jp",
+      "prompt": "ローカルLLMを8GBのGPUで動かす際の注意点を3つ、簡潔に箇条書きで説明してください。"
+    },
+    {
+      "status": 200,
+      "elapsed_s": 10.85,
+      "error": "",
+      "prompt_tokens": 64,
+      "completion_tokens": 63,
+      "finish_reason": "stop",
+      "prefill_tok_s": 14.59,
+      "decode_tok_s": 9.7,
+      "prompt_ms": 4385.3,
+      "predicted_ms": 6389.2,
+      "response_preview": "```python\ndef fib(n):\n    if n < 0:\n        raise ValueError(\"n must be non-negative\")\n    a, b = 0, 1\n    for _ in range(n):\n        a, b = b, a + b\n    return a\n```",
+      "has_reasoning_content": false,
+      "overall_tok_s": 5.81,
+      "kind": "text",
+      "id": "text_code",
+      "prompt": "Write a Python function `fib(n)` that returns the n-th Fibonacci number iteratively. Output only the code."
+    },
+    {
+      "status": 200,
+      "elapsed_s": 14.92,
+      "error": "",
+      "prompt_tokens": 315,
+      "completion_tokens": 59,
+      "finish_reason": "stop",
+      "prefill_tok_s": 29.36,
+      "decode_tok_s": 14.03,
+      "prompt_ms": 10728.8,
+      "predicted_ms": 4133.2,
+      "response_preview": "Based on the image, here are the visible elements:\n\n*   **Colors:** Blue, red, green, black, and white.\n*   **Shapes:** A square, a circle, and a triangle.\n*   **Text:** \"HIKARI 42\"",
+      "has_reasoning_content": false,
+      "overall_tok_s": 3.95,
+      "kind": "image",
+      "id": "image_shapes",
+      "prompt": "What colors, shapes, and text are visible in this image? Be concise.",
+      "image": "tests\\tui_test_image.png"
+    },
+    {
+      "status": 200,
+      "elapsed_s": 16.701,
+      "error": "",
+      "prompt_tokens": 1414,
+      "completion_tokens": 64,
+      "finish_reason": "length",
+      "prefill_tok_s": 119.83,
+      "decode_tok_s": 13.14,
+      "prompt_ms": 11800.3,
+      "predicted_ms": 4795.2,
+      "response_preview": "This screenshot shows the user interface of a local AI model management and chat application, likely named **HIKARI-K**. The interface is designed for running large language models (LLMs) locally on a user's machine.\n\nHere is a breakdown of",
+      "has_reasoning_content": false,
+      "overall_tok_s": 3.83,
+      "kind": "image",
+      "id": "image_screenshot",
+      "prompt": "Briefly describe what this screenshot shows.",
+      "image": "docs\\gui.png"
+    }
+  ],
+  "text_total_s": 32.58,
+  "image_total_s": 31.62,
+  "total_test_s": 64.2,
+  "text_decode_tok_s_avg": 12.95,
+  "image_decode_tok_s_avg": 13.59,
+  "text_prefill_tok_s_avg": 14.98,
+  "image_prefill_tok_s_avg": 74.59
+}

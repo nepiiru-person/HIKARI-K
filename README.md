@@ -1,5 +1,7 @@
 # HIKARI-K
 
+**Created by Nepiiru**
+
 **8GB VRAM で 最大262,144 token を扱う、ローカル完結のコーディングエージェント。**
 
 *HIKARI = 光。手元のGPUに、長い文脈と自律性を。*
@@ -155,12 +157,31 @@ $env:HIKARI_BASE_URL = "http://127.0.0.1:8765"
 **HIKARI-K TUI** は Python + `rich` のターミナルダッシュボードです（旧WPF GUIは廃止）。
 チャットUIは搭載せず、次の3機能に絞っています。
 
-- **モデルロード**: 一覧から `↑↓` で選択し `Enter` でロード、`u` で取り外し。
-- **Qwen4 35B-A3B構成**: `t` 量子化（IQ2_XXS / IQ1_S）、`v` 画像ON/OFF、`o` loop（1/2/3）、
-  `c` コンテキスト長を変更可能。モデルIDは `qwen4-35b-a3b` に統一。
-- **RAM / VRAM / RSS表示**: 既存のシステムモニタをライブ表示。
-- **システムプロンプト**: `p` で編集し、`/v1/chat/completions` に自動注入（空で無効化）。
-  既定は汎用プロンプトで、HIKARI-K Agent用プロンプトは使用しません。
+- **モデルロード**: 一覧から `↑↓` またはクリックで選択し `Enter` / ダブルクリックでロード、
+  `u` で取り外し。ロード完了・失敗（原因ログ付き）をフッターに表示。
+- **モデル管理（`models.json` ベース）**: モデル定義はプロジェクト直下の `models.json` が唯一の情報源で、
+  Pythonにモデル一覧をハードコードしません。`2 Models` 画面でHugging Face URLからモデル追加、
+  お気に入り、ローカルファイル削除（JSONは残す）、JSONから削除（ローカルは残す）が可能。
+  ローカルDL済み・お気に入り・JSONにあるモデルのみ表示し、JSON外のローカルGGUFも検出して表示します。
+- **モデル設定（`s` / `Settings` 画面）**:
+  - 全モデル共通でコンテキスト長をテキスト入力（`c` または項目クリック）
+  - 画像対応モデルは `● ON / ○ OFF` のラジオでVision切替
+  - 全モデルで量子化を選択可能。未導入の量子化はダウンロード確認後に取得
+  - モデルID・表示名・HF URL・お気に入りを編集してJSONへ保存
+  - Qwen4はloop回数（1/2/3）と動作モードも設定可能
+- **RAM / VRAM / RSS表示**: 既存のシステムモニタをライブ表示。ポーリングはバックグラウンド実行で
+  キー入力が固まりません。
+- **システムプロンプト**: `p` またはパネルクリックで編集（カーソル移動・スクロール・Delete・
+  Home/End対応）、`/v1/chat/completions` に自動注入（空で無効化）。ホイール・`PgUp/PgDn` で
+  通常表示もスクロール可能。既定は汎用プロンプトで、HIKARI-K Agent用プロンプトは使用しません。
+- **API画面（`3 API`）**: OpenAI互換APIのURL・稼働状態・ポートを確認し、ポートをテキスト入力で
+  即時変更（`POST /api/settings/openai_port`）。モデル管理APIの一覧も表示。
+- **マウス操作**: クリック・ホイール・ダブルクリックに対応（WindowsはRaw Console Input、
+  POSIXはSGRマウス）。フッターのキー説明もクリックで実行可能。
+- `80x24` 以上の端末にレスポンシブ対応。設定が増えないよう、常設タブ（Main/Models/API）と
+  ポップアップ（テキスト入力・確認ダイアログ）で画面を切り替えます。
+- 終了時はサイドカーをプロセスツリーごと停止し、強制終了時もサイドカー側の親プロセス監視で
+  残留プロセスを防ぎます。
 
 **OpenAI互換API**: `http://127.0.0.1:8765/v1` に外部クライアントから接続可能。
 `/v1/models` は未ロードでも一覧を返し、モデル未ロード時の推論リクエストは **502** を返します。
@@ -168,7 +189,9 @@ $env:HIKARI_BASE_URL = "http://127.0.0.1:8765"
 使い方の詳細は `docs/13_GUI.md`・`docs/18_OPENAI_COMPATIBLE_API.md`・`docs/20_QWEN4_VISION.md`、モデル管理は `docs/17_MODEL_MANAGEMENT.md`。
 
 構成:
-- `src/hikari/tui.py` — TUI本体（rich、モデルロード・リソース表示・システムプロンプト編集）
+- `models.json` — モデル定義・Hugging Face URL・量子化・お気に入り・コンテキスト/画像設定
+- `src/hikari/model_registry.py` — `models.json` の読み書き、Hugging Face量子化検出、モデルCRUD
+- `src/hikari/tui.py` — TUI本体（rich、モデル管理/設定/API画面、ポップアップ、マウス対応）
 - `src/hikari/gui.py` — TUIが自動起動するローカルAPIサイドカー＋OpenAI互換ゲートウェイ
 - `scripts/tui.ps1` — TUI起動（`scripts/gui.ps1` は互換エイリアス）
 
@@ -223,6 +246,14 @@ Qwen3.5-4B の 262k は、260,166 tokens を 374.5秒で prefill（デスクト�
 
 ## 更新履歴
 
+- **2026-12-26**: TUIを **`models.json` ベースのモデル管理**へ拡張。Pythonのモデルハードコードを廃止し、
+  `src/hikari/model_registry.py` がJSONから実行プロファイル/ダウンロードカタログを生成。
+  全モデル共通のコンテキスト長テキスト入力、画像対応モデルのON/OFFラジオ、全モデルの量子化選択と
+  必要時ダウンロード、Hugging Face URLからのモデル追加、モデルID/表示名変更、お気に入り、
+  ローカル削除（JSONは保持）/JSON削除（ローカルは保持）、ローカル検出モデルに対応。
+  設定増加に対応するため `2 Models` / `Settings` / `3 API` の画面切替とポップアップ（入力・確認）を追加し、
+  モデル管理API（`/api/models/json/*`, `/api/models/quantizations/refresh`）とAPIポート設定画面を実装。
+  詳細 `docs/13_GUI.md`・`docs/17_MODEL_MANAGEMENT.md`。
 - **2026-12-25**: デスクトップWPF GUIを廃止し、**TUI**（`src/hikari/tui.py`）へ移行。チャット・エージェント・ベンチUIを削除し、モデルロード、RAM/VRAM使用量表示、システムプロンプト管理に集約。システムプロンプトは `logs/gui_settings.json` に保存し、`/v1/chat/completions` に自動注入（既定は汎用プロンプト、旧HIKARI-K Agentプロンプトは廃止）。`scripts/tui.ps1` 追加、`scripts/gui.ps1` は互換エイリアス化。詳細 `docs/13_GUI.md`。
 - **2026-12-23**: Qwen4 IQ1_Sを**loop2**（エンジンヘルプでrecommended）に変更し、150kでテキスト **33.33 tok/s** / 画像 **31.32 tok/s**（30 tok/s超）を達成。IQ1 Vision長文のMoEキャッシュを4096MiBへ増量。IQ2はloop3のまま。詳細 `docs/34_QWEN4_IQ1_30TPS.md`。
 - **2026-12-23**: 重複プロファイルを統合。Ornith 9Bの131k/163kを `ornith-15-9b`（163k）に統一、旧Qwen4プレーンプロファイル2件はGUI非表示（ベンチ再現用に保持）、画像の短コンテキスト用/150k用を `*-loop-vision` 1つ（ctx<65536/>=65536で自動切替）に統合。

@@ -36,27 +36,39 @@ Qwen4 の Q2_K_XL / IQ2_XXS は共有 Engram を参照するよう `src/hikari/p
 旧実験モデル（Bonsai, Qwen3.8, Gemma4, DeepSeek, Phi-4 など）は自動削除していない。
 不要なら GUI の **Delete local file** または CLI で削除できる（再ダウンロードも可能）。
 
-## 2. モデル管理機能
+## 2. モデル管理機能（2026-12-26: models.json ベースへ移行）
 
-### カタログ
+### モデル定義 JSON
 
-`src/hikari/model_store.py` に全17プロファイルのダウンロード元
-（Hugging Face repo / ファイル / サイズ）を定義した。
-Qwen4 の4量子化（IQ1_S / IQ2_XXS / Q2_K_XL / Q4_K_XL）は、共有 Engram が無ければ
-自動で一緒にダウンロードする。既にある場合は再利用する。
+- モデル定義・ダウンロード元（Hugging Face URL / repo内ファイル / 保存先 / サイズ）は
+  プロジェクト直下の **`models.json`** に移動した。Python（`profiles.py` /
+  `model_store.py` / `tui.py`）にモデル一覧をハードコードしない。
+  `HIKARI_MODELS_JSON` で別パスも指定可能。
+- `src/hikari/model_registry.py` が JSON を読み、実行プロファイル（`PROFILES`）と
+  ダウンロードカタログ（`CATALOG`）、TUI/API用メタデータを生成する。
+- TUIの「モデル管理」画面・「モデル設定」画面から JSON を操作できる:
+  - Hugging Face URL からモデル追加（HF APIで `.gguf` 量子化ファイルと `mmproj` を自動検出）
+  - モデルID・表示名・HF URL・お気に入り・コンテキスト長・画像ON/OFF・選択量子化の変更
+  - 量子化一覧の再取得（Hugging Faceから追加量子化をマージ）
+  - JSONからモデル削除（ローカルに保存済みのファイルは削除しない）
+- ローカルにあるが JSON に無い GGUF（`models/` 配下、mmproj/engram/MTPは除外）は
+  local-only モデルとして一覧に表示され、設定・ロード・ローカル削除ができる。
 
 ### TUI / APIサイドカー
 
-TUIはモデルロードとリソース表示に専念し、チャットUIは搭載していません。
-モデルのダウンロード・削除はCLIまたはAPIから行います。
+TUIはモデル管理・ロード・リソース表示・システムプロンプト・API設定を担当し、チャットUIは搭載していません。
 
-- **missing のモデル** → API `POST /api/models/download`（CLIは `scripts/models.py download`）。
-  バックグラウンドDLし、`/api/status` の `download` に進捗を返す。
-- **local のモデル** → API `POST /api/models/delete`（CLIは `scripts/models.py delete`）。
-  ロード中のモデルは削除不可（先に Eject）。削除中は llama-server 稼働も拒否。
-- 削除するのは原則そのプロファイルの主GGUFのみ。共有 Engram / Qwen4 vision mmproj は残す。
-- DL中は他モデルのDLを無効化（同時1件）。中断したDLは `models/_downloads/`
-  に部分ファイルが残り、次回 `hf_hub_download` が再開を試みる。
+- **量子化選択**: 全モデルで量子化一覧から選択可能。未導入の量子化を選ぶ/ロードすると
+  ダウンロード確認ポップアップを表示し、`POST /api/models/download` でバックグラウンドDL。
+  対応モデルは mmproj も共有ファイルとして一緒にダウンロードする。
+- **ローカル削除**: Models画面 `d` / Settings画面 `Delete` / `POST /api/models/delete`。
+  選択中量子化の非共有ファイル（分割GGUFの全シャード含む）を削除し、**JSONの定義は残す**。
+  共有 Engram / mmproj は残す。サーバー稼働中は拒否。
+- **JSON削除**: Models画面 `x` / `POST /api/models/json/delete`。JSONから消すだけで
+  ローカルファイルは残す（残ったファイルは local-only として表示される）。
+- **Hugging Face URL追加**: `POST /api/models/json/add`。応答が遅い/オフラインでも
+  URLエントリ自体は保存し、後で「量子化を再取得」できる。
+- DL中は他モデルのDLを無効化（同時1件）。中断したDLは `models/_downloads/` に部分ファイルが残る。
 - 空き容量が「必要量 + 0.5GB」未満の場合は開始前にエラー表示。
 
 ### CLI
@@ -74,13 +86,22 @@ TUIはモデルロードとリソース表示に専念し、チャットUIは搭
 
 ### API（TUI sidecar）
 
-- `POST /api/models/download` `{"profile": "qwen4-35b-a3b", "quant": "IQ2_XXS"}` — DLジョブ開始
-- `POST /api/models/delete` `{"profile": "qwen4-35b-a3b", "quant": "IQ2_XXS"}` — 主GGUF削除（サーバー停止中のみ）
+- `GET /api/profiles` / `GET /api/models` — models.json由来のモデル一覧
+  （`title`, `selected_quant`, `variants`/`quantizations`, `context`, `ctx_max`, `vision_supported`,
+  `vision_enabled`, `favorite`, `hf_url`, `in_json`, `source` などを含む）
+- `GET /api/models/json` — `models.json` のパスと内容
+- `POST /api/models/json/add` `{"url": "https://huggingface.co/owner/repo", "id": null, "name": null}` — モデル追加
+- `POST /api/models/json/update` `{"id": "...", "new_id": "...", "name": "...", "hf_url": "...", "favorite": true, "vision_enabled": true, "quant": "...", "ctx": 32768, "ctx_max": 131072}` — JSON更新（指定キーのみ）
+- `POST /api/models/json/delete` `{"id": "..."}` — JSONから削除（ローカルファイルは残す）
+- `POST /api/models/quantizations/refresh` `{"id": "..."}` — Hugging Faceから量子化一覧を再取得
+- `POST /api/models/download` `{"profile": "qwen4-35b-a3b", "quant": "IQ2_XXS"}` — DLジョブ開始（量子化省略時は選択中）
+- `POST /api/models/delete` `{"profile": "qwen4-35b-a3b", "quant": "IQ2_XXS"}` — ローカルファイル削除（JSONは残す・サーバー停止中のみ）
 - `GET /api/status` の `download` フィールド — 進捗スナップショット
   （`status, profile, pct, bytes, total_bytes, current_file, error`）
-- `GET /api/profiles` — `available`, `downloadable`, `size_gb`, `missing_gb`, `repo`
-- `GET /api/settings/system_prompt` / `POST /api/settings/system_prompt` `{"prompt": "..."}` — システムプロンプト（`/v1/chat/completions` に自動注入）
-- TUIの `p` キーでも編集可能（`logs/gui_settings.json` に保存）
+- `POST /api/server/start` `{"profile": "<model-id>", "ctx": ..., "quant": ..., "vision": ...}`（Qwen4は `loop` も）
+- `GET/POST /api/settings/system_prompt` / `POST /api/settings/openai_port` — システムプロンプト・APIポート
+- TUIの `p` キーでシステムプロンプト編集（`logs/gui_settings.json` に保存）、
+  `3 API` 画面でOpenAI互換APIポートを変更可能
 
 ## 3. 注意
 

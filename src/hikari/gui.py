@@ -24,6 +24,9 @@ try:
 except Exception:  # noqa: BLE001
     psutil = None
 
+from . import model_registry as model_registry
+from . import model_store as model_store_mod
+from . import profiles as profiles_mod
 from .agent import HikariAgent
 from .client import LlamaClient
 from .config import GUI_PORT, LLAMA_PORT, LOGS_DIR, OPENAI_PORT, RESULTS_DIR, ROOT
@@ -37,30 +40,85 @@ from .model_store import (
     start_download,
 )
 from .profiles import PROFILES, QWEN4_LOOP_GGUF, QWEN4_LOOP_SERVER, QWEN4_MMPROJ, get_profile
+from .qwen4_tuning import (
+    IQ2_LOOP1_VISION_LONG_BATCH,
+    IQ2_LOOP1_VISION_LONG_CACHE_MIB,
+    IQ2_LOOP1_VISION_LONG_ENV,
+    IQ2_LOOP1_VISION_LONG_MMPROJ_DEVICE,
+    IQ2_LOOP1_VISION_LONG_THREADS,
+    IQ2_LOOP1_VISION_LONG_TRIM_ABOVE_MB,
+    IQ2_LOOP1_VISION_LONG_TRIM_EMERGENCY_ABOVE_MB,
+    IQ2_LOOP1_VISION_LONG_TRIM_EMERGENCY_COOLDOWN,
+    IQ2_LOOP1_VISION_LONG_TRIM_EMERGENCY_INTERVAL,
+    IQ2_LOOP1_VISION_LONG_UBATCH,
+    IQ2_LOOP1_VISION_LONG_WARMUP_MAX_TOKENS,
+    IQ2_LOOP1_VISION_LONG_WARMUP_PROMPTS,
+)
 from .sandbox import Workspace
 
 
-QWEN4_FAMILY_NAME = "qwen4-35b-a3b"
+QWEN4_FAMILY_NAME = ""
+QWEN4_VARIANTS: tuple[dict, ...] = ()
+QWEN4_LOOP_OPTIONS: tuple[dict, ...] = ()
+_MODELS_JSON_MTIME: float = -1.0
+
+
+def _qwen4_model_doc(doc: dict | None = None) -> dict | None:
+    doc = doc if doc is not None else model_registry.load_doc()
+    for m in doc.get("models", []):
+        if m.get("kind") == "qwen4":
+            return m
+    return None
+
+
 QWEN4_ENGRAM = ROOT / "models" / "qwen4-35b-a3b" / "engram" / "Qwen4-35B-A3B-engram-IQ4_NL.gguf"
-QWEN4_VARIANTS = (
-    {
-        "quant": "IQ2_XXS",
-        "profile": "qwen4-35b-a3b-iq2-xxs-loop-vision",
-        "hint": "高品質 · 12GB級",
-        "default_loop": 3,
-    },
-    {
-        "quant": "IQ1_S",
-        "profile": "qwen4-35b-a3b-iq1s-loop-vision",
-        "hint": "高速・軽量 · 10GB級",
-        "default_loop": 2,
-    },
-)
-QWEN4_LOOP_OPTIONS = (
-    {"value": 1, "label": "1 · なし", "hint": "loopなし（軽量・高速）"},
-    {"value": 2, "label": "2 · 推奨", "hint": "バランス（IQ1_S 推奨）"},
-    {"value": 3, "label": "3 · 最深", "hint": "深い推論（IQ2_XXS 推奨）"},
-)
+
+
+def _sync_qwen4_globals(doc: dict | None = None) -> None:
+    global QWEN4_FAMILY_NAME, QWEN4_VARIANTS, QWEN4_LOOP_OPTIONS
+    m = _qwen4_model_doc(doc)
+    if not m:
+        return
+    QWEN4_FAMILY_NAME = str(m.get("id") or QWEN4_FAMILY_NAME)
+    QWEN4_VARIANTS = tuple(
+        {
+            "quant": str(v.get("quant", "")),
+            "profile": str(v.get("profile", "")),
+            "hint": str(v.get("hint", "")),
+            "default_loop": int(v.get("default_loop") or m.get("default_loop") or 3),
+        }
+        for v in (m.get("quantizations") or [])
+        if v.get("profile")
+    )
+    QWEN4_LOOP_OPTIONS = tuple(dict(x) for x in (m.get("loops") or []))
+
+
+def _reload_models() -> None:
+    global _MODELS_JSON_MTIME
+    doc = model_registry.load_doc()
+    profiles_mod.reload()
+    model_store_mod.reload_catalog()
+    _sync_qwen4_globals(doc)
+    try:
+        _MODELS_JSON_MTIME = model_registry.MODELS_JSON.stat().st_mtime
+    except OSError:
+        _MODELS_JSON_MTIME = -1.0
+
+
+def _maybe_reload_models() -> None:
+    try:
+        mtime = model_registry.MODELS_JSON.stat().st_mtime
+    except OSError:
+        mtime = -1.0
+    if mtime != _MODELS_JSON_MTIME:
+        _reload_models()
+
+
+_sync_qwen4_globals()
+try:
+    _MODELS_JSON_MTIME = model_registry.MODELS_JSON.stat().st_mtime
+except OSError:
+    _MODELS_JSON_MTIME = -1.0
 
 
 def qwen4_variant(quant: str | None) -> dict:
@@ -113,7 +171,12 @@ def resolve_qwen4_config(quant: str | None, ctx, vision, loop) -> dict:
         raise ValueError("loop must be 1, 2, or 3 (loop4 requires a loop file with 4-pass tensors)")
     long_vision = vision_b and ctx_i >= 65536
     batch = 4096
+    ubatch = 4096
     threads = 4
+    gpu1_mmproj = False
+    trim_above_mb = 5000.0
+    trim_after_load = False
+    warmup = False
     if not vision_b:
         cache_mib = 3584
         mode = "text"
@@ -126,8 +189,14 @@ def resolve_qwen4_config(quant: str | None, ctx, vision, loop) -> dict:
         if variant["quant"] == "IQ1_S":
             cache_mib = 3584 if loop_i == 3 else 4096
         elif loop_i == 1:
-            cache_mib = 4608
-            batch = 8192
+            cache_mib = IQ2_LOOP1_VISION_LONG_CACHE_MIB
+            batch = IQ2_LOOP1_VISION_LONG_BATCH
+            ubatch = IQ2_LOOP1_VISION_LONG_UBATCH
+            threads = IQ2_LOOP1_VISION_LONG_THREADS
+            gpu1_mmproj = True
+            trim_above_mb = IQ2_LOOP1_VISION_LONG_TRIM_ABOVE_MB
+            trim_after_load = True
+            warmup = True
         else:
             cache_mib = 3584
     return {
@@ -142,7 +211,13 @@ def resolve_qwen4_config(quant: str | None, ctx, vision, loop) -> dict:
         "mode": mode,
         "cache_mib": cache_mib,
         "batch": batch,
+        "ubatch": ubatch,
         "threads": threads,
+        "gpu1_mmproj": gpu1_mmproj,
+        "mmproj_device": IQ2_LOOP1_VISION_LONG_MMPROJ_DEVICE if gpu1_mmproj else "",
+        "trim_above_mb": trim_above_mb,
+        "trim_after_load": trim_after_load,
+        "warmup": warmup,
     }
 
 
@@ -151,11 +226,16 @@ def qwen4_server_env(cfg: dict) -> dict[str, str]:
         "LLAMA_QSA_COMPACT_INDEXER": "1",
         "GGML_CUDA_KV_RESIDENT_GATHER": "1",
     }
-    if (cfg["quant"] == "IQ2_XXS" and cfg["vision"] and cfg["long_vision"]
-            and cfg["loop"] == 1):
-        env["LLAMA_LM_HOST_FAST"] = "1"
-        env["GGML_CUDA_HC_PROMPT_FUSE"] = "1"
+    if cfg.get("gpu1_mmproj"):
+        env.update(IQ2_LOOP1_VISION_LONG_ENV)
     return env
+
+
+def qwen4_warmup_specs(cfg: dict) -> list[tuple[str, str]]:
+    """Return generic warmup prompts for the tuned IQ2 loop1 long-vision mode."""
+    if not cfg.get("warmup"):
+        return []
+    return list(IQ2_LOOP1_VISION_LONG_WARMUP_PROMPTS)
 
 
 def qwen4_server_args(port: int, cfg: dict) -> list[str]:
@@ -164,13 +244,19 @@ def qwen4_server_args(port: int, cfg: dict) -> list[str]:
     loop = cfg["loop"]
     vision = cfg["vision"]
     long_vision = cfg["long_vision"]
+    gpu1_mmproj = bool(cfg.get("gpu1_mmproj"))
+    device = f"CUDA0,{IQ2_LOOP1_VISION_LONG_MMPROJ_DEVICE}" if gpu1_mmproj else "CUDA0"
     args = [
         str(QWEN4_LOOP_SERVER), "-m", str(base.gguf),
         "--host", "127.0.0.1", "--port", str(port),
-        "--ctx-size", str(ctx), "-ngl", "all", "--device", "CUDA0",
+        "--ctx-size", str(ctx), "-ngl", "all", "--device", device,
+    ]
+    if gpu1_mmproj:
+        args += ["--split-mode", "none", "--main-gpu", "0"]
+    args += [
         "--load-mode", "auto",
         "--flash-attn", "on", "--cache-type-k", base.kv, "--cache-type-v", base.kv,
-        "--batch-size", str(cfg["batch"]), "--ubatch-size", "4096",
+        "--batch-size", str(cfg["batch"]), "--ubatch-size", str(cfg.get("ubatch", 4096)),
         "--threads", str(cfg["threads"]), "--parallel", "1",
         "--ctx-checkpoints", "0", "--cache-ram", "0",
         "--jinja", "--metrics", "--no-webui",
@@ -181,7 +267,14 @@ def qwen4_server_args(port: int, cfg: dict) -> list[str]:
     ]
     if vision:
         if long_vision:
-            args += ["--no-mmproj-offload", "--mtmd-batch-max-tokens", "4096"]
+            if gpu1_mmproj:
+                args += [
+                    "--mmproj-offload",
+                    "--mmproj-device", IQ2_LOOP1_VISION_LONG_MMPROJ_DEVICE,
+                ]
+            else:
+                args += ["--no-mmproj-offload"]
+            args += ["--mtmd-batch-max-tokens", "4096"]
         args += ["--mmproj", str(QWEN4_MMPROJ)]
     if loop > 1:
         args += ["--loop-file", str(QWEN4_LOOP_GGUF), "--loop", str(loop), "--loop-cd", "0"]
@@ -206,6 +299,29 @@ def _default_llama_server() -> Path:
 LLAMA_SERVER = _default_llama_server()
 
 
+def _empty_working_set(pid: int) -> bool:
+    """Release a Windows process working set once (best effort)."""
+    if os.name != "nt":
+        return False
+    try:
+        import ctypes
+        k32 = ctypes.windll.kernel32
+        psapi = ctypes.windll.psapi
+        k32.OpenProcess.restype = ctypes.c_void_p
+        k32.OpenProcess.argtypes = [ctypes.c_uint32, ctypes.c_bool, ctypes.c_uint32]
+        k32.CloseHandle.argtypes = [ctypes.c_void_p]
+        psapi.EmptyWorkingSet.argtypes = [ctypes.c_void_p]
+        handle = k32.OpenProcess(0x1F0FFF, False, pid)
+        if not handle:
+            return False
+        try:
+            return bool(psapi.EmptyWorkingSet(handle))
+        finally:
+            k32.CloseHandle(handle)
+    except Exception:  # noqa: BLE001
+        return False
+
+
 # ---------------------------------------------------------------------------
 # llama-server lifecycle
 # ---------------------------------------------------------------------------
@@ -223,13 +339,25 @@ class ServerManager:
         self.log_err = None
         self._trim_stop: threading.Event | None = None
         self._trim_thread: threading.Thread | None = None
+        self._warming = False
+        self._warmup_stop: threading.Event | None = None
+        self._warmup_thread: threading.Thread | None = None
+        self._warmup_total = 0
+        self._warmup_completed = 0
+        self._warmup_current = ""
+        self._warmup_error = ""
+        self._warmup_started_at = 0.0
         self.lock = threading.Lock()
 
-    def healthy(self) -> bool:
+    def _server_health(self) -> bool:
         try:
             return requests.get(f"{self.base_url}/health", timeout=2).status_code == 200
         except Exception:
             return False
+
+    def healthy(self) -> bool:
+        """True only when llama-server is healthy and warmup has finished."""
+        return self._server_health() and not self._warming
 
     def props(self) -> dict:
         try:
@@ -237,7 +365,7 @@ class ServerManager:
         except Exception:
             return {}
 
-    def _args(self, profile, ctx: int) -> list[str]:
+    def _args(self, profile, ctx: int, vision: bool | None = None) -> list[str]:
         args = [
             str(getattr(profile, "server", None) or LLAMA_SERVER), "-m", str(profile.gguf),
             "--host", "127.0.0.1", "--port", str(self.port),
@@ -251,7 +379,8 @@ class ServerManager:
         if profile.load_mode:
             args += ["--load-mode", profile.load_mode]
         mmproj = getattr(profile, "mmproj", None)
-        if mmproj:
+        include_mmproj = bool(mmproj) and (vision is None or bool(vision))
+        if include_mmproj:
             args += ["--mmproj", str(mmproj)]
         extra = profile.extra
         if (getattr(profile, "extra_long", ()) and getattr(profile, "long_ctx_threshold", 0)
@@ -264,13 +393,23 @@ class ServerManager:
     def start(self, profile_name: str, ctx: int, quant: str | None = None,
               vision: bool | None = None, loop: int | None = None) -> dict:
         with self.lock:
+            self.error = ""
             if self.healthy():
                 return {"ok": False, "error": "llama-server is already running (managed or external)"}
             if self.proc is not None and self.proc.poll() is None:
                 return {"ok": False, "error": "server process is still alive"}
             extra_env: dict[str, str]
             options: dict = {}
-            if profile_name == QWEN4_FAMILY_NAME:
+            warmup_specs: list[tuple[str, str]] = []
+            trim_after_load = False
+            public_name = profile_name
+            doc = model_registry.load_doc()
+            q4_doc = _qwen4_model_doc(doc)
+            is_qwen4 = bool(
+                profile_name == QWEN4_FAMILY_NAME
+                or (q4_doc is not None and profile_name == str(q4_doc.get("id")))
+            )
+            if is_qwen4:
                 try:
                     cfg = resolve_qwen4_config(
                         quant, ctx, vision if vision is not None else False, loop
@@ -289,7 +428,9 @@ class ServerManager:
                 ctx = cfg["ctx"]
                 args = qwen4_server_args(self.port, cfg)
                 extra_env = qwen4_server_env(cfg)
-                trim_above_mb = 5000.0
+                trim_above_mb = float(cfg.get("trim_above_mb", 5000.0))
+                trim_after_load = bool(cfg.get("trim_after_load", False))
+                warmup_specs = qwen4_warmup_specs(cfg)
                 options = {
                     "quant": cfg["quant"],
                     "vision": cfg["vision"],
@@ -297,21 +438,59 @@ class ServerManager:
                     "mode": cfg["mode"],
                     "cache_mib": cfg["cache_mib"],
                     "batch": cfg["batch"],
+                    "ubatch": cfg["ubatch"],
+                    "gpu1_mmproj": bool(cfg.get("gpu1_mmproj")),
+                    "trim_above_mb": trim_above_mb,
+                    "trim_after_load": trim_after_load,
+                    "warmup": bool(warmup_specs),
                 }
+                public_name = QWEN4_FAMILY_NAME
             else:
-                p = get_profile(profile_name)
-                if not is_profile_available(profile_name):
-                    return {"ok": False, "error": f"model files missing for {profile_name}: {p.gguf}"}
-                ctx = int(ctx or p.ctx)
-                if not (4096 <= ctx <= p.ctx):
-                    return {"ok": False, "error": f"context must be 4096..{p.ctx}"}
-                args = self._args(p, ctx)
+                model = model_registry.find_model(doc, profile_name, include_local=True)
+                storage_profile = profile_name
+                chosen_q: dict | None = None
+                if model is not None and model.get("quantizations"):
+                    qnames = [str(q.get("quant")) for q in model.get("quantizations") or []]
+                    if quant and str(quant) not in qnames:
+                        return {"ok": False, "error": f"unknown quantization: {quant}"}
+                    if not quant and model.get("selected_quant") not in qnames:
+                        return {"ok": False, "error": "no quantization selected"}
+                    _m, chosen_q, resolved = model_registry.resolve_model_variant(doc, profile_name, quant)
+                    if resolved is None:
+                        return {"ok": False, "error": f"no quantization configured for {profile_name}"}
+                    storage_profile = resolved
+                    public_name = str(model.get("id") or profile_name)
+                if storage_profile not in PROFILES:
+                    return {"ok": False, "error": f"unknown model: {profile_name}"}
+                p = get_profile(storage_profile)
+                if not is_profile_available(storage_profile):
+                    return {"ok": False, "error": f"model files missing for {public_name}: {p.gguf}"}
+                try:
+                    ctx_i = int(ctx or (model or {}).get("ctx") or p.ctx)
+                except (TypeError, ValueError):
+                    return {"ok": False, "error": "context must be an integer"}
+                if not (256 <= ctx_i <= p.ctx):
+                    return {"ok": False, "error": f"context must be 256..{p.ctx}"}
+                if model is not None:
+                    vision_val = bool(model.get("vision_enabled", False)) if vision is None else bool(vision)
+                else:
+                    vision_val = bool(p.mmproj) if vision is None else bool(vision)
+                if vision_val and not getattr(p, "mmproj", None):
+                    return {"ok": False, "error": f"vision is not available for {public_name}"}
+                args = self._args(p, ctx_i, vision=vision_val if getattr(p, "mmproj", None) else None)
                 extra_env = {}
                 for item in getattr(p, "env", ()):
                     key, _, value = item.partition("=")
                     if key:
                         extra_env[key] = value
                 trim_above_mb = getattr(p, "trim_above_mb", 0.0)
+                ctx = ctx_i
+                options = {
+                    "quant": str((chosen_q or {}).get("quant") or p.quant or ""),
+                    "vision": bool(vision_val and getattr(p, "mmproj", None)),
+                    "loop": 1,
+                    "mode": "vision" if vision_val else "text",
+                }
             LOGS_DIR.mkdir(exist_ok=True)
             out_path = LOGS_DIR / "gui_server.out.log"
             err_path = LOGS_DIR / "gui_server.err.log"
@@ -328,13 +507,24 @@ class ServerManager:
             except Exception as exc:  # noqa: BLE001
                 self.error = str(exc)
                 return {"ok": False, "error": self.error}
-            self._start_trim_watchdog(self.proc.pid, trim_above_mb)
-            self.profile_name = profile_name
+            if trim_after_load:
+                self._start_trim_watchdog(
+                    self.proc.pid,
+                    IQ2_LOOP1_VISION_LONG_TRIM_EMERGENCY_ABOVE_MB,
+                    interval=IQ2_LOOP1_VISION_LONG_TRIM_EMERGENCY_INTERVAL,
+                    cooldown=IQ2_LOOP1_VISION_LONG_TRIM_EMERGENCY_COOLDOWN,
+                )
+            else:
+                self._start_trim_watchdog(self.proc.pid, trim_above_mb)
+            self.profile_name = public_name
             self.ctx = ctx
             self.options = options
             self.started_at = time.time()
             self.error = ""
-            return {"ok": True, "pid": self.proc.pid, "profile": profile_name, "ctx": ctx, **options}
+            self._reset_warmup_state()
+            if warmup_specs:
+                self._start_qwen4_warmup(warmup_specs, trim_after_load=trim_after_load)
+            return {"ok": True, "pid": self.proc.pid, "profile": public_name, "ctx": ctx, **options}
 
     def _stop_trim_watchdog(self) -> None:
         if self._trim_stop is not None:
@@ -344,7 +534,8 @@ class ServerManager:
         self._trim_stop = None
         self._trim_thread = None
 
-    def _start_trim_watchdog(self, pid: int, above_mb: float) -> None:
+    def _start_trim_watchdog(self, pid: int, above_mb: float, *,
+                             interval: float = 0.25, cooldown: float = 0.0) -> None:
         self._stop_trim_watchdog()
         if above_mb <= 0 or os.name != "nt" or psutil is None:
             return
@@ -363,16 +554,20 @@ class ServerManager:
             handle = k32.OpenProcess(0x1F0FFF, False, pid)
             if not handle:
                 return
+            last_trim = 0.0
             try:
                 while not stop.is_set():
                     try:
                         if self.proc is None or self.proc.poll() is not None:
                             break
                         if psutil.Process(pid).memory_info().rss / 1e6 > above_mb:
-                            psapi.EmptyWorkingSet(handle)
+                            now = time.monotonic()
+                            if cooldown <= 0 or now - last_trim >= cooldown:
+                                if psapi.EmptyWorkingSet(handle):
+                                    last_trim = now
                     except Exception:  # noqa: BLE001
                         break
-                    stop.wait(0.25)
+                    stop.wait(max(0.05, interval))
             finally:
                 k32.CloseHandle(handle)
 
@@ -380,10 +575,118 @@ class ServerManager:
         self._trim_thread = th
         th.start()
 
+    def _reset_warmup_state(self) -> None:
+        self._warming = False
+        self._warmup_stop = None
+        self._warmup_thread = None
+        self._warmup_total = 0
+        self._warmup_completed = 0
+        self._warmup_current = ""
+        self._warmup_error = ""
+        self._warmup_started_at = 0.0
+
+    def _warmup_snapshot(self) -> dict | None:
+        if not self._warmup_total and not self._warming and not self._warmup_error:
+            return None
+        return {
+            "active": bool(self._warming),
+            "completed": int(self._warmup_completed),
+            "total": int(self._warmup_total),
+            "current": self._warmup_current,
+            "error": self._warmup_error,
+            "elapsed_s": round(time.time() - self._warmup_started_at, 1) if self._warmup_started_at else 0.0,
+        }
+
+    def _start_qwen4_warmup(self, specs: list[tuple[str, str]], *,
+                            trim_after_load: bool = False) -> None:
+        """Warm the MoE cache with generic prompts after model load.
+
+        The server is reported as ``starting`` (and the gateway refuses /v1
+        requests) until this background warmup completes.
+        """
+        stop = threading.Event()
+        self._warmup_stop = stop
+        self._warming = True
+        self._warmup_total = len(specs)
+        self._warmup_completed = 0
+        self._warmup_current = ""
+        self._warmup_error = ""
+        self._warmup_started_at = time.time()
+        port = self.port
+        system_prompt = get_system_prompt() or DEFAULT_SYSTEM_PROMPT
+
+        def worker() -> None:
+            try:
+                deadline = time.time() + 180.0
+                loaded = False
+                while time.time() < deadline and not stop.is_set():
+                    if self.proc is None or self.proc.poll() is not None:
+                        return
+                    if self._server_health():
+                        loaded = True
+                        break
+                    stop.wait(0.25)
+                if not loaded or stop.is_set():
+                    return
+                if trim_after_load and self.proc is not None:
+                    _empty_working_set(self.proc.pid)
+                    stop.wait(0.3)
+                url = f"http://127.0.0.1:{port}/v1/chat/completions"
+                for prompt_id, prompt in specs:
+                    if stop.is_set():
+                        return
+                    if self.proc is None or self.proc.poll() is not None:
+                        return
+                    self._warmup_current = prompt_id
+                    payload = {
+                        "model": QWEN4_FAMILY_NAME or "qwen4-35b-a3b",
+                        "messages": [
+                            {"role": "system", "content": system_prompt},
+                            {"role": "user", "content": prompt},
+                        ],
+                        "max_tokens": IQ2_LOOP1_VISION_LONG_WARMUP_MAX_TOKENS,
+                        "temperature": 0.0,
+                        "stream": False,
+                        "chat_template_kwargs": {"enable_thinking": False},
+                    }
+                    try:
+                        r = requests.post(url, json=payload, timeout=180)
+                        if r.status_code == 400 and "chat_template_kwargs" in r.text:
+                            payload.pop("chat_template_kwargs", None)
+                            r = requests.post(url, json=payload, timeout=180)
+                        if r.status_code != 200:
+                            self._warmup_error = f"{prompt_id}: HTTP {r.status_code} {r.text[:160]}"
+                            break
+                    except Exception as exc:  # noqa: BLE001
+                        if not stop.is_set() and self.proc is not None and self.proc.poll() is None:
+                            self._warmup_error = f"{prompt_id}: {exc}"[:240]
+                        break
+                    self._warmup_completed += 1
+            finally:
+                self._warmup_current = ""
+                self._warming = False
+
+        th = threading.Thread(target=worker, daemon=True)
+        self._warmup_thread = th
+        th.start()
+
+    def _stop_warmup(self) -> None:
+        if self._warmup_stop is not None:
+            self._warmup_stop.set()
+        th = self._warmup_thread
+        if th is not None and th.is_alive():
+            th.join(timeout=3.0)
+        self._warming = False
+
     def stop(self) -> dict:
         with self.lock:
+            self.error = ""
             self._stop_trim_watchdog()
+            if self._warmup_stop is not None:
+                self._warmup_stop.set()
             if self.proc is None:
+                self._stop_warmup()
+                self._reset_warmup_state()
                 return {"ok": True, "message": "not running (managed)"}
             pid = self.proc.pid
             subprocess.run(["taskkill", "/T", "/F", "/PID", str(pid)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
@@ -397,6 +700,8 @@ class ServerManager:
                         f.close()
                 except Exception:  # noqa: BLE001
                     pass
+            self._stop_warmup()
+            self._reset_warmup_state()
             self.proc = None
             self.profile_name = ""
             self.ctx = 0
@@ -416,23 +721,27 @@ class ServerManager:
 
     def status(self) -> dict:
         managed = self.proc is not None and self.proc.poll() is None
-        healthy = self.healthy()
-        external = (not managed) and healthy
-        props = self.props() if healthy else {}
-        if self.proc is not None and self.proc.poll() is not None and not healthy:
+        raw_healthy = self._server_health()
+        warming = bool(managed and self._warming)
+        ready = raw_healthy and not warming
+        external = (not managed) and raw_healthy
+        props = self.props() if ready else {}
+        if self.proc is not None and self.proc.poll() is not None and not raw_healthy:
             self.error = "server process exited; see the log"
         return {
-            "running": healthy,
+            "running": ready,
             "managed": managed,
-            "starting": managed and not healthy,
+            "starting": managed and not ready,
             "external": external,
+            "warming_up": warming,
+            "warmup": self._warmup_snapshot(),
             "profile": self.profile_name,
             "ctx": self.ctx or props.get("default_generation_settings", {}).get("n_ctx"),
             "options": dict(self.options),
             "pid": self.proc.pid if managed else None,
             "uptime_s": round(time.time() - self.started_at) if managed and self.started_at else 0,
-            "health": healthy,
-            "log_tail": self.log_tail() if managed else "",
+            "health": ready,
+            "log_tail": self.log_tail() if self.proc is not None else "",
             "modalities": props.get("modalities"),
             "error": self.error,
         }
@@ -559,23 +868,84 @@ def _matches_loaded(requested: str, loaded: str) -> bool:
     return req in names
 
 
+def _model_is_available(model: dict) -> bool:
+    if model.get("kind") == "qwen4":
+        return any(is_profile_available(v["profile"]) for v in QWEN4_VARIANTS if v.get("profile"))
+    for q in model.get("quantizations") or []:
+        pname = q.get("profile") or model_registry.auto_profile_name(str(model.get("id") or ""), str(q.get("quant") or "default"))
+        if pname in PROFILES and is_profile_available(pname):
+            return True
+    return False
+
+
 def _model_object(name: str, loaded: bool) -> dict:
-    profile = PROFILES.get(name)
-    if profile is None and canonical_model_id(name) == QWEN4_FAMILY_NAME:
+    _maybe_reload_models()
+    doc = model_registry.load_doc()
+    canonical = canonical_model_id(name)
+    q4_model = _qwen4_model_doc(doc)
+    q4_id = str(q4_model.get("id")) if q4_model else QWEN4_FAMILY_NAME
+    if q4_model is not None and (canonical == q4_id or name == q4_id or q4_id in (name, canonical_model_id(name))):
         opts = MANAGER.options if loaded else {}
+        default_ctx = int(q4_model.get("ctx_max") or q4_model.get("ctx") or 163840)
+        default_quants = [str(v.get("quant")) for v in q4_model.get("quantizations") or []]
+        try:
+            license_name = str(PROFILES[QWEN4_VARIANTS[0]["profile"]].license) if QWEN4_VARIANTS else "Apache-2.0"
+        except Exception:  # noqa: BLE001
+            license_name = "Apache-2.0"
         return {
-            "id": QWEN4_FAMILY_NAME,
+            "id": q4_id,
             "object": "model",
             "created": int(time.time()),
             "owned_by": "hikari-k",
             "loaded": bool(loaded),
             "status": "loaded" if loaded else "not_loaded",
-            "context_length": MANAGER.ctx if loaded else 163840,
-            "quantization": opts.get("quant", "") if loaded else "IQ2_XXS / IQ1_S",
-            "license": "Apache-2.0",
+            "context_length": MANAGER.ctx if loaded else default_ctx,
+            "quantization": opts.get("quant", "") if loaded else " / ".join(default_quants),
+            "license": license_name,
             "loop": opts.get("loop", 0),
             "vision": bool(opts.get("vision", False)),
+            "vision_supported": bool(q4_model.get("supports_vision", True)),
+            "favorite": bool(q4_model.get("favorite", False)),
         }
+    model = model_registry.find_model(doc, name, include_local=True)
+    if model is None:
+        # allow lookup by runtime profile name (legacy callers)
+        for m in model_registry.all_models(doc):
+            for q in m.get("quantizations") or []:
+                if q.get("profile") == name:
+                    model = m
+                    break
+            if model is not None:
+                break
+    if model is not None and model.get("kind") != "qwen4":
+        mid = str(model.get("id") or name)
+        _m, q, pname = model_registry.resolve_model_variant(doc, mid, None)
+        p = PROFILES.get(pname) if pname else None
+        try:
+            ctx_len = MANAGER.ctx if (loaded and MANAGER.ctx) else int(model.get("ctx") or model.get("ctx_max") or (p.ctx if p else 0))
+        except (TypeError, ValueError):
+            ctx_len = p.ctx if p else 0
+        quant = str((q or {}).get("quant") or model.get("selected_quant") or (p.quant if p else ""))
+        license_name = ""
+        if p is not None:
+            license_name = p.license
+        if not license_name:
+            license_name = str((model.get("runtime") or {}).get("license") or "")
+        return {
+            "id": mid,
+            "object": "model",
+            "created": int(time.time()),
+            "owned_by": "hikari-k",
+            "loaded": bool(loaded),
+            "status": "loaded" if loaded else "not_loaded",
+            "context_length": ctx_len,
+            "quantization": quant,
+            "license": license_name,
+            "vision": bool(MANAGER.options.get("vision")) if loaded else bool(model.get("vision_enabled", False)),
+            "vision_supported": bool(model.get("supports_vision", False)),
+            "favorite": bool(model.get("favorite", False)),
+        }
+    profile = PROFILES.get(name)
     return {
         "id": name,
         "object": "model",
@@ -590,19 +960,29 @@ def _model_object(name: str, loaded: bool) -> dict:
 
 
 def _models_payload() -> dict:
+    _maybe_reload_models()
     loaded = canonical_model_id(_detect_loaded_name())
+    doc = model_registry.load_doc()
     names: list[str] = []
     if loaded:
         names.append(loaded)
-    for name in PROFILES:
-        if name.startswith(QWEN4_FAMILY_NAME + "-"):
+    for m in model_registry.all_models(doc):
+        mid = str(m.get("id") or "")
+        if not mid or mid == loaded:
             continue
-        if name != loaded and is_profile_available(name):
-            names.append(name)
-    if QWEN4_FAMILY_NAME not in names and any(
-            is_profile_available(v["profile"]) for v in QWEN4_VARIANTS):
-        names.append(QWEN4_FAMILY_NAME)
-    return {"object": "list", "data": [_model_object(name, name == loaded) for name in names]}
+        if _model_is_available(m):
+            names.append(mid)
+    # legacy fallback if a loaded runtime profile is not represented in JSON
+    if loaded and loaded not in names:
+        names.append(loaded)
+    seen: set[str] = set()
+    data = []
+    for name in names:
+        if name in seen:
+            continue
+        seen.add(name)
+        data.append(_model_object(name, name == loaded))
+    return {"object": "list", "data": data}
 
 
 def _openai_error(message: str, err_type: str = "server_error", code: str | None = None, param: str | None = None) -> dict:
@@ -872,6 +1252,7 @@ def settings_payload() -> dict:
         "openai_error": GATEWAY_ERROR,
         "gui_port": GUI_LISTEN_PORT,
         "llama_port": MANAGER.port,
+        "models_json": str(model_registry.MODELS_JSON),
         "system_prompt": get_system_prompt(),
         "default_system_prompt": DEFAULT_SYSTEM_PROMPT,
     }
@@ -943,75 +1324,177 @@ def system_status(manager: ServerManager) -> dict:
     }
 
 
-def qwen4_family_payload() -> dict:
-    variants = []
-    for v in QWEN4_VARIANTS:
-        p = PROFILES[v["profile"]]
-        entry = catalog_entry(v["profile"])
-        variants.append({
-            "quant": v["quant"],
-            "hint": v["hint"],
-            "default_loop": v["default_loop"],
-            "available": is_profile_available(v["profile"]),
-            "size_gb": round(profile_size_bytes(v["profile"]) / 1e9, 2),
-            "missing_gb": round(missing_bytes(v["profile"]) / 1e9, 2),
-            "downloadable": entry is not None,
-            "repo": entry.repo_id if entry is not None else "",
-            "license": p.license,
-            "note": p.note,
-        })
-    default = variants[0]
+def _quant_payload(model: dict, q: dict) -> dict:
+    mid = str(model.get("id") or "")
+    quant = str(q.get("quant") or "default")
+    pname = q.get("profile") or model_registry.auto_profile_name(mid, quant)
+    p = PROFILES.get(pname)
+    entry = catalog_entry(pname)
+    available = bool(p is not None and is_profile_available(pname))
+    if p is not None:
+        size_gb = round(profile_size_bytes(pname) / 1e9, 2)
+        missing_gb = round(missing_bytes(pname) / 1e9, 2)
+    else:
+        total = sum(int(f.get("size_bytes") or 0) for f in q.get("files") or [])
+        size_gb = round(total / 1e9, 2)
+        missing_gb = 0.0 if available else size_gb
+    repo = entry.repo_id if entry is not None else model_registry.repo_id_from_hf_url(str(model.get("hf_url") or ""))
+    runtime = model.get("runtime") or {}
     return {
-        "name": QWEN4_FAMILY_NAME,
-        "model": "Qwen4-35B-A3B",
+        "quant": quant,
+        "hint": str(q.get("hint") or ""),
+        "default_loop": int(q.get("default_loop") or model.get("default_loop") or 3),
+        "available": available,
+        "size_gb": size_gb,
+        "missing_gb": missing_gb,
+        "downloadable": bool(repo),
+        "repo": repo,
+        "license": p.license if p is not None else str(runtime.get("license") or ""),
+        "note": p.note if p is not None else str(runtime.get("note") or model.get("note") or ""),
+        "selected": quant == str(model.get("selected_quant") or ""),
+    }
+
+
+def qwen4_family_payload() -> dict:
+    _maybe_reload_models()
+    doc = model_registry.load_doc()
+    m = _qwen4_model_doc(doc)
+    if m is None:
+        return {}
+    variants = [_quant_payload(m, q) for q in m.get("quantizations") or []]
+    if not variants:
+        return {}
+    default = variants[0]
+    max_ctx = 0
+    for q in m.get("quantizations") or []:
+        pname = q.get("profile")
+        if pname and pname in PROFILES:
+            max_ctx = max(max_ctx, PROFILES[pname].ctx)
+    if not max_ctx:
+        max_ctx = int(m.get("ctx_max") or m.get("ctx") or 163840)
+    selected = str(m.get("selected_quant") or default["quant"])
+    saved_ctx = int(m.get("ctx") or max_ctx)
+    mmproj_rel = (m.get("mmproj") or {}).get("dest") if isinstance(m.get("mmproj"), dict) else ""
+    mmproj_exists = bool(mmproj_rel and (model_store_mod.MODELS_DIR / mmproj_rel).exists())
+    return {
+        "name": str(m.get("id") or QWEN4_FAMILY_NAME),
+        "title": str(m.get("name") or "Qwen4 35B-A3B"),
+        "display_name": str(m.get("name") or "Qwen4 35B-A3B"),
+        "model": str(m.get("model") or m.get("name") or "Qwen4 35B-A3B"),
         "available": any(v["available"] for v in variants),
-        "ctx": max(PROFILES[v["profile"]].ctx for v in QWEN4_VARIANTS),
-        "quant": "IQ2_XXS / IQ1_S",
+        "ctx": saved_ctx,
+        "ctx_max": max_ctx,
+        "max_ctx": max_ctx,
+        "quant": " / ".join(str(v["quant"]) for v in variants),
+        "selected_quant": selected,
+        "quantizations": variants,
         "size_gb": default["size_gb"],
         "downloadable": any(v["downloadable"] for v in variants),
         "missing_gb": default["missing_gb"],
         "repo": default["repo"],
-        "vision": Path(QWEN4_MMPROJ).exists(),
+        "vision": mmproj_exists,
+        "vision_supported": bool(m.get("supports_vision", True)),
+        "vision_enabled": bool(m.get("vision_enabled", False)),
+        "favorite": bool(m.get("favorite", False)),
+        "hf_url": str(m.get("hf_url") or ""),
+        "in_json": True,
+        "source": "json",
         "license": default["license"],
-        "note": "量子化・画像入力・コンテキスト長・loop回数をGUIから選択可能。"
-                "loop: 1=なし / 2=推奨 / 3=最深（loop4は現行テンプレート非対応）。",
+        "note": str(m.get("note") or
+                    "量子化・画像入力・コンテキスト長・loop回数を選択可能。"
+                    "loop: 1=なし / 2=推奨 / 3=最深（loop4は現行テンプレート非対応）。"),
         "ngl": "all",
         "order": 2,
         "configurable": "qwen4",
         "variants": variants,
-        "loops": [dict(x) for x in QWEN4_LOOP_OPTIONS],
-        "default_variant": default["quant"],
-        "default_loop": default["default_loop"],
-        "default_vision": False,
-        "max_ctx": max(PROFILES[v["profile"]].ctx for v in QWEN4_VARIANTS),
+        "loops": [dict(x) for x in (m.get("loops") or QWEN4_LOOP_OPTIONS)],
+        "default_variant": str(m.get("default_quant") or default["quant"]),
+        "default_loop": int(m.get("default_loop") or 3),
+        "default_vision": bool(m.get("default_vision", False)),
+    }
+
+
+def _standard_model_payload(doc: dict, m: dict, order: int) -> dict:
+    mid = str(m.get("id") or "")
+    quants = m.get("quantizations") or []
+    variants = [_quant_payload(m, q) for q in quants]
+    selected = str(m.get("selected_quant") or (variants[0]["quant"] if variants else ""))
+    if variants and not any(v["quant"] == selected for v in variants):
+        selected = str(variants[0]["quant"])
+        # align the payload entries selected flags
+    for v in variants:
+        v["selected"] = v["quant"] == selected
+    sel_payload = next((v for v in variants if v["quant"] == selected), variants[0] if variants else None)
+    _m, _q, pname = model_registry.resolve_model_variant(doc, mid, selected) if quants else (m, None, None)
+    p = PROFILES.get(pname) if pname else None
+    runtime = m.get("runtime") or {}
+    try:
+        ctx_max = int(m.get("ctx_max") or (p.ctx if p else runtime.get("ctx_max") or 131072))
+    except (TypeError, ValueError):
+        ctx_max = p.ctx if p else 131072
+    try:
+        saved_ctx = int(m.get("ctx") or ctx_max)
+    except (TypeError, ValueError):
+        saved_ctx = ctx_max
+    if saved_ctx > ctx_max:
+        saved_ctx = ctx_max
+    vision_supported = bool(m.get("supports_vision") or (p is not None and getattr(p, "mmproj", None)))
+    vision_enabled = bool(m.get("vision_enabled", False)) and vision_supported
+    mmproj_exists = bool(p is not None and getattr(p, "mmproj", None) and Path(p.mmproj).exists())
+    available = any(v["available"] for v in variants)
+    size_gb = sel_payload["size_gb"] if sel_payload else round(sum(
+        int(f.get("size_bytes") or 0) for q in quants for f in (q.get("files") or [])) / 1e9, 2)
+    missing_gb = sel_payload["missing_gb"] if sel_payload else size_gb
+    downloadable = any(v["downloadable"] for v in variants)
+    repo = (sel_payload or {}).get("repo") or model_registry.repo_id_from_hf_url(str(m.get("hf_url") or ""))
+    title = str(m.get("name") or mid)
+    return {
+        "name": mid,
+        "title": title,
+        "display_name": title,
+        "model": p.gguf.name if p is not None else title,
+        "available": available,
+        "selected_available": bool(sel_payload and sel_payload["available"]),
+        "ctx": saved_ctx,
+        "context": saved_ctx,
+        "ctx_max": ctx_max,
+        "max_ctx": ctx_max,
+        "quant": selected,
+        "selected_quant": selected,
+        "variants": variants,
+        "quantizations": variants,
+        "size_gb": size_gb,
+        "downloadable": downloadable,
+        "missing_gb": missing_gb,
+        "repo": repo,
+        "hf_url": str(m.get("hf_url") or ""),
+        "favorite": bool(m.get("favorite", False)),
+        "in_json": not bool(m.get("local_only")),
+        "local_only": bool(m.get("local_only")),
+        "source": str(m.get("source") or ("local" if m.get("local_only") else "json")),
+        "vision": mmproj_exists,
+        "vision_supported": vision_supported,
+        "vision_enabled": vision_enabled,
+        "license": p.license if p is not None else str(runtime.get("license") or ""),
+        "note": str(m.get("note") or (p.note if p is not None else runtime.get("note") or "")),
+        "ngl": p.ngl if p is not None else str(runtime.get("ngl") or "auto"),
+        "order": order,
     }
 
 
 def profiles_payload() -> list[dict]:
-    preferred = {"qwen35-4b": 0, "ornith-15-9b": 1}
-    out = []
-    for name, p in PROFILES.items():
-        if getattr(p, "hidden", False) or name.startswith("qwen4-35b-a3b"):
-            continue
-        entry = catalog_entry(name)
-        out.append({
-            "name": name,
-            "model": p.gguf.name,
-            "available": is_profile_available(name),
-            "ctx": p.ctx,
-            "quant": p.quant,
-            "size_gb": round(profile_size_bytes(name) / 1e9, 2),
-            "downloadable": entry is not None,
-            "missing_gb": round(missing_bytes(name) / 1e9, 2),
-            "repo": entry.repo_id if entry is not None else "",
-            "vision": bool(getattr(p, "mmproj", None) and Path(p.mmproj).exists()),
-            "license": p.license,
-            "note": p.note,
-            "ngl": p.ngl,
-            "order": preferred.get(name, 50),
-        })
-    out.append(qwen4_family_payload())
-    out.sort(key=lambda x: (x["order"], not x["available"], x["name"]))
+    _maybe_reload_models()
+    doc = model_registry.load_doc()
+    out: list[dict] = []
+    for order, m in enumerate(model_registry.all_models(doc)):
+        if m.get("kind") == "qwen4":
+            payload = qwen4_family_payload()
+            if payload:
+                out.append(payload)
+        else:
+            out.append(_standard_model_payload(doc, m, order))
+    out.sort(key=lambda x: (0 if x.get("favorite") else 1, x.get("order", 999),
+                            not x.get("available", False), x.get("name", "")))
     return out
 
 
@@ -1170,7 +1653,16 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/settings":
             return self._json({"ok": True, **settings_payload()})
         if path == "/api/profiles":
+            _maybe_reload_models()
             return self._json({"ok": True, "profiles": profiles_payload()})
+        if path == "/api/models/json":
+            _maybe_reload_models()
+            doc = model_registry.load_doc()
+            return self._json({"ok": True, "path": str(model_registry.MODELS_JSON), "doc": doc})
+        if path == "/api/models":
+            _maybe_reload_models()
+            return self._json({"ok": True, "profiles": profiles_payload(),
+                               "json_path": str(model_registry.MODELS_JSON)})
         if path == "/api/benchmarks":
             return self._json({"ok": True, **benchmarks_payload()})
         if path == "/api/logs":
@@ -1210,33 +1702,106 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/settings/system_prompt":
             res = update_system_prompt(body.get("prompt"))
             return self._json(res, 200 if res.get("ok") else 400)
+        if path in ("/api/models/json/add", "/api/models/add"):
+            url = str(body.get("url") or body.get("hf_url") or "")
+            doc = model_registry.load_doc()
+            res = model_registry.add_model_from_url(
+                doc, url, model_id=body.get("id") or body.get("model_id"), name=body.get("name"),
+            )
+            if res.get("ok"):
+                model_registry.save_doc(doc)
+                _reload_models()
+            return self._json(res, 200 if res.get("ok") else 400)
+        if path in ("/api/models/json/update", "/api/models/update"):
+            model_id = str(body.get("id") or body.get("model_id") or "")
+            doc = model_registry.load_doc()
+            old_model = model_registry.find_model(doc, model_id)
+            updates = {
+                k: body[k]
+                for k in ("new_id", "name", "hf_url", "favorite", "vision_enabled",
+                          "quant", "ctx", "ctx_max")
+                if k in body
+            }
+            res = model_registry.update_model(doc, model_id, updates)
+            if res.get("ok"):
+                model_registry.save_doc(doc)
+                _reload_models()
+                new_id = str((res.get("model") or {}).get("id") or model_id)
+                if MANAGER.profile_name == model_id and new_id != model_id:
+                    MANAGER.profile_name = new_id
+                if old_model and old_model.get("kind") == "qwen4" and new_id != model_id and MANAGER.profile_name == model_id:
+                    MANAGER.profile_name = new_id
+            return self._json(res, 200 if res.get("ok") else 400)
+        if path in ("/api/models/json/delete", "/api/models/remove_from_json"):
+            model_id = str(body.get("id") or body.get("model_id") or "")
+            doc = model_registry.load_doc()
+            res = model_registry.delete_model_entry(doc, model_id)
+            if res.get("ok"):
+                model_registry.save_doc(doc)
+                _reload_models()
+            return self._json(res, 200 if res.get("ok") else 400)
+        if path in ("/api/models/quantizations/refresh", "/api/models/refresh_quantizations"):
+            model_id = str(body.get("id") or body.get("model_id") or body.get("profile") or "")
+            doc = model_registry.load_doc()
+            res = model_registry.refresh_quantizations(doc, model_id)
+            if res.get("ok"):
+                model_registry.save_doc(doc)
+                _reload_models()
+            return self._json(res, 200 if res.get("ok") else 400)
         if path == "/api/models/download":
-            raw = str(body.get("profile", ""))
-            if raw == QWEN4_FAMILY_NAME:
+            raw = str(body.get("profile") or body.get("model_id") or body.get("id") or "")
+            quant = body.get("quant")
+            doc = model_registry.load_doc()
+            q4_model = _qwen4_model_doc(doc)
+            if raw == QWEN4_FAMILY_NAME or (q4_model is not None and raw == str(q4_model.get("id"))):
                 try:
-                    storage = resolve_storage_profile(raw, body.get("quant"))
+                    storage = resolve_storage_profile(raw, quant)
                 except ValueError as exc:
                     return self._error(str(exc), 400)
                 return self._json(start_download(storage, display_profile=QWEN4_FAMILY_NAME))
+            model = model_registry.find_model(doc, raw, include_local=True)
+            if model is not None and model.get("quantizations"):
+                qnames = [str(q.get("quant")) for q in model.get("quantizations") or []]
+                if quant and str(quant) not in qnames:
+                    return self._error(f"unknown quantization: {quant}", 400)
+                _m, q, pname = model_registry.resolve_model_variant(doc, raw, quant)
+                if pname is None:
+                    return self._error(f"no quantization configured for {raw}", 400)
+                return self._json(start_download(pname, display_profile=raw))
             return self._json(start_download(raw))
         if path == "/api/models/delete":
             running = MANAGER.healthy() or (MANAGER.proc is not None and MANAGER.proc.poll() is None)
             if running:
                 return self._error("stop the loaded model before deleting model files", 409)
-            raw = str(body.get("profile", ""))
-            if raw == QWEN4_FAMILY_NAME:
+            raw = str(body.get("profile") or body.get("model_id") or body.get("id") or "")
+            quant = body.get("quant")
+            doc = model_registry.load_doc()
+            q4_model = _qwen4_model_doc(doc)
+            if raw == QWEN4_FAMILY_NAME or (q4_model is not None and raw == str(q4_model.get("id"))):
                 try:
-                    storage = resolve_storage_profile(raw, body.get("quant"))
+                    storage = resolve_storage_profile(raw, quant)
                 except ValueError as exc:
                     return self._error(str(exc), 400)
             else:
-                storage = raw
+                model = model_registry.find_model(doc, raw, include_local=True)
+                if model is not None and model.get("quantizations"):
+                    qnames = [str(q.get("quant")) for q in model.get("quantizations") or []]
+                    if quant and str(quant) not in qnames:
+                        return self._error(f"unknown quantization: {quant}", 400)
+                    _m, _q, pname = model_registry.resolve_model_variant(doc, raw, quant)
+                    if pname is None:
+                        return self._error(f"no quantization configured for {raw}", 400)
+                    storage = pname
+                else:
+                    storage = raw
             try:
                 res = delete_model(storage)
             except KeyError as exc:
                 return self._error(str(exc), 400)
-            if raw == QWEN4_FAMILY_NAME and res.get("ok"):
-                res["profile"] = QWEN4_FAMILY_NAME
+            if res.get("ok") and raw != storage:
+                res["profile"] = raw
+            if res.get("ok"):
+                _reload_models()
             return self._json(res, 200 if res.get("ok") else 400)
         if path == "/api/chat":
             if not MANAGER.healthy():
@@ -1273,6 +1838,64 @@ class Handler(BaseHTTPRequestHandler):
         return self._error("not found", 404)
 
 
+def _pid_alive(pid: int) -> bool:
+    if pid <= 0:
+        return False
+    if psutil is not None:
+        try:
+            return bool(psutil.pid_exists(pid))
+        except Exception:  # noqa: BLE001
+            pass
+    if os.name == "nt":
+        try:
+            import ctypes
+            SYNCHRONIZE = 0x00100000
+            PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+            k32 = ctypes.windll.kernel32
+            handle = k32.OpenProcess(SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
+            if not handle:
+                return False
+            try:
+                code = ctypes.c_ulong()
+                if not k32.GetExitCodeProcess(handle, ctypes.byref(code)):
+                    return False
+                return code.value == 259  # STILL_ACTIVE
+            finally:
+                k32.CloseHandle(handle)
+        except Exception:  # noqa: BLE001
+            return False
+    try:
+        os.kill(pid, 0)
+        return True
+    except OSError:
+        return False
+
+
+def _start_parent_watchdog(parent_pid: int, httpd: ThreadingHTTPServer) -> None:
+    """Shut the sidecar down when the TUI process that launched it disappears.
+
+    Closing a terminal window kills the TUI without running its cleanup.  Without
+    this watchdog the sidecar (and a loaded llama-server) would be left orphaned,
+    holding ports 8770/8765 and VRAM forever.
+    """
+    if parent_pid <= 0:
+        return
+
+    def watch() -> None:
+        while _pid_alive(parent_pid):
+            time.sleep(1.0)
+        try:
+            MANAGER.stop()
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            httpd.shutdown()
+        except Exception:  # noqa: BLE001
+            pass
+
+    threading.Thread(target=watch, name="parent-watchdog", daemon=True).start()
+
+
 def main() -> None:
     global MANAGER, GUI_LISTEN_PORT, GATEWAY_HOST
     ap = argparse.ArgumentParser(description="HIKARI-K API sidecar (used by the WPF client)")
@@ -1280,6 +1903,7 @@ def main() -> None:
     ap.add_argument("--port", type=int, default=GUI_PORT, help="GUI API sidecar port (default: HIKARI_GUI_PORT or 8770)")
     ap.add_argument("--llama-port", type=int, default=LLAMA_PORT, help="internal llama-server port (default: HIKARI_LLAMA_PORT or 8766)")
     ap.add_argument("--openai-port", type=int, default=None, help="OpenAI-compatible gateway port (default: HIKARI_OPENAI_PORT, saved GUI setting, or 8765)")
+    ap.add_argument("--parent-pid", type=int, default=0, help="exit automatically when this process disappears (used by TUI)")
     args = ap.parse_args()
     for label, value in (("--port", args.port), ("--llama-port", args.llama_port)):
         if not (1 <= value <= 65535):
@@ -1316,6 +1940,8 @@ def main() -> None:
             print(f"WARNING: OpenAI gateway failed to start: {gateway_err}", flush=True)
     httpd = ThreadingHTTPServer((args.host, args.port), Handler)
     httpd.daemon_threads = True
+    if args.parent_pid > 0:
+        _start_parent_watchdog(args.parent_pid, httpd)
     print(
         f"HIKARI API sidecar: http://{args.host}:{args.port} "
         f"(OpenAI gateway :{openai_port}, llama-server :{args.llama_port})"

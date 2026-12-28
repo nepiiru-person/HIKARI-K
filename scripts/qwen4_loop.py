@@ -22,11 +22,24 @@ import os
 import subprocess
 import sys
 import time
+import urllib.error
 import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+from hikari.qwen4_tuning import (  # noqa: E402
+    IQ2_LOOP1_VISION_LONG_TRIM_EMERGENCY_ABOVE_MB,
+    IQ2_LOOP1_VISION_LONG_TRIM_EMERGENCY_COOLDOWN,
+    IQ2_LOOP1_VISION_LONG_TRIM_EMERGENCY_INTERVAL,
+    IQ2_LOOP1_VISION_LONG_WARMUP_MAX_TOKENS,
+    IQ2_LOOP1_VISION_LONG_WARMUP_PROMPTS,
+    IQ2_LOOP1_VISION_LONG_WARMUP_SYSTEM_PROMPT,
+)
+MODELS_JSON = Path(os.environ.get("HIKARI_MODELS_JSON") or (ROOT / "models.json"))
+if not MODELS_JSON.is_absolute():
+    MODELS_JSON = ROOT / MODELS_JSON
 LOGS_DIR = ROOT / "logs"
 PID_FILE = LOGS_DIR / "qwen4_loop.pid"
 TRIM_PID_FILE = LOGS_DIR / "qwen4_loop_trim.pid"
@@ -55,40 +68,54 @@ class LoopProfile:
     # tuned IQ2 loop1 (no loop) long-vision defaults
     cache_mib_vision_long_loop1: int = 0
     batch_vision_long_loop1: int = 0
+    ubatch_vision_long_loop1: int = 0
+    mmproj_gpu1_vision_long_loop1: bool = False
+    trim_above_mb_vision_long_loop1: float = 0.0
+    warmup_vision_long_loop1: bool = False
     env_vision_long_loop1: tuple[str, ...] = ()
     loop: int = 3
     ctx: int = 163840
 
 
-PROFILES: dict[str, LoopProfile] = {
-    "iq2": LoopProfile(
-        name="iq2",
-        quant="UD-IQ2_XXS",
-        model=QWEN4_DIR / "UD-IQ2_XXS" / "Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf",
-        cache_mib_text=3584,
-        cache_mib_vision=1792,
-        kv_resident_text=8192,
-        kv_resident_vision=8192,
-        kv_gather_text=True,
-        kv_gather_vision=True,
-        cache_mib_vision_long_loop1=4608,
-        batch_vision_long_loop1=8192,
-        env_vision_long_loop1=("LLAMA_LM_HOST_FAST=1", "GGML_CUDA_HC_PROMPT_FUSE=1"),
-    ),
-    "iq1": LoopProfile(
-        name="iq1",
-        quant="UD-IQ1_S",
-        model=QWEN4_DIR / "UD-IQ1_S" / "Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf",
-        cache_mib_text=3584,
-        cache_mib_vision=1792,
-        kv_resident_text=8192,
-        kv_resident_vision=8192,
-        kv_gather_text=True,
-        kv_gather_vision=True,
-        cache_mib_vision_long=4096,
-        loop=2,
-    ),
-}
+def _load_loop_profiles() -> dict[str, LoopProfile]:
+    try:
+        doc = json.loads(MODELS_JSON.read_text(encoding="utf-8"))
+        raw = doc.get("loop_profiles") or {}
+    except Exception:
+        raw = {}
+    out: dict[str, LoopProfile] = {}
+    for key, item in raw.items():
+        if not isinstance(item, dict):
+            continue
+        path = Path(str(item.get("model") or ""))
+        if not path.is_absolute():
+            path = ROOT / path
+        env = tuple(str(x) for x in (item.get("env_vision_long_loop1") or []))
+        out[key] = LoopProfile(
+            name=str(item.get("name") or key),
+            quant=str(item.get("quant") or ""),
+            model=path,
+            cache_mib_text=int(item.get("cache_mib_text") or 0),
+            cache_mib_vision=int(item.get("cache_mib_vision") or 0),
+            kv_resident_text=int(item.get("kv_resident_text") or 0),
+            kv_resident_vision=int(item.get("kv_resident_vision") or 0),
+            kv_gather_text=bool(item.get("kv_gather_text", False)),
+            kv_gather_vision=bool(item.get("kv_gather_vision", False)),
+            cache_mib_vision_long=int(item.get("cache_mib_vision_long") or 3584),
+            cache_mib_vision_long_loop1=int(item.get("cache_mib_vision_long_loop1") or 0),
+            batch_vision_long_loop1=int(item.get("batch_vision_long_loop1") or 0),
+            ubatch_vision_long_loop1=int(item.get("ubatch_vision_long_loop1") or 0),
+            mmproj_gpu1_vision_long_loop1=bool(item.get("mmproj_gpu1_vision_long_loop1", False)),
+            trim_above_mb_vision_long_loop1=float(item.get("trim_above_mb_vision_long_loop1") or 0.0),
+            warmup_vision_long_loop1=bool(item.get("warmup_vision_long_loop1", False)),
+            env_vision_long_loop1=env,
+            loop=int(item.get("loop") or 3),
+            ctx=int(item.get("ctx") or 163840),
+        )
+    return out
+
+
+PROFILES: dict[str, LoopProfile] = _load_loop_profiles()
 
 
 def http_health(port: int, timeout: float = 2.0) -> bool:
@@ -154,15 +181,25 @@ def server_args(profile: LoopProfile, args) -> list[str]:
         kv_resident = profile.kv_resident_vision if use_vision else profile.kv_resident_text
     threads = 8 if vision_long else args.threads
     batch = args.batch
-    if loop == 1 and vision_long and profile.batch_vision_long_loop1 > 0 and args.batch == 4096:
-        batch = profile.batch_vision_long_loop1
+    ubatch = args.ubatch
+    if loop == 1 and vision_long:
+        if profile.batch_vision_long_loop1 > 0 and args.batch == 4096:
+            batch = profile.batch_vision_long_loop1
+        if profile.ubatch_vision_long_loop1 > 0 and args.ubatch == 4096:
+            ubatch = profile.ubatch_vision_long_loop1
+    gpu1_mmproj = bool(loop == 1 and vision_long and profile.mmproj_gpu1_vision_long_loop1)
+    device = "CUDA0,CUDA1" if gpu1_mmproj else "CUDA0"
     cmd = [
         str(SERVER), "-m", str(profile.model),
         "--host", "127.0.0.1", "--port", str(args.port),
-        "--ctx-size", str(args.ctx), "-ngl", "99", "--device", "CUDA0",
+        "--ctx-size", str(args.ctx), "-ngl", "99", "--device", device,
+    ]
+    if gpu1_mmproj:
+        cmd += ["--split-mode", "none", "--main-gpu", "0"]
+    cmd += [
         "--load-mode", "auto",
         "--flash-attn", "on", "--cache-type-k", args.kv, "--cache-type-v", args.kv,
-        "--batch-size", str(batch), "--ubatch-size", str(args.ubatch),
+        "--batch-size", str(batch), "--ubatch-size", str(ubatch),
         "--threads", str(threads), "--parallel", "1",
         "--ctx-checkpoints", "0", "--cache-ram", "0",
         "--jinja", "--metrics", "--no-webui",
@@ -173,7 +210,11 @@ def server_args(profile: LoopProfile, args) -> list[str]:
     if kv_resident > 0:
         cmd += ["--kv-resident", str(kv_resident)]
     if vision_long:
-        cmd += ["--no-mmproj-offload", "--mtmd-batch-max-tokens", "4096"]
+        if gpu1_mmproj:
+            cmd += ["--mmproj-offload", "--mmproj-device", "CUDA1"]
+        else:
+            cmd += ["--no-mmproj-offload"]
+        cmd += ["--mtmd-batch-max-tokens", "4096"]
     if use_vision:
         if args.mmproj_path:
             cmd += ["--mmproj", str(args.mmproj_path)]
@@ -187,17 +228,82 @@ def server_args(profile: LoopProfile, args) -> list[str]:
     return cmd
 
 
-def spawn_trim_watchdog(server_pid: int, above_mb: float, interval: float) -> int | None:
+def trim_working_set(pid: int) -> bool:
+    """Call EmptyWorkingSet once on a Windows process (best effort)."""
+    if os.name != "nt":
+        return False
+    try:
+        psapi = ctypes.windll.psapi
+        psapi.EmptyWorkingSet.argtypes = [ctypes.c_void_p]
+        k32 = ctypes.windll.kernel32
+        k32.OpenProcess.restype = ctypes.c_void_p
+        handle = k32.OpenProcess(0x1F0FFF, False, pid)
+        if not handle:
+            return False
+        try:
+            return bool(psapi.EmptyWorkingSet(handle))
+        finally:
+            k32.CloseHandle(handle)
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def spawn_trim_watchdog(server_pid: int, above_mb: float, interval: float, *,
+                        cooldown: float = 0.0) -> int | None:
     if above_mb <= 0:
         return None
     log = open(LOGS_DIR / "qwen4_loop_trim.log", "a", encoding="utf-8")
     cmd = [
         sys.executable, str(Path(__file__).resolve()),
-        "_trim", "--pid", str(server_pid), "--above-mb", str(above_mb), "--interval", str(interval),
+        "_trim", "--pid", str(server_pid), "--above-mb", str(above_mb),
+        "--interval", str(interval), "--cooldown", str(cooldown),
     ]
     p = subprocess.Popen(cmd, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT, creationflags=CREATE_NO_WINDOW)
     TRIM_PID_FILE.write_text(str(p.pid), encoding="ascii")
     return p.pid
+
+
+def post_chat(port: int, messages: list[dict], max_tokens: int, timeout: float = 180.0) -> dict:
+    payload = {
+        "model": "qwen4-loop",
+        "messages": messages,
+        "max_tokens": max_tokens,
+        "temperature": 0.0,
+        "stream": False,
+        "chat_template_kwargs": {"enable_thinking": False},
+    }
+    url = f"http://127.0.0.1:{port}/v1/chat/completions"
+    try:
+        return http_json(url, payload, timeout=timeout)
+    except urllib.error.HTTPError as exc:
+        if exc.code == 400 and "chat_template_kwargs" in exc.read().decode("utf-8", "replace"):
+            payload.pop("chat_template_kwargs", None)
+            return http_json(url, payload, timeout=timeout)
+        raise
+
+
+def run_warmup(port: int) -> bool:
+    """Warm the MoE cache with generic prompts after the server becomes healthy."""
+    total = len(IQ2_LOOP1_VISION_LONG_WARMUP_PROMPTS)
+    for idx, (prompt_id, prompt) in enumerate(IQ2_LOOP1_VISION_LONG_WARMUP_PROMPTS, 1):
+        t0 = time.time()
+        try:
+            data = post_chat(
+                port,
+                [
+                    {"role": "system", "content": IQ2_LOOP1_VISION_LONG_WARMUP_SYSTEM_PROMPT},
+                    {"role": "user", "content": prompt},
+                ],
+                IQ2_LOOP1_VISION_LONG_WARMUP_MAX_TOKENS,
+            )
+        except Exception as exc:  # noqa: BLE001
+            print(f"warmup failed {idx}/{total} ({prompt_id}): {exc}", file=sys.stderr, flush=True)
+            return False
+        timings = data.get("timings") or {}
+        decode = timings.get("predicted_per_second")
+        decode_s = f"{float(decode):.2f}" if isinstance(decode, (int, float)) else "?"
+        print(f"warmup {idx}/{total} {prompt_id}: decode={decode_s} tok/s elapsed={time.time() - t0:.2f}s", flush=True)
+    return True
 
 
 def cmd_start(args) -> int:
@@ -244,6 +350,15 @@ def cmd_start(args) -> int:
         kv_resident = 8192
     else:
         kv_resident = p.kv_resident_vision if use_vision else p.kv_resident_text
+    trim_explicit = args.trim_above_mb is not None
+    trim_above_mb = args.trim_above_mb
+    if trim_above_mb is None:
+        if loop == 1 and vision_long and p.trim_above_mb_vision_long_loop1 > 0:
+            trim_above_mb = p.trim_above_mb_vision_long_loop1
+        else:
+            trim_above_mb = 5000.0
+    warmup_enabled = bool(loop == 1 and vision_long and p.warmup_vision_long_loop1)
+    use_after_load_trim = bool(warmup_enabled and not trim_explicit and trim_above_mb > 0)
     env = {
         **os.environ,
         "LLAMA_QSA_COMPACT_INDEXER": "1",
@@ -271,12 +386,37 @@ def cmd_start(args) -> int:
     err_f = open(ERR_LOG, "w", encoding="utf-8")
     proc = subprocess.Popen(cmd, cwd=ROOT, env=env, stdout=out_f, stderr=err_f, creationflags=CREATE_NO_WINDOW)
     PID_FILE.write_text(str(proc.pid), encoding="ascii")
-    trim_pid = spawn_trim_watchdog(proc.pid, args.trim_above_mb, args.trim_interval)
+    if use_after_load_trim:
+        emergency_mb = max(trim_above_mb, IQ2_LOOP1_VISION_LONG_TRIM_EMERGENCY_ABOVE_MB)
+        trim_pid = spawn_trim_watchdog(
+            proc.pid, emergency_mb, IQ2_LOOP1_VISION_LONG_TRIM_EMERGENCY_INTERVAL,
+            cooldown=IQ2_LOOP1_VISION_LONG_TRIM_EMERGENCY_COOLDOWN,
+        )
+        trim_desc = f"after-load+emergency>{emergency_mb:g}MB"
+    else:
+        trim_pid = spawn_trim_watchdog(proc.pid, trim_above_mb, args.trim_interval)
+        trim_desc = f"{trim_above_mb:g}MB"
     print(f"starting {p.quant} loop={args.loop or p.loop} ctx={args.ctx} cache={cache_mib}MiB "
-          f"kvres={kv_resident} gather={int(kv_resident > 0 and kv_gather)} pid={proc.pid} trim_pid={trim_pid} port={args.port} ...", flush=True)
+          f"kvres={kv_resident} gather={int(kv_resident > 0 and kv_gather)} trim={trim_desc} "
+          f"pid={proc.pid} trim_pid={trim_pid} port={args.port} ...", flush=True)
     deadline = time.time() + args.wait
     while time.time() < deadline:
         if http_health(args.port):
+            if warmup_enabled:
+                if use_after_load_trim:
+                    trim_working_set(proc.pid)
+                    time.sleep(0.3)
+                print(
+                    f"warming up MoE cache ({len(IQ2_LOOP1_VISION_LONG_WARMUP_PROMPTS)} generic prompts, "
+                    f"{IQ2_LOOP1_VISION_LONG_WARMUP_MAX_TOKENS} tokens each) ...",
+                    flush=True,
+                )
+                if not run_warmup(args.port):
+                    if not http_health(args.port):
+                        tail = ERR_LOG.read_text(encoding="utf-8", errors="replace")[-4000:]
+                        print(f"server failed during warmup:\n{tail}", file=sys.stderr)
+                        return 1
+                    print("warning: warmup failed; server is healthy, continuing", file=sys.stderr, flush=True)
             print(f"ready: http://127.0.0.1:{args.port}/v1  (pid {proc.pid})")
             return 0
         if proc.poll() is not None:
@@ -400,6 +540,8 @@ def cmd_trim(args) -> int:
     handle = k32.OpenProcess(0x1F0FFF, False, args.pid)
     if not handle:
         return 1
+    last_trim = 0.0
+    cooldown = float(getattr(args, "cooldown", 0.0) or 0.0)
     try:
         while True:
             try:
@@ -407,7 +549,10 @@ def cmd_trim(args) -> int:
                 if not pr.is_running() or pr.status() == psutil.STATUS_ZOMBIE:
                     break
                 if pr.memory_info().rss / 1e6 > args.above_mb:
-                    psapi.EmptyWorkingSet(handle)
+                    now = time.monotonic()
+                    if cooldown <= 0 or now - last_trim >= cooldown:
+                        if psapi.EmptyWorkingSet(handle):
+                            last_trim = now
             except Exception:
                 break
             time.sleep(max(0.05, args.interval))
@@ -433,9 +578,9 @@ def main() -> int:
     st.add_argument("--ubatch", type=int, default=4096)
     st.add_argument("--loop-cd", default="0")
     st.add_argument("--mmproj", "--vision", action="store_true", dest="mmproj", help="enable image input (vision projector on GPU0)")
-    st.add_argument("--vision-long", action="store_true", help="150k long-context vision: CPU mmproj + long cache + threads8 (IQ2 loop1 uses tuned cache4608/batch8192 + LM_HOST_FAST/HC_PROMPT_FUSE)")
+    st.add_argument("--vision-long", action="store_true", help="long-context vision: GPU1 mmproj + cache4608/ubatch2048 + layer-major + warmup (IQ2 loop1); CPU mmproj for others")
     st.add_argument("--mmproj-path", default="")
-    st.add_argument("--trim-above-mb", type=float, default=5000.0, help="0 disables the RSS watchdog")
+    st.add_argument("--trim-above-mb", type=float, default=None, help="RSS trim threshold MB (default: 7500 for IQ2 loop1 vision-long one-shot after load + emergency 10000, else 5000; 0 disables)")
     st.add_argument("--trim-interval", type=float, default=0.25)
     st.add_argument("--env", action="append", default=[])
     st.add_argument("--extra", action="append", default=[])
@@ -465,6 +610,7 @@ def main() -> int:
     tr.add_argument("--pid", type=int, required=True)
     tr.add_argument("--above-mb", type=float, required=True)
     tr.add_argument("--interval", type=float, default=0.25)
+    tr.add_argument("--cooldown", type=float, default=0.0)
     tr.set_defaults(func=cmd_trim)
 
     args = ap.parse_args()

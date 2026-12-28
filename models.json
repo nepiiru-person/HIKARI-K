@@ -1,0 +1,1225 @@
+{
+  "version": 1,
+  "models": [
+    {
+      "id": "qwen3.5-4b",
+      "name": "Qwen3.5 4B",
+      "hf_url": "https://huggingface.co/unsloth/Qwen3.5-4B-GGUF",
+      "favorite": false,
+      "kind": "standard",
+      "ctx": 262144,
+      "ctx_max": 262144,
+      "selected_quant": "Q4_K_M",
+      "vision_enabled": false,
+      "supports_vision": false,
+      "source": "json",
+      "quantizations": [
+        {
+          "quant": "Q4_K_M",
+          "profile": "qwen35-4b",
+          "hint": "",
+          "gguf": "qwen35-4b/Qwen3.5-4B-Q4_K_M.gguf",
+          "files": [
+            {
+              "repo_file": "Qwen3.5-4B-Q4_K_M.gguf",
+              "dest": "qwen35-4b/Qwen3.5-4B-Q4_K_M.gguf",
+              "size_bytes": 2740937888
+            }
+          ]
+        }
+      ],
+      "runtime": {
+        "ctx_max": 262144,
+        "kv": "q4_0",
+        "batch": 512,
+        "ubatch": 128,
+        "parallel": 1,
+        "load_mode": "none",
+        "checkpoints": 0,
+        "cache_ram": 0,
+        "license": "Apache-2.0",
+        "note": "262k native; 24 GDN + 8 full-attention layers",
+        "quant": "Q4_K_M",
+        "weights_gb": 2.55,
+        "url": "",
+        "kv_layers": 8,
+        "kv_heads": 4,
+        "head_dim": 256,
+        "extra": [],
+        "ngl": "all",
+        "server": null,
+        "env": [],
+        "trim_above_mb": 0.0,
+        "hidden": false,
+        "extra_long": [],
+        "long_ctx_threshold": 0,
+        "mmproj": null,
+        "gguf": "models/qwen35-4b/Qwen3.5-4B-Q4_K_M.gguf"
+      }
+    },
+    {
+      "id": "ornith-1.5-9b",
+      "name": "Ornith-1.5 9B",
+      "hf_url": "https://huggingface.co/ornith-ai/Ornith-1.5-9B-GGUF",
+      "favorite": false,
+      "kind": "standard",
+      "ctx": 163840,
+      "ctx_max": 163840,
+      "selected_quant": "Q4_K_M",
+      "vision_enabled": false,
+      "supports_vision": false,
+      "source": "json",
+      "quantizations": [
+        {
+          "quant": "Q4_K_M",
+          "profile": "ornith-15-9b",
+          "hint": "",
+          "gguf": "ornith-15-9b/Ornith-1.5-9B-Q4_K_M.gguf",
+          "files": [
+            {
+              "repo_file": "Ornith-1.5-9B-Q4_K_M.gguf",
+              "dest": "ornith-15-9b/Ornith-1.5-9B-Q4_K_M.gguf",
+              "size_bytes": 5780090816
+            }
+          ]
+        }
+      ],
+      "runtime": {
+        "ctx_max": 163840,
+        "kv": "q4_0",
+        "batch": 256,
+        "ubatch": 64,
+        "parallel": 1,
+        "load_mode": "none",
+        "checkpoints": 0,
+        "cache_ram": 0,
+        "license": "MIT",
+        "note": "163k practical maximum on 8GB (merged old 131k/163k profiles); measured 30.3 tok/s decode",
+        "quant": "Q4_K_M",
+        "weights_gb": 5.78,
+        "url": "",
+        "kv_layers": 8,
+        "kv_heads": 4,
+        "head_dim": 256,
+        "extra": [],
+        "ngl": "all",
+        "server": null,
+        "env": [],
+        "trim_above_mb": 0.0,
+        "hidden": false,
+        "extra_long": [],
+        "long_ctx_threshold": 0,
+        "mmproj": null,
+        "gguf": "models/ornith-15-9b/Ornith-1.5-9B-Q4_K_M.gguf"
+      }
+    },
+    {
+      "id": "qwen4-35b-a3b",
+      "name": "Qwen4 35B-A3B",
+      "hf_url": "https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF",
+      "favorite": true,
+      "kind": "qwen4",
+      "ctx": 131072,
+      "ctx_max": 163840,
+      "selected_quant": "IQ2_XXS",
+      "vision_enabled": true,
+      "supports_vision": true,
+      "source": "json",
+      "default_quant": "IQ2_XXS",
+      "default_loop": 3,
+      "default_vision": false,
+      "loops": [
+        {
+          "value": 1,
+          "label": "1 · なし",
+          "hint": "loopなし（軽量・高速）"
+        },
+        {
+          "value": 2,
+          "label": "2 · 推奨",
+          "hint": "バランス（IQ1_S 推奨）"
+        },
+        {
+          "value": 3,
+          "label": "3 · 最深",
+          "hint": "深い推論（IQ2_XXS 推奨）"
+        }
+      ],
+      "mmproj": {
+        "repo_file": "mmproj-F16.gguf",
+        "dest": "qwen4-35b-a3b/mmproj/mmproj-F16.gguf",
+        "size_bytes": 899283200,
+        "shared": true
+      },
+      "quantizations": [
+        {
+          "quant": "IQ2_XXS",
+          "profile": "qwen4-35b-a3b-iq2-xxs-loop-vision",
+          "hint": "高品質 · 12GB級",
+          "default_loop": 3
+        },
+        {
+          "quant": "IQ1_S",
+          "profile": "qwen4-35b-a3b-iq1s-loop-vision",
+          "hint": "高速・軽量 · 10GB級",
+          "default_loop": 2
+        }
+      ],
+      "runtime": {}
+    },
+    {
+      "id": "gemma4-12b",
+      "name": "Gemma 4 12B QAT",
+      "hf_url": "https://huggingface.co/google/gemma-4-12B-it-qat-q4_0-gguf",
+      "favorite": false,
+      "kind": "standard",
+      "ctx": 262144,
+      "ctx_max": 262144,
+      "selected_quant": "Q4_0",
+      "vision_enabled": false,
+      "supports_vision": false,
+      "source": "json",
+      "quantizations": [
+        {
+          "quant": "Q4_0",
+          "profile": "gemma4-12b",
+          "hint": "",
+          "gguf": "gemma4-12b/gemma-4-12b-it-qat-q4_0.gguf",
+          "files": [
+            {
+              "repo_file": "gemma-4-12b-it-qat-q4_0.gguf",
+              "dest": "gemma4-12b/gemma-4-12b-it-qat-q4_0.gguf",
+              "size_bytes": 6975879296
+            }
+          ]
+        }
+      ],
+      "runtime": {
+        "ctx_max": 262144,
+        "kv": "q4_0",
+        "batch": 512,
+        "ubatch": 128,
+        "parallel": 1,
+        "load_mode": "none",
+        "checkpoints": 0,
+        "cache_ram": 0,
+        "license": "Apache-2.0",
+        "note": "Gemma 4 12B QAT Q4_0; 262k native, sliding-window + global attention",
+        "quant": "Q4_0",
+        "weights_gb": 6.5,
+        "url": "",
+        "kv_layers": 8,
+        "kv_heads": 8,
+        "head_dim": 256,
+        "extra": [],
+        "ngl": "auto",
+        "server": null,
+        "env": [],
+        "trim_above_mb": 0.0,
+        "hidden": false,
+        "extra_long": [],
+        "long_ctx_threshold": 0,
+        "mmproj": null,
+        "gguf": "models/gemma4-12b/gemma-4-12b-it-qat-q4_0.gguf"
+      }
+    },
+    {
+      "id": "gemma4-26b-a4b",
+      "name": "Gemma 4 26B-A4B QAT",
+      "hf_url": "https://huggingface.co/google/gemma-4-26B-A4B-it-qat-q4_0-gguf",
+      "favorite": false,
+      "kind": "standard",
+      "ctx": 131072,
+      "ctx_max": 131072,
+      "selected_quant": "Q4_0",
+      "vision_enabled": false,
+      "supports_vision": false,
+      "source": "json",
+      "quantizations": [
+        {
+          "quant": "Q4_0",
+          "profile": "gemma4-26b-a4b",
+          "hint": "",
+          "gguf": "gemma4-26b-a4b/gemma-4-26B_q4_0-it.gguf",
+          "files": [
+            {
+              "repo_file": "gemma-4-26B_q4_0-it.gguf",
+              "dest": "gemma4-26b-a4b/gemma-4-26B_q4_0-it.gguf",
+              "size_bytes": 14439363584
+            }
+          ]
+        }
+      ],
+      "runtime": {
+        "ctx_max": 131072,
+        "kv": "q4_0",
+        "batch": 256,
+        "ubatch": 64,
+        "parallel": 1,
+        "load_mode": "none",
+        "checkpoints": 0,
+        "cache_ram": 0,
+        "license": "Apache-2.0",
+        "note": "Gemma 4 26B-A4B QAT Q4_0; 3.8B active, 131k profile",
+        "quant": "Q4_0",
+        "weights_gb": 13.45,
+        "url": "",
+        "kv_layers": 5,
+        "kv_heads": 8,
+        "head_dim": 256,
+        "extra": [],
+        "ngl": "auto",
+        "server": null,
+        "env": [],
+        "trim_above_mb": 0.0,
+        "hidden": false,
+        "extra_long": [],
+        "long_ctx_threshold": 0,
+        "mmproj": null,
+        "gguf": "models/gemma4-26b-a4b/gemma-4-26B_q4_0-it.gguf"
+      }
+    },
+    {
+      "id": "deepseek-r1-8b",
+      "name": "DeepSeek-R1-8B",
+      "hf_url": "https://huggingface.co/unsloth/DeepSeek-R1-0528-Qwen3-8B-GGUF",
+      "favorite": false,
+      "kind": "standard",
+      "ctx": 131072,
+      "ctx_max": 131072,
+      "selected_quant": "Q4_K_M",
+      "vision_enabled": false,
+      "supports_vision": false,
+      "source": "json",
+      "quantizations": [
+        {
+          "quant": "Q4_K_M",
+          "profile": "deepseek-r1-8b",
+          "hint": "",
+          "gguf": "deepseek-r1-0528-qwen3-8b/DeepSeek-R1-0528-Qwen3-8B-Q4_K_M.gguf",
+          "files": [
+            {
+              "repo_file": "DeepSeek-R1-0528-Qwen3-8B-Q4_K_M.gguf",
+              "dest": "deepseek-r1-0528-qwen3-8b/DeepSeek-R1-0528-Qwen3-8B-Q4_K_M.gguf",
+              "size_bytes": 5027785216
+            }
+          ]
+        }
+      ],
+      "runtime": {
+        "ctx_max": 131072,
+        "kv": "q4_0",
+        "batch": 512,
+        "ubatch": 128,
+        "parallel": 1,
+        "load_mode": "none",
+        "checkpoints": 0,
+        "cache_ram": 0,
+        "license": "MIT",
+        "note": "DeepSeek-R1-0528-Qwen3-8B; 8B dense, 128k target",
+        "quant": "Q4_K_M",
+        "weights_gb": 4.68,
+        "url": "",
+        "kv_layers": 36,
+        "kv_heads": 8,
+        "head_dim": 128,
+        "extra": [],
+        "ngl": "auto",
+        "server": null,
+        "env": [],
+        "trim_above_mb": 0.0,
+        "hidden": false,
+        "extra_long": [],
+        "long_ctx_threshold": 0,
+        "mmproj": null,
+        "gguf": "models/deepseek-r1-0528-qwen3-8b/DeepSeek-R1-0528-Qwen3-8B-Q4_K_M.gguf"
+      }
+    },
+    {
+      "id": "qwen38-27b-q3",
+      "name": "Qwen3.8-27B Q3",
+      "hf_url": "https://huggingface.co/unsloth/Qwen3.8-27B-GGUF",
+      "favorite": false,
+      "kind": "standard",
+      "ctx": 131072,
+      "ctx_max": 131072,
+      "selected_quant": "Q3_K_XL",
+      "vision_enabled": false,
+      "supports_vision": false,
+      "source": "json",
+      "quantizations": [
+        {
+          "quant": "Q3_K_XL",
+          "profile": "qwen38-27b-q3",
+          "hint": "",
+          "gguf": "qwen3.8-27b/Qwen3.8-27B-UD-Q3_K_XL.gguf",
+          "files": [
+            {
+              "repo_file": "Qwen3.8-27B-UD-Q3_K_XL.gguf",
+              "dest": "qwen3.8-27b/Qwen3.8-27B-UD-Q3_K_XL.gguf",
+              "size_bytes": 13146393504
+            }
+          ]
+        }
+      ],
+      "runtime": {
+        "ctx_max": 131072,
+        "kv": "q4_0",
+        "batch": 128,
+        "ubatch": 32,
+        "parallel": 1,
+        "load_mode": "mmap",
+        "checkpoints": 0,
+        "cache_ram": 0,
+        "license": "Apache-2.0",
+        "note": "Qwen3.8-27B dense, Q3_K_XL ~13.1GB; 131k",
+        "quant": "Q3_K_XL",
+        "weights_gb": 13.1,
+        "url": "",
+        "kv_layers": 16,
+        "kv_heads": 4,
+        "head_dim": 256,
+        "extra": [],
+        "ngl": "auto",
+        "server": null,
+        "env": [],
+        "trim_above_mb": 0.0,
+        "hidden": false,
+        "extra_long": [],
+        "long_ctx_threshold": 0,
+        "mmproj": null,
+        "gguf": "models/qwen3.8-27b/Qwen3.8-27B-UD-Q3_K_XL.gguf"
+      }
+    },
+    {
+      "id": "bonsai-25-27b-q2",
+      "name": "Bonsai 2.5 27B Q2_0",
+      "hf_url": "https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-GGUF",
+      "favorite": false,
+      "kind": "standard",
+      "ctx": 131072,
+      "ctx_max": 131072,
+      "selected_quant": "Q2_0 (ternary)",
+      "vision_enabled": false,
+      "supports_vision": false,
+      "source": "json",
+      "quantizations": [
+        {
+          "quant": "Q2_0 (ternary)",
+          "profile": "bonsai-25-27b-q2",
+          "hint": "",
+          "gguf": "bonsai-25-27b/Ternary-Bonsai-2.5-27B-Q2_0.gguf",
+          "files": [
+            {
+              "repo_file": "Ternary-Bonsai-2.5-27B-Q2_0.gguf",
+              "dest": "bonsai-25-27b/Ternary-Bonsai-2.5-27B-Q2_0.gguf",
+              "size_bytes": 7673194848
+            }
+          ]
+        }
+      ],
+      "runtime": {
+        "ctx_max": 131072,
+        "kv": "q4_0",
+        "batch": 256,
+        "ubatch": 64,
+        "parallel": 1,
+        "load_mode": "mmap",
+        "checkpoints": 0,
+        "cache_ram": 0,
+        "license": "Apache-2.0",
+        "note": "Ternary Bonsai 2.5 27B Q2_0 (upstream llama.cpp); Q4 KV; 131k test",
+        "quant": "Q2_0 (ternary)",
+        "weights_gb": 7.67,
+        "url": "",
+        "kv_layers": 16,
+        "kv_heads": 4,
+        "head_dim": 256,
+        "extra": [
+          "--min-p",
+          "0"
+        ],
+        "ngl": "auto",
+        "server": null,
+        "env": [],
+        "trim_above_mb": 0.0,
+        "hidden": false,
+        "extra_long": [],
+        "long_ctx_threshold": 0,
+        "mmproj": null,
+        "gguf": "models/bonsai-25-27b/Ternary-Bonsai-2.5-27B-Q2_0.gguf"
+      }
+    },
+    {
+      "id": "bonsai-25-27b-ptq",
+      "name": "Bonsai 2.5 27B PTQ1_0",
+      "hf_url": "https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-GGUF",
+      "favorite": false,
+      "kind": "standard",
+      "ctx": 131072,
+      "ctx_max": 131072,
+      "selected_quant": "PTQ1_0 (ternary)",
+      "vision_enabled": false,
+      "supports_vision": false,
+      "source": "json",
+      "quantizations": [
+        {
+          "quant": "PTQ1_0 (ternary)",
+          "profile": "bonsai-25-27b-ptq",
+          "hint": "",
+          "gguf": "bonsai-25-27b/Ternary-Bonsai-2.5-27B-PTQ1_0.gguf",
+          "files": [
+            {
+              "repo_file": "Ternary-Bonsai-2.5-27B-PTQ1_0.gguf",
+              "dest": "bonsai-25-27b/Ternary-Bonsai-2.5-27B-PTQ1_0.gguf",
+              "size_bytes": 5993834848
+            }
+          ]
+        }
+      ],
+      "runtime": {
+        "ctx_max": 131072,
+        "kv": "q4_0",
+        "batch": 256,
+        "ubatch": 64,
+        "parallel": 1,
+        "load_mode": "mmap",
+        "checkpoints": 0,
+        "cache_ram": 0,
+        "license": "Apache-2.0",
+        "note": "Ternary Bonsai 2.5 27B PTQ1_0 (5.99GB, PrismML fork); Q4 KV; 131k test",
+        "quant": "PTQ1_0 (ternary)",
+        "weights_gb": 5.99,
+        "url": "",
+        "kv_layers": 16,
+        "kv_heads": 4,
+        "head_dim": 256,
+        "extra": [
+          "--min-p",
+          "0"
+        ],
+        "ngl": "auto",
+        "server": null,
+        "env": [],
+        "trim_above_mb": 0.0,
+        "hidden": false,
+        "extra_long": [],
+        "long_ctx_threshold": 0,
+        "mmproj": null,
+        "gguf": "models/bonsai-25-27b/Ternary-Bonsai-2.5-27B-PTQ1_0.gguf"
+      }
+    }
+  ],
+  "extra_profiles": [
+    {
+      "profile": "qwen4-35b-a3b-131k",
+      "runtime": {
+        "ctx_max": 131072,
+        "kv": "q4_0",
+        "batch": 4096,
+        "ubatch": 4096,
+        "parallel": 1,
+        "load_mode": "mmap",
+        "checkpoints": 0,
+        "cache_ram": 0,
+        "license": "Apache-2.0",
+        "note": "benchmark/reference legacy profile (hidden from GUI): Qwen4 IQ1_S + Engram + mmproj; plain engine",
+        "quant": "IQ1_S",
+        "weights_gb": 9.75,
+        "url": "",
+        "kv_layers": 10,
+        "kv_heads": 2,
+        "head_dim": 256,
+        "extra": [
+          "--ple",
+          "${ROOT}/models/qwen4-35b-a3b/engram/Qwen4-35B-A3B-engram-IQ4_NL.gguf",
+          "--cpu-moe",
+          "--lazy-mode",
+          "on",
+          "-ot",
+          "per_layer_token_embd=CPU",
+          "--fit",
+          "off",
+          "--moe-cache-mib",
+          "512"
+        ],
+        "ngl": "all",
+        "server": null,
+        "env": [],
+        "trim_above_mb": 0.0,
+        "hidden": true,
+        "extra_long": [],
+        "long_ctx_threshold": 0,
+        "mmproj": "models/qwen4-35b-a3b/mmproj/mmproj-F16.gguf",
+        "gguf": "models/qwen4-35b-a3b/UD-IQ1_S/Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf"
+      },
+      "repo_id": "unsloth/Qwen4-35B-A3B-GGUF",
+      "files": [
+        {
+          "repo_file": "UD-IQ1_S/Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf",
+          "dest": "qwen4-35b-a3b/UD-IQ1_S/Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf",
+          "size_bytes": 9752076384
+        },
+        {
+          "repo_file": "UD-Q2_K_XL/Qwen4-35B-A3B-UD-Q2_K_XL-00002-of-00002.gguf",
+          "dest": "qwen4-35b-a3b/engram/Qwen4-35B-A3B-engram-IQ4_NL.gguf",
+          "size_bytes": 11520258240,
+          "shared": true
+        },
+        {
+          "repo_file": "mmproj-F16.gguf",
+          "dest": "qwen4-35b-a3b/mmproj/mmproj-F16.gguf",
+          "size_bytes": 899283200,
+          "shared": true
+        }
+      ]
+    },
+    {
+      "profile": "qwen4-35b-a3b-q4-xl",
+      "runtime": {
+        "ctx_max": 131072,
+        "kv": "q4_0",
+        "batch": 4096,
+        "ubatch": 4096,
+        "parallel": 1,
+        "load_mode": "mmap",
+        "checkpoints": 0,
+        "cache_ram": 0,
+        "license": "Apache-2.0",
+        "note": "Qwen4-35B-A3B UD-Q4_K_XL: weights 24.72GB + shared Engram 11.52GB on SSD; vision mmproj 0.90GB; experts CPU, 512MiB GPU MoE cache",
+        "quant": "Q4_K_XL",
+        "weights_gb": 24.72,
+        "url": "",
+        "kv_layers": 10,
+        "kv_heads": 2,
+        "head_dim": 256,
+        "extra": [
+          "--ple",
+          "${ROOT}/models/qwen4-35b-a3b/engram/Qwen4-35B-A3B-engram-IQ4_NL.gguf",
+          "--cpu-moe",
+          "--lazy-mode",
+          "on",
+          "-ot",
+          "per_layer_token_embd=CPU",
+          "--fit",
+          "off",
+          "--moe-cache-mib",
+          "512"
+        ],
+        "ngl": "all",
+        "server": null,
+        "env": [],
+        "trim_above_mb": 0.0,
+        "hidden": false,
+        "extra_long": [],
+        "long_ctx_threshold": 0,
+        "mmproj": "models/qwen4-35b-a3b/mmproj/mmproj-F16.gguf",
+        "gguf": "models/qwen4-35b-a3b/UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf"
+      },
+      "repo_id": "unsloth/Qwen4-35B-A3B-GGUF",
+      "files": [
+        {
+          "repo_file": "UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf",
+          "dest": "qwen4-35b-a3b/UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf",
+          "size_bytes": 24719106144
+        },
+        {
+          "repo_file": "UD-Q2_K_XL/Qwen4-35B-A3B-UD-Q2_K_XL-00002-of-00002.gguf",
+          "dest": "qwen4-35b-a3b/engram/Qwen4-35B-A3B-engram-IQ4_NL.gguf",
+          "size_bytes": 11520258240,
+          "shared": true
+        },
+        {
+          "repo_file": "mmproj-F16.gguf",
+          "dest": "qwen4-35b-a3b/mmproj/mmproj-F16.gguf",
+          "size_bytes": 899283200,
+          "shared": true
+        }
+      ]
+    },
+    {
+      "profile": "qwen4-35b-a3b-q2-xl",
+      "runtime": {
+        "ctx_max": 131072,
+        "kv": "q4_0",
+        "batch": 4096,
+        "ubatch": 4096,
+        "parallel": 1,
+        "load_mode": "mmap",
+        "checkpoints": 0,
+        "cache_ram": 0,
+        "license": "Apache-2.0",
+        "note": "Qwen4-35B-A3B UD-Q2_K_XL: weights 16.16GB + shared Engram 11.52GB on SSD; vision mmproj; 100k decode 15.62 tok/s (text); image input対応",
+        "quant": "Q2_K_XL",
+        "weights_gb": 16.16,
+        "url": "",
+        "kv_layers": 10,
+        "kv_heads": 2,
+        "head_dim": 256,
+        "extra": [
+          "--ple",
+          "${ROOT}/models/qwen4-35b-a3b/engram/Qwen4-35B-A3B-engram-IQ4_NL.gguf",
+          "--cpu-moe",
+          "--lazy-mode",
+          "on",
+          "-ot",
+          "per_layer_token_embd=CPU",
+          "--fit",
+          "off",
+          "--moe-cache-mib",
+          "2048"
+        ],
+        "ngl": "all",
+        "server": null,
+        "env": [],
+        "trim_above_mb": 0.0,
+        "hidden": false,
+        "extra_long": [],
+        "long_ctx_threshold": 0,
+        "mmproj": "models/qwen4-35b-a3b/mmproj/mmproj-F16.gguf",
+        "gguf": "models/qwen4-35b-a3b/UD-Q2_K_XL/Qwen4-35B-A3B-UD-Q2_K_XL-00001-of-00002.gguf"
+      },
+      "repo_id": "unsloth/Qwen4-35B-A3B-GGUF",
+      "files": [
+        {
+          "repo_file": "UD-Q2_K_XL/Qwen4-35B-A3B-UD-Q2_K_XL-00001-of-00002.gguf",
+          "dest": "qwen4-35b-a3b/UD-Q2_K_XL/Qwen4-35B-A3B-UD-Q2_K_XL-00001-of-00002.gguf",
+          "size_bytes": 16161538144
+        },
+        {
+          "repo_file": "UD-Q2_K_XL/Qwen4-35B-A3B-UD-Q2_K_XL-00002-of-00002.gguf",
+          "dest": "qwen4-35b-a3b/engram/Qwen4-35B-A3B-engram-IQ4_NL.gguf",
+          "size_bytes": 11520258240,
+          "shared": true
+        },
+        {
+          "repo_file": "mmproj-F16.gguf",
+          "dest": "qwen4-35b-a3b/mmproj/mmproj-F16.gguf",
+          "size_bytes": 899283200,
+          "shared": true
+        }
+      ]
+    },
+    {
+      "profile": "qwen4-35b-a3b-iq2-xxs",
+      "runtime": {
+        "ctx_max": 131072,
+        "kv": "q4_0",
+        "batch": 4096,
+        "ubatch": 4096,
+        "parallel": 1,
+        "load_mode": "mmap",
+        "checkpoints": 0,
+        "cache_ram": 0,
+        "license": "Apache-2.0",
+        "note": "benchmark/reference legacy profile (hidden from GUI): Qwen4 IQ2_XXS + Engram + mmproj; plain engine",
+        "quant": "IQ2_XXS",
+        "weights_gb": 11.88,
+        "url": "",
+        "kv_layers": 10,
+        "kv_heads": 2,
+        "head_dim": 256,
+        "extra": [
+          "--ple",
+          "${ROOT}/models/qwen4-35b-a3b/engram/Qwen4-35B-A3B-engram-IQ4_NL.gguf",
+          "--cpu-moe",
+          "--lazy-mode",
+          "on",
+          "-ot",
+          "per_layer_token_embd=CPU",
+          "--fit",
+          "off",
+          "--moe-cache-mib",
+          "2048"
+        ],
+        "ngl": "all",
+        "server": null,
+        "env": [],
+        "trim_above_mb": 0.0,
+        "hidden": true,
+        "extra_long": [],
+        "long_ctx_threshold": 0,
+        "mmproj": "models/qwen4-35b-a3b/mmproj/mmproj-F16.gguf",
+        "gguf": "models/qwen4-35b-a3b/UD-IQ2_XXS/Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf"
+      },
+      "repo_id": "unsloth/Qwen4-35B-A3B-GGUF",
+      "files": [
+        {
+          "repo_file": "UD-IQ2_XXS/Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf",
+          "dest": "qwen4-35b-a3b/UD-IQ2_XXS/Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf",
+          "size_bytes": 11876524128
+        },
+        {
+          "repo_file": "UD-Q2_K_XL/Qwen4-35B-A3B-UD-Q2_K_XL-00002-of-00002.gguf",
+          "dest": "qwen4-35b-a3b/engram/Qwen4-35B-A3B-engram-IQ4_NL.gguf",
+          "size_bytes": 11520258240,
+          "shared": true
+        },
+        {
+          "repo_file": "mmproj-F16.gguf",
+          "dest": "qwen4-35b-a3b/mmproj/mmproj-F16.gguf",
+          "size_bytes": 899283200,
+          "shared": true
+        }
+      ]
+    },
+    {
+      "profile": "qwen4-35b-a3b-iq2-xxs-loop",
+      "runtime": {
+        "ctx_max": 163840,
+        "kv": "q4_0",
+        "batch": 4096,
+        "ubatch": 4096,
+        "parallel": 1,
+        "load_mode": "auto",
+        "checkpoints": 0,
+        "cache_ram": 0,
+        "license": "Apache-2.0",
+        "note": "Looped-Qwen4 v2.2 (loop 3) on UD-IQ2_XXS, text-only native engine; tuned 150k: prefill 437.62 / decode 23.84 tok/s, RSS peak 4.86GB, VRAM 7,919MiB (cache3584+kvres8192+kv-gather)",
+        "quant": "IQ2_XXS + loop3",
+        "weights_gb": 11.88,
+        "url": "",
+        "kv_layers": 10,
+        "kv_heads": 2,
+        "head_dim": 256,
+        "extra": [
+          "--ple",
+          "${ROOT}/models/qwen4-35b-a3b/engram/Qwen4-35B-A3B-engram-IQ4_NL.gguf",
+          "--cpu-moe",
+          "--lazy-mode",
+          "on",
+          "-ot",
+          "per_layer_token_embd=CPU",
+          "--fit",
+          "off",
+          "--moe-cache-mib",
+          "3584",
+          "--kv-resident",
+          "8192",
+          "--loop-file",
+          "${ROOT}/vendor/looped-qwen4/looped-qwen4-loop.gguf",
+          "--loop",
+          "3",
+          "--loop-cd",
+          "0"
+        ],
+        "ngl": "all",
+        "server": "vendor/llama-qwen4-loop/llama-server.exe",
+        "env": [
+          "LLAMA_QSA_COMPACT_INDEXER=1",
+          "GGML_CUDA_KV_RESIDENT_GATHER=1"
+        ],
+        "trim_above_mb": 5000.0,
+        "hidden": false,
+        "extra_long": [],
+        "long_ctx_threshold": 0,
+        "mmproj": null,
+        "gguf": "models/qwen4-35b-a3b/UD-IQ2_XXS/Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf"
+      },
+      "repo_id": "unsloth/Qwen4-35B-A3B-GGUF",
+      "files": [
+        {
+          "repo_file": "UD-IQ2_XXS/Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf",
+          "dest": "qwen4-35b-a3b/UD-IQ2_XXS/Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf",
+          "size_bytes": 11876524128
+        },
+        {
+          "repo_file": "UD-Q2_K_XL/Qwen4-35B-A3B-UD-Q2_K_XL-00002-of-00002.gguf",
+          "dest": "qwen4-35b-a3b/engram/Qwen4-35B-A3B-engram-IQ4_NL.gguf",
+          "size_bytes": 11520258240,
+          "shared": true
+        }
+      ]
+    },
+    {
+      "profile": "qwen4-35b-a3b-iq1s-loop",
+      "runtime": {
+        "ctx_max": 163840,
+        "kv": "q4_0",
+        "batch": 4096,
+        "ubatch": 4096,
+        "parallel": 1,
+        "load_mode": "auto",
+        "checkpoints": 0,
+        "cache_ram": 0,
+        "license": "Apache-2.0",
+        "note": "Looped-Qwen4 v2.2 (loop 2 = recommended) on UD-IQ1_S, text-only native engine; tuned 150k: prefill 725.32 / decode 33.33 tok/s, RSS peak 4.95GB, VRAM 7,269MiB (cache3584+kvres8192+kv-gather)",
+        "quant": "IQ1_S + loop2",
+        "weights_gb": 9.75,
+        "url": "",
+        "kv_layers": 10,
+        "kv_heads": 2,
+        "head_dim": 256,
+        "extra": [
+          "--ple",
+          "${ROOT}/models/qwen4-35b-a3b/engram/Qwen4-35B-A3B-engram-IQ4_NL.gguf",
+          "--cpu-moe",
+          "--lazy-mode",
+          "on",
+          "-ot",
+          "per_layer_token_embd=CPU",
+          "--fit",
+          "off",
+          "--moe-cache-mib",
+          "3584",
+          "--kv-resident",
+          "8192",
+          "--loop-file",
+          "${ROOT}/vendor/looped-qwen4/looped-qwen4-loop.gguf",
+          "--loop",
+          "2",
+          "--loop-cd",
+          "0"
+        ],
+        "ngl": "all",
+        "server": "vendor/llama-qwen4-loop/llama-server.exe",
+        "env": [
+          "LLAMA_QSA_COMPACT_INDEXER=1",
+          "GGML_CUDA_KV_RESIDENT_GATHER=1"
+        ],
+        "trim_above_mb": 5000.0,
+        "hidden": false,
+        "extra_long": [],
+        "long_ctx_threshold": 0,
+        "mmproj": null,
+        "gguf": "models/qwen4-35b-a3b/UD-IQ1_S/Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf"
+      },
+      "repo_id": "unsloth/Qwen4-35B-A3B-GGUF",
+      "files": [
+        {
+          "repo_file": "UD-IQ1_S/Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf",
+          "dest": "qwen4-35b-a3b/UD-IQ1_S/Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf",
+          "size_bytes": 9752076384
+        },
+        {
+          "repo_file": "UD-Q2_K_XL/Qwen4-35B-A3B-UD-Q2_K_XL-00002-of-00002.gguf",
+          "dest": "qwen4-35b-a3b/engram/Qwen4-35B-A3B-engram-IQ4_NL.gguf",
+          "size_bytes": 11520258240,
+          "shared": true
+        }
+      ]
+    },
+    {
+      "profile": "qwen4-35b-a3b-iq2-xxs-loop-vision",
+      "runtime": {
+        "ctx_max": 163840,
+        "kv": "q4_0",
+        "batch": 4096,
+        "ubatch": 4096,
+        "parallel": 1,
+        "load_mode": "auto",
+        "checkpoints": 0,
+        "cache_ram": 0,
+        "license": "Apache-2.0",
+        "note": "Looped-Qwen4 loop3 UD-IQ2_XXS + mmproj-F16（画像入力対応・ctxで自動切替）。ctx<65536: GPU0 mmproj + cache1792 + GATHER=1（docs/gui.png短入力20.0秒・VRAM7,233MiB）。ctx>=65536: CPU mmproj + cache3584 + GATHER=1 + threads8（150k+画像 decode15.49 tok/s・397秒・VRAM7,917MiB）",
+        "quant": "IQ2_XXS + loop3 + Vision",
+        "weights_gb": 11.88,
+        "url": "",
+        "kv_layers": 10,
+        "kv_heads": 2,
+        "head_dim": 256,
+        "extra": [
+          "--ple",
+          "${ROOT}/models/qwen4-35b-a3b/engram/Qwen4-35B-A3B-engram-IQ4_NL.gguf",
+          "--cpu-moe",
+          "--lazy-mode",
+          "on",
+          "-ot",
+          "per_layer_token_embd=CPU",
+          "--fit",
+          "off",
+          "--moe-cache-mib",
+          "1792",
+          "--kv-resident",
+          "8192",
+          "--loop-file",
+          "${ROOT}/vendor/looped-qwen4/looped-qwen4-loop.gguf",
+          "--loop",
+          "3",
+          "--loop-cd",
+          "0"
+        ],
+        "ngl": "all",
+        "server": "vendor/llama-qwen4-loop/llama-server.exe",
+        "env": [
+          "LLAMA_QSA_COMPACT_INDEXER=1",
+          "GGML_CUDA_KV_RESIDENT_GATHER=1"
+        ],
+        "trim_above_mb": 5000.0,
+        "hidden": false,
+        "extra_long": [
+          "--ple",
+          "${ROOT}/models/qwen4-35b-a3b/engram/Qwen4-35B-A3B-engram-IQ4_NL.gguf",
+          "--cpu-moe",
+          "--lazy-mode",
+          "on",
+          "-ot",
+          "per_layer_token_embd=CPU",
+          "--fit",
+          "off",
+          "--no-mmproj-offload",
+          "--moe-cache-mib",
+          "3584",
+          "--kv-resident",
+          "8192",
+          "--threads",
+          "8",
+          "--mtmd-batch-max-tokens",
+          "4096",
+          "--loop-file",
+          "${ROOT}/vendor/looped-qwen4/looped-qwen4-loop.gguf",
+          "--loop",
+          "3",
+          "--loop-cd",
+          "0"
+        ],
+        "long_ctx_threshold": 65536,
+        "mmproj": "models/qwen4-35b-a3b/mmproj/mmproj-F16.gguf",
+        "gguf": "models/qwen4-35b-a3b/UD-IQ2_XXS/Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf"
+      },
+      "repo_id": "unsloth/Qwen4-35B-A3B-GGUF",
+      "files": [
+        {
+          "repo_file": "UD-IQ2_XXS/Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf",
+          "dest": "qwen4-35b-a3b/UD-IQ2_XXS/Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf",
+          "size_bytes": 11876524128
+        },
+        {
+          "repo_file": "UD-Q2_K_XL/Qwen4-35B-A3B-UD-Q2_K_XL-00002-of-00002.gguf",
+          "dest": "qwen4-35b-a3b/engram/Qwen4-35B-A3B-engram-IQ4_NL.gguf",
+          "size_bytes": 11520258240,
+          "shared": true
+        },
+        {
+          "repo_file": "mmproj-F16.gguf",
+          "dest": "qwen4-35b-a3b/mmproj/mmproj-F16.gguf",
+          "size_bytes": 899283200,
+          "shared": true
+        }
+      ]
+    },
+    {
+      "profile": "qwen4-35b-a3b-iq1s-loop-vision",
+      "runtime": {
+        "ctx_max": 163840,
+        "kv": "q4_0",
+        "batch": 4096,
+        "ubatch": 4096,
+        "parallel": 1,
+        "load_mode": "auto",
+        "checkpoints": 0,
+        "cache_ram": 0,
+        "license": "Apache-2.0",
+        "note": "Looped-Qwen4 loop2 UD-IQ1_S + mmproj-F16（画像入力対応・ctxで自動切替）。ctx<65536: GPU0 mmproj + cache1792 + GATHER=1。ctx>=65536: CPU mmproj + cache4096 + GATHER=1 + threads8（150k+画像 prefill712.97/decode31.32 tok/s・217.93秒・VRAM7,785MiB）",
+        "quant": "IQ1_S + loop2 + Vision",
+        "weights_gb": 9.75,
+        "url": "",
+        "kv_layers": 10,
+        "kv_heads": 2,
+        "head_dim": 256,
+        "extra": [
+          "--ple",
+          "${ROOT}/models/qwen4-35b-a3b/engram/Qwen4-35B-A3B-engram-IQ4_NL.gguf",
+          "--cpu-moe",
+          "--lazy-mode",
+          "on",
+          "-ot",
+          "per_layer_token_embd=CPU",
+          "--fit",
+          "off",
+          "--moe-cache-mib",
+          "1792",
+          "--kv-resident",
+          "8192",
+          "--loop-file",
+          "${ROOT}/vendor/looped-qwen4/looped-qwen4-loop.gguf",
+          "--loop",
+          "2",
+          "--loop-cd",
+          "0"
+        ],
+        "ngl": "all",
+        "server": "vendor/llama-qwen4-loop/llama-server.exe",
+        "env": [
+          "LLAMA_QSA_COMPACT_INDEXER=1",
+          "GGML_CUDA_KV_RESIDENT_GATHER=1"
+        ],
+        "trim_above_mb": 5000.0,
+        "hidden": false,
+        "extra_long": [
+          "--ple",
+          "${ROOT}/models/qwen4-35b-a3b/engram/Qwen4-35B-A3B-engram-IQ4_NL.gguf",
+          "--cpu-moe",
+          "--lazy-mode",
+          "on",
+          "-ot",
+          "per_layer_token_embd=CPU",
+          "--fit",
+          "off",
+          "--no-mmproj-offload",
+          "--moe-cache-mib",
+          "4096",
+          "--kv-resident",
+          "8192",
+          "--threads",
+          "8",
+          "--mtmd-batch-max-tokens",
+          "4096",
+          "--loop-file",
+          "${ROOT}/vendor/looped-qwen4/looped-qwen4-loop.gguf",
+          "--loop",
+          "2",
+          "--loop-cd",
+          "0"
+        ],
+        "long_ctx_threshold": 65536,
+        "mmproj": "models/qwen4-35b-a3b/mmproj/mmproj-F16.gguf",
+        "gguf": "models/qwen4-35b-a3b/UD-IQ1_S/Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf"
+      },
+      "repo_id": "unsloth/Qwen4-35B-A3B-GGUF",
+      "files": [
+        {
+          "repo_file": "UD-IQ1_S/Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf",
+          "dest": "qwen4-35b-a3b/UD-IQ1_S/Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf",
+          "size_bytes": 9752076384
+        },
+        {
+          "repo_file": "UD-Q2_K_XL/Qwen4-35B-A3B-UD-Q2_K_XL-00002-of-00002.gguf",
+          "dest": "qwen4-35b-a3b/engram/Qwen4-35B-A3B-engram-IQ4_NL.gguf",
+          "size_bytes": 11520258240,
+          "shared": true
+        },
+        {
+          "repo_file": "mmproj-F16.gguf",
+          "dest": "qwen4-35b-a3b/mmproj/mmproj-F16.gguf",
+          "size_bytes": 899283200,
+          "shared": true
+        }
+      ]
+    },
+    {
+      "profile": "qwen4-35b-a3b-q4",
+      "runtime": {
+        "ctx_max": 131072,
+        "kv": "q4_0",
+        "batch": 128,
+        "ubatch": 32,
+        "parallel": 1,
+        "load_mode": "mmap",
+        "checkpoints": 0,
+        "cache_ram": 0,
+        "license": "Apache-2.0",
+        "note": "35B-A3B MoE; Q4_K_M ~35.5GB, needs ~38GB resident",
+        "quant": "Q4_K_M",
+        "weights_gb": 35.5,
+        "url": "https://huggingface.co/bartowski/Qwen4-35B-A3B-GGUF",
+        "kv_layers": 10,
+        "kv_heads": 2,
+        "head_dim": 256,
+        "extra": [],
+        "ngl": "all",
+        "server": null,
+        "env": [],
+        "trim_above_mb": 0.0,
+        "hidden": false,
+        "extra_long": [],
+        "long_ctx_threshold": 0,
+        "mmproj": null,
+        "gguf": "models/qwen4-35b-a3b/Qwen4-35B-A3B-Q4_K_M.gguf"
+      },
+      "repo_id": "bartowski/Qwen4-35B-A3B-GGUF",
+      "files": [
+        {
+          "repo_file": "Qwen4-35B-A3B-Q4_K_M.gguf",
+          "dest": "qwen4-35b-a3b/Qwen4-35B-A3B-Q4_K_M.gguf",
+          "size_bytes": 37308182816
+        }
+      ]
+    },
+    {
+      "profile": "qwen4-35b-a3b-q3",
+      "runtime": {
+        "ctx_max": 131072,
+        "kv": "q4_0",
+        "batch": 128,
+        "ubatch": 32,
+        "parallel": 1,
+        "load_mode": "mmap",
+        "checkpoints": 0,
+        "cache_ram": 0,
+        "license": "Apache-2.0",
+        "note": "35B-A3B MoE; Q3_K_M ~28.5GB, needs ~31GB resident",
+        "quant": "Q3_K_M",
+        "weights_gb": 28.5,
+        "url": "https://huggingface.co/bartowski/Qwen4-35B-A3B-GGUF",
+        "kv_layers": 10,
+        "kv_heads": 2,
+        "head_dim": 256,
+        "extra": [],
+        "ngl": "all",
+        "server": null,
+        "env": [],
+        "trim_above_mb": 0.0,
+        "hidden": false,
+        "extra_long": [],
+        "long_ctx_threshold": 0,
+        "mmproj": null,
+        "gguf": "models/qwen4-35b-a3b/Qwen4-35B-A3B-Q3_K_M.gguf"
+      },
+      "repo_id": "bartowski/Qwen4-35B-A3B-GGUF",
+      "files": [
+        {
+          "repo_file": "Qwen4-35B-A3B-Q3_K_M.gguf",
+          "dest": "qwen4-35b-a3b/Qwen4-35B-A3B-Q3_K_M.gguf",
+          "size_bytes": 29715747104
+        }
+      ]
+    }
+  ],
+  "loop_profiles": {
+    "iq2": {
+      "name": "iq2",
+      "quant": "UD-IQ2_XXS",
+      "model": "models/qwen4-35b-a3b/UD-IQ2_XXS/Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf",
+      "cache_mib_text": 3584,
+      "cache_mib_vision": 1792,
+      "kv_resident_text": 8192,
+      "kv_resident_vision": 8192,
+      "kv_gather_text": true,
+      "kv_gather_vision": true,
+      "cache_mib_vision_long": 3584,
+      "cache_mib_vision_long_loop1": 4608,
+      "batch_vision_long_loop1": 4096,
+      "ubatch_vision_long_loop1": 2048,
+      "mmproj_gpu1_vision_long_loop1": true,
+      "trim_above_mb_vision_long_loop1": 7500,
+      "warmup_vision_long_loop1": true,
+      "env_vision_long_loop1": [
+        "CUDA_VISIBLE_DEVICES=0,1",
+        "LLAMA_LM_HOST_FAST=1",
+        "GGML_CUDA_HC_PROMPT_FUSE=1",
+        "LLAMA_MOE_LAYER_MAJOR_SERVER=1",
+        "LLAMA_MOE_LAYER_MAJOR=1"
+      ],
+      "loop": 3,
+      "ctx": 163840
+    },
+    "iq1": {
+      "name": "iq1",
+      "quant": "UD-IQ1_S",
+      "model": "models/qwen4-35b-a3b/UD-IQ1_S/Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf",
+      "cache_mib_text": 3584,
+      "cache_mib_vision": 1792,
+      "kv_resident_text": 8192,
+      "kv_resident_vision": 8192,
+      "kv_gather_text": true,
+      "kv_gather_vision": true,
+      "cache_mib_vision_long": 4096,
+      "cache_mib_vision_long_loop1": 0,
+      "batch_vision_long_loop1": 0,
+      "env_vision_long_loop1": [],
+      "loop": 2,
+      "ctx": 163840
+    }
+  }
+}

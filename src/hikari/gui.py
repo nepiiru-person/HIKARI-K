@@ -13,6 +13,7 @@ import subprocess
 import threading
 import time
 import uuid
+from copy import deepcopy
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlparse
@@ -24,9 +25,12 @@ try:
 except Exception:  # noqa: BLE001
     psutil = None
 
+from . import launch as launch_mod
 from . import model_registry as model_registry
 from . import model_store as model_store_mod
 from . import profiles as profiles_mod
+from . import tuning as tuning_mod
+from . import tuner as tuner_mod
 from .agent import HikariAgent
 from .client import LlamaClient
 from .config import GUI_PORT, LLAMA_PORT, LOGS_DIR, OPENAI_PORT, RESULTS_DIR, ROOT
@@ -40,20 +44,7 @@ from .model_store import (
     start_download,
 )
 from .profiles import PROFILES, QWEN4_LOOP_GGUF, QWEN4_LOOP_SERVER, QWEN4_MMPROJ, get_profile
-from .qwen4_tuning import (
-    IQ2_LOOP1_VISION_LONG_BATCH,
-    IQ2_LOOP1_VISION_LONG_CACHE_MIB,
-    IQ2_LOOP1_VISION_LONG_ENV,
-    IQ2_LOOP1_VISION_LONG_MMPROJ_DEVICE,
-    IQ2_LOOP1_VISION_LONG_THREADS,
-    IQ2_LOOP1_VISION_LONG_TRIM_ABOVE_MB,
-    IQ2_LOOP1_VISION_LONG_TRIM_EMERGENCY_ABOVE_MB,
-    IQ2_LOOP1_VISION_LONG_TRIM_EMERGENCY_COOLDOWN,
-    IQ2_LOOP1_VISION_LONG_TRIM_EMERGENCY_INTERVAL,
-    IQ2_LOOP1_VISION_LONG_UBATCH,
-    IQ2_LOOP1_VISION_LONG_WARMUP_MAX_TOKENS,
-    IQ2_LOOP1_VISION_LONG_WARMUP_PROMPTS,
-)
+from .qwen4_tuning import WARMUP_MAX_TOKENS
 from .sandbox import Workspace
 
 
@@ -149,154 +140,52 @@ def resolve_storage_profile(profile_name: str, quant: str | None = None) -> str:
     return name
 
 
+def _qwen4_paths() -> dict:
+    return {
+        "server": QWEN4_LOOP_SERVER,
+        "mmproj": QWEN4_MMPROJ,
+        "loop_gguf": QWEN4_LOOP_GGUF,
+        "engram": QWEN4_ENGRAM,
+    }
+
+
 def resolve_qwen4_config(quant: str | None, ctx, vision, loop) -> dict:
     variant = qwen4_variant(quant)
     base = get_profile(variant["profile"])
-    try:
-        ctx_i = int(ctx or base.ctx)
-    except (TypeError, ValueError):
-        raise ValueError("context must be an integer") from None
-    if not (4096 <= ctx_i <= base.ctx):
-        raise ValueError(f"context must be 4096..{base.ctx}")
-    if isinstance(vision, str):
-        vision_b = vision.strip().lower() in ("1", "true", "yes", "on")
-    else:
-        vision_b = bool(vision)
     raw_loop = variant["default_loop"] if loop in (None, "", 0) else loop
     try:
         loop_i = int(raw_loop)
     except (TypeError, ValueError):
         raise ValueError("loop must be 1, 2, or 3") from None
-    if loop_i not in (1, 2, 3):
-        raise ValueError("loop must be 1, 2, or 3 (loop4 requires a loop file with 4-pass tensors)")
-    long_vision = vision_b and ctx_i >= 65536
-    batch = 4096
-    ubatch = 4096
-    threads = 4
-    gpu1_mmproj = False
-    trim_above_mb = 5000.0
-    trim_after_load = False
-    warmup = False
-    if not vision_b:
-        cache_mib = 3584
-        mode = "text"
-    elif not long_vision:
-        cache_mib = 1792
-        mode = "vision_short"
-    else:
-        mode = "vision_long"
-        threads = 8
-        if variant["quant"] == "IQ1_S":
-            cache_mib = 3584 if loop_i == 3 else 4096
-        elif loop_i == 1:
-            cache_mib = IQ2_LOOP1_VISION_LONG_CACHE_MIB
-            batch = IQ2_LOOP1_VISION_LONG_BATCH
-            ubatch = IQ2_LOOP1_VISION_LONG_UBATCH
-            threads = IQ2_LOOP1_VISION_LONG_THREADS
-            gpu1_mmproj = True
-            trim_above_mb = IQ2_LOOP1_VISION_LONG_TRIM_ABOVE_MB
-            trim_after_load = True
-            warmup = True
-        else:
-            cache_mib = 3584
-    return {
-        "quant": variant["quant"],
-        "variant": variant,
-        "base": base,
-        "profile": variant["profile"],
-        "ctx": ctx_i,
-        "vision": vision_b,
-        "loop": loop_i,
-        "long_vision": long_vision,
-        "mode": mode,
-        "cache_mib": cache_mib,
-        "batch": batch,
-        "ubatch": ubatch,
-        "threads": threads,
-        "gpu1_mmproj": gpu1_mmproj,
-        "mmproj_device": IQ2_LOOP1_VISION_LONG_MMPROJ_DEVICE if gpu1_mmproj else "",
-        "trim_above_mb": trim_above_mb,
-        "trim_after_load": trim_after_load,
-        "warmup": warmup,
-    }
+    return launch_mod.resolve_qwen4_config(
+        variant["quant"], base, ctx, vision, loop_i,
+        model_id=QWEN4_FAMILY_NAME or "qwen4-35b-a3b",
+        profile_name=variant["profile"],
+        variant=variant,
+        paths=_qwen4_paths(),
+    )
 
 
 def qwen4_server_env(cfg: dict) -> dict[str, str]:
-    env = {
-        "LLAMA_QSA_COMPACT_INDEXER": "1",
-        "GGML_CUDA_KV_RESIDENT_GATHER": "1",
-    }
-    if cfg.get("gpu1_mmproj"):
-        env.update(IQ2_LOOP1_VISION_LONG_ENV)
-    return env
+    return launch_mod.qwen4_server_env(cfg)
 
 
 def qwen4_warmup_specs(cfg: dict) -> list[tuple[str, str]]:
-    """Return generic warmup prompts for the tuned IQ2 loop1 long-vision mode."""
-    if not cfg.get("warmup"):
-        return []
-    return list(IQ2_LOOP1_VISION_LONG_WARMUP_PROMPTS)
+    """Return generic warmup prompts when warmup is enabled for this profile."""
+    return launch_mod.qwen4_warmup_specs(cfg)
 
 
 def qwen4_server_args(port: int, cfg: dict) -> list[str]:
-    base = cfg["base"]
-    ctx = cfg["ctx"]
-    loop = cfg["loop"]
-    vision = cfg["vision"]
-    long_vision = cfg["long_vision"]
-    gpu1_mmproj = bool(cfg.get("gpu1_mmproj"))
-    device = f"CUDA0,{IQ2_LOOP1_VISION_LONG_MMPROJ_DEVICE}" if gpu1_mmproj else "CUDA0"
-    args = [
-        str(QWEN4_LOOP_SERVER), "-m", str(base.gguf),
-        "--host", "127.0.0.1", "--port", str(port),
-        "--ctx-size", str(ctx), "-ngl", "all", "--device", device,
-    ]
-    if gpu1_mmproj:
-        args += ["--split-mode", "none", "--main-gpu", "0"]
-    args += [
-        "--load-mode", "auto",
-        "--flash-attn", "on", "--cache-type-k", base.kv, "--cache-type-v", base.kv,
-        "--batch-size", str(cfg["batch"]), "--ubatch-size", str(cfg.get("ubatch", 4096)),
-        "--threads", str(cfg["threads"]), "--parallel", "1",
-        "--ctx-checkpoints", "0", "--cache-ram", "0",
-        "--jinja", "--metrics", "--no-webui",
-        "--ple", str(QWEN4_ENGRAM),
-        "--cpu-moe", "--lazy-mode", "on", "-ot", "per_layer_token_embd=CPU",
-        "--fit", "off", "--moe-cache-mib", str(cfg["cache_mib"]),
-        "--kv-resident", "8192",
-    ]
-    if vision:
-        if long_vision:
-            if gpu1_mmproj:
-                args += [
-                    "--mmproj-offload",
-                    "--mmproj-device", IQ2_LOOP1_VISION_LONG_MMPROJ_DEVICE,
-                ]
-            else:
-                args += ["--no-mmproj-offload"]
-            args += ["--mtmd-batch-max-tokens", "4096"]
-        args += ["--mmproj", str(QWEN4_MMPROJ)]
-    if loop > 1:
-        args += ["--loop-file", str(QWEN4_LOOP_GGUF), "--loop", str(loop), "--loop-cd", "0"]
-    else:
-        args += ["--loop", "1"]
-    return args
+    return launch_mod.qwen4_server_args(
+        port, cfg,
+        server=QWEN4_LOOP_SERVER,
+        mmproj=QWEN4_MMPROJ,
+        loop_gguf=QWEN4_LOOP_GGUF,
+        engram=QWEN4_ENGRAM,
+    )
 
 
-def _default_llama_server() -> Path:
-    env = os.environ.get("HIKARI_LLAMA_SERVER", "").strip()
-    candidates = [Path(env)] if env else []
-    candidates += [
-        ROOT / "vendor" / "llama-b13435" / "llama-server.exe",
-        ROOT / "vendor" / "llama" / "llama-server.exe",
-    ]
-    for candidate in candidates:
-        if candidate.exists():
-            return candidate
-    return candidates[-1]
-
-
-LLAMA_SERVER = _default_llama_server()
+LLAMA_SERVER = launch_mod.default_llama_server()
 
 
 def _empty_working_set(pid: int) -> bool:
@@ -365,30 +254,13 @@ class ServerManager:
         except Exception:
             return {}
 
-    def _args(self, profile, ctx: int, vision: bool | None = None) -> list[str]:
-        args = [
-            str(getattr(profile, "server", None) or LLAMA_SERVER), "-m", str(profile.gguf),
-            "--host", "127.0.0.1", "--port", str(self.port),
-            "--ctx-size", str(ctx), "-ngl", str(profile.ngl),
-            "--device", "CUDA0", "--flash-attn", "on",
-            "--cache-type-k", profile.kv, "--cache-type-v", profile.kv,
-            "--batch-size", str(profile.batch), "--ubatch-size", str(profile.ubatch),
-            "--threads", "4", "--parallel", str(profile.parallel),
-            "--ctx-checkpoints", str(profile.checkpoints), "--cache-ram", str(profile.cache_ram),
-        ]
-        if profile.load_mode:
-            args += ["--load-mode", profile.load_mode]
-        mmproj = getattr(profile, "mmproj", None)
-        include_mmproj = bool(mmproj) and (vision is None or bool(vision))
-        if include_mmproj:
-            args += ["--mmproj", str(mmproj)]
-        extra = profile.extra
-        if (getattr(profile, "extra_long", ()) and getattr(profile, "long_ctx_threshold", 0)
-                and ctx >= profile.long_ctx_threshold):
-            extra = profile.extra_long
-        args += list(extra)
-        args += ["--jinja", "--metrics", "--no-webui"]
-        return args
+    def _args(self, profile, ctx: int, vision: bool | None = None,
+              config: dict | None = None) -> list[str]:
+        return launch_mod.standard_server_args(
+            self.port, profile, ctx, vision, config,
+            server=getattr(profile, "server", None) or LLAMA_SERVER,
+            mmproj=getattr(profile, "mmproj", None),
+        )
 
     def start(self, profile_name: str, ctx: int, quant: str | None = None,
               vision: bool | None = None, loop: int | None = None) -> dict:
@@ -401,7 +273,13 @@ class ServerManager:
             extra_env: dict[str, str]
             options: dict = {}
             warmup_specs: list[tuple[str, str]] = []
+            warmup_max_tokens = WARMUP_MAX_TOKENS
             trim_after_load = False
+            trim_mode = "off"
+            trim_above_mb = 0.0
+            trim_emergency_mb = 10000.0
+            trim_emergency_interval = 2.0
+            trim_emergency_cooldown = 30.0
             public_name = profile_name
             doc = model_registry.load_doc()
             q4_doc = _qwen4_model_doc(doc)
@@ -428,9 +306,14 @@ class ServerManager:
                 ctx = cfg["ctx"]
                 args = qwen4_server_args(self.port, cfg)
                 extra_env = qwen4_server_env(cfg)
-                trim_above_mb = float(cfg.get("trim_above_mb", 5000.0))
+                trim_mode = str(cfg.get("trim_mode") or "off")
+                trim_above_mb = float(cfg.get("trim_above_mb", 0.0))
                 trim_after_load = bool(cfg.get("trim_after_load", False))
+                trim_emergency_mb = float(cfg.get("trim_emergency_mb", 10000.0))
+                trim_emergency_interval = float(cfg.get("trim_emergency_interval_s", 2.0))
+                trim_emergency_cooldown = float(cfg.get("trim_emergency_cooldown_s", 30.0))
                 warmup_specs = qwen4_warmup_specs(cfg)
+                warmup_max_tokens = int(cfg.get("warmup_max_tokens") or WARMUP_MAX_TOKENS)
                 options = {
                     "quant": cfg["quant"],
                     "vision": cfg["vision"],
@@ -439,10 +322,17 @@ class ServerManager:
                     "cache_mib": cfg["cache_mib"],
                     "batch": cfg["batch"],
                     "ubatch": cfg["ubatch"],
+                    "threads": cfg["threads"],
+                    "device": cfg.get("device", "CUDA0"),
+                    "mmproj_device": cfg.get("mmproj_device", ""),
                     "gpu1_mmproj": bool(cfg.get("gpu1_mmproj")),
+                    "trim_mode": trim_mode,
                     "trim_above_mb": trim_above_mb,
                     "trim_after_load": trim_after_load,
                     "warmup": bool(warmup_specs),
+                    "tuning_source": cfg.get("tuning_source", "baseline"),
+                    "tuning_key": cfg.get("tuning_key", ""),
+                    "tuning_warnings": list(cfg.get("tuning_warnings") or []),
                 }
                 public_name = QWEN4_FAMILY_NAME
             else:
@@ -477,19 +367,38 @@ class ServerManager:
                     vision_val = bool(p.mmproj) if vision is None else bool(vision)
                 if vision_val and not getattr(p, "mmproj", None):
                     return {"ok": False, "error": f"vision is not available for {public_name}"}
-                args = self._args(p, ctx_i, vision=vision_val if getattr(p, "mmproj", None) else None)
-                extra_env = {}
-                for item in getattr(p, "env", ()):
-                    key, _, value = item.partition("=")
-                    if key:
-                        extra_env[key] = value
+                quant_label = str((chosen_q or {}).get("quant") or p.quant or "")
+                try:
+                    std_cfg = launch_mod.resolve_standard_config(
+                        public_name, p, quant_label, ctx_i, bool(vision_val),
+                        profile_name=storage_profile,
+                        paths={
+                            "server": getattr(p, "server", None) or LLAMA_SERVER,
+                            "mmproj": getattr(p, "mmproj", None),
+                        },
+                    )
+                except ValueError as exc:
+                    return {"ok": False, "error": str(exc)}
+                args = self._args(
+                    p, ctx_i,
+                    vision=vision_val if getattr(p, "mmproj", None) else None,
+                    config=std_cfg["config"],
+                )
+                extra_env = launch_mod.standard_server_env(p)
                 trim_above_mb = getattr(p, "trim_above_mb", 0.0)
+                trim_mode = "continuous" if trim_above_mb > 0 else "off"
                 ctx = ctx_i
                 options = {
-                    "quant": str((chosen_q or {}).get("quant") or p.quant or ""),
+                    "quant": quant_label,
                     "vision": bool(vision_val and getattr(p, "mmproj", None)),
                     "loop": 1,
                     "mode": "vision" if vision_val else "text",
+                    "batch": std_cfg["batch"],
+                    "ubatch": std_cfg["ubatch"],
+                    "threads": std_cfg["threads"],
+                    "tuning_source": std_cfg.get("tuning_source", "baseline"),
+                    "tuning_key": std_cfg.get("tuning_key", ""),
+                    "tuning_warnings": list(std_cfg.get("tuning_warnings") or []),
                 }
             LOGS_DIR.mkdir(exist_ok=True)
             out_path = LOGS_DIR / "gui_server.out.log"
@@ -507,14 +416,14 @@ class ServerManager:
             except Exception as exc:  # noqa: BLE001
                 self.error = str(exc)
                 return {"ok": False, "error": self.error}
-            if trim_after_load:
+            if trim_mode == "after_load":
                 self._start_trim_watchdog(
                     self.proc.pid,
-                    IQ2_LOOP1_VISION_LONG_TRIM_EMERGENCY_ABOVE_MB,
-                    interval=IQ2_LOOP1_VISION_LONG_TRIM_EMERGENCY_INTERVAL,
-                    cooldown=IQ2_LOOP1_VISION_LONG_TRIM_EMERGENCY_COOLDOWN,
+                    max(trim_above_mb, trim_emergency_mb),
+                    interval=trim_emergency_interval,
+                    cooldown=trim_emergency_cooldown,
                 )
-            else:
+            elif trim_mode == "continuous":
                 self._start_trim_watchdog(self.proc.pid, trim_above_mb)
             self.profile_name = public_name
             self.ctx = ctx
@@ -523,7 +432,11 @@ class ServerManager:
             self.error = ""
             self._reset_warmup_state()
             if warmup_specs:
-                self._start_qwen4_warmup(warmup_specs, trim_after_load=trim_after_load)
+                self._start_qwen4_warmup(
+                    warmup_specs,
+                    trim_after_load=trim_after_load,
+                    max_tokens=warmup_max_tokens,
+                )
             return {"ok": True, "pid": self.proc.pid, "profile": public_name, "ctx": ctx, **options}
 
     def _stop_trim_watchdog(self) -> None:
@@ -598,7 +511,8 @@ class ServerManager:
         }
 
     def _start_qwen4_warmup(self, specs: list[tuple[str, str]], *,
-                            trim_after_load: bool = False) -> None:
+                            trim_after_load: bool = False,
+                            max_tokens: int = WARMUP_MAX_TOKENS) -> None:
         """Warm the MoE cache with generic prompts after model load.
 
         The server is reported as ``starting`` (and the gateway refuses /v1
@@ -644,7 +558,7 @@ class ServerManager:
                             {"role": "system", "content": system_prompt},
                             {"role": "user", "content": prompt},
                         ],
-                        "max_tokens": IQ2_LOOP1_VISION_LONG_WARMUP_MAX_TOKENS,
+                        "max_tokens": int(max_tokens or WARMUP_MAX_TOKENS),
                         "temperature": 0.0,
                         "stream": False,
                         "chat_template_kwargs": {"enable_thinking": False},
@@ -1602,6 +1516,216 @@ def start_agent(task: str, workspace_text: str, max_steps: int) -> dict:
 
 
 # ---------------------------------------------------------------------------
+# tuning API helpers
+# ---------------------------------------------------------------------------
+def _kind_for_key(key: str) -> str:
+    parsed = tuning_mod.parse_key(key) or {}
+    model_id = str(parsed.get("model_id") or "")
+    try:
+        doc = model_registry.load_doc()
+        model = model_registry.find_model(doc, model_id)
+        if model is not None:
+            kind = str(model.get("kind") or "standard")
+            return "qwen4" if kind == "qwen4" else "standard"
+    except Exception:  # noqa: BLE001
+        pass
+    if model_id == QWEN4_FAMILY_NAME or model_id.startswith("qwen4-"):
+        return "qwen4"
+    return "standard"
+
+
+def tuning_payload() -> dict:
+    hw = tuning_mod.detect_hardware()
+    presets = tuner_mod.scoped_presets()
+    store, store_warnings = tuning_mod.load_store(with_warnings=True)
+    keys = set((store.get("profiles") or {}).keys()) | {str(p.get("key") or "") for p in presets}
+    kind_by_key = {key: _kind_for_key(key) for key in keys if key}
+    entries = tuning_mod.list_entries_with_status(
+        sorted(keys), kind_by_key=kind_by_key, hardware=hw,
+    )
+    for p in presets:
+        key = str(p.get("key") or "")
+        if key and key not in entries:
+            resolved = tuning_mod.resolve_active_profile(
+                key, str(p.get("kind") or kind_by_key.get(key) or "qwen4"), hardware=hw,
+            )
+            entries[key] = {
+                "key": key, "target": dict(p),
+                "auto": None, "manual": None,
+                "active_source": resolved["source"],
+                "auto_ok": False, "manual_ok": False,
+                "manual_errors": [], "warnings": list(resolved.get("warnings") or []),
+            }
+        elif key in entries and not entries[key].get("target"):
+            entries[key]["target"] = dict(p)
+    # Enrich each entry with the resolved active config so the TUI can show
+    # exactly what will launch and seed manual edits from the right baseline.
+    for key, info in entries.items():
+        if not isinstance(info, dict):
+            continue
+        kind = kind_by_key.get(key) or str((info.get("target") or {}).get("kind") or "qwen4")
+        raw_target = dict(info.get("target") or tuning_mod.parse_key(key) or {})
+        raw_target.setdefault("key", key)
+        raw_target.setdefault("kind", kind)
+        try:
+            prepared = tuner_mod.prepare_target(raw_target, hardware=hw)
+            resolved = tuning_mod.resolve_active_profile(
+                key, kind, hardware=hw,
+                artifact=str((prepared.get("artifacts") or {}).get("fingerprint") or ""),
+            )
+            baseline = deepcopy(prepared.get("baseline_portable") or {})
+            cfg = deepcopy(baseline)
+            if resolved.get("source") in ("manual", "auto") and isinstance(resolved.get("config"), dict):
+                cfg = tuning_mod.merge_config(baseline, resolved["config"])
+            info["active_source"] = resolved.get("source")
+            info["auto_ok"] = bool(resolved.get("auto_ok"))
+            info["manual_ok"] = bool(resolved.get("manual_ok"))
+            info["manual_errors"] = list(resolved.get("manual_errors") or [])
+            info["warnings"] = list(resolved.get("warnings") or [])
+            info["metrics"] = deepcopy(resolved.get("metrics")) if resolved.get("metrics") is not None else None
+            info["baseline"] = baseline
+            info["config"] = cfg
+            info["artifact_fingerprint"] = str((prepared.get("artifacts") or {}).get("fingerprint") or "")
+            info["target"] = deepcopy(prepared.get("target") or raw_target)
+        except Exception as exc:  # noqa: BLE001
+            info["resolve_error"] = str(exc)
+            info["warnings"] = list(info.get("warnings") or [])
+    last_run = None
+    try:
+        last_path = tuner_mod.logs_root() / "last_run.json"
+        if last_path.exists():
+            last_run = json.loads(last_path.read_text(encoding="utf-8"))
+    except Exception:  # noqa: BLE001
+        last_run = None
+    return {
+        "path": str(tuning_mod.tuning_path()),
+        "exists": tuning_mod.tuning_path().exists(),
+        "hardware": hw,
+        "targets": presets,
+        "entries": entries,
+        "store_warnings": store_warnings,
+        "status": tuner_mod.status_payload(),
+        "last_run": last_run,
+        "logs_dir": str(tuner_mod.logs_root()),
+    }
+
+
+def _target_from_body(body: dict) -> dict | None:
+    raw = body.get("target")
+    if raw is None:
+        if body.get("key"):
+            parsed = tuning_mod.parse_key(str(body.get("key")))
+            if parsed is None:
+                raise ValueError("invalid tuning profile key")
+            raw = parsed
+        elif body.get("profile") or body.get("model_id"):
+            raw = body
+        else:
+            return None
+    if isinstance(raw, dict) and not raw.get("kind") and raw.get("key"):
+        raw = {**(tuning_mod.parse_key(str(raw.get("key"))) or {}), **raw}
+    return tuner_mod.resolve_target(raw)
+
+
+def start_tuning_request(body: dict) -> dict:
+    if tuner_mod.is_running():
+        return {"ok": False, "error": "a tuning job is already running", "needs_confirmation": False}
+    try:
+        target = _target_from_body(body)
+    except ValueError as exc:
+        return {"ok": False, "error": str(exc)}
+    loaded_managed = bool(
+        MANAGER.proc is not None and MANAGER.proc.poll() is None
+    )
+    loaded_external = bool((not loaded_managed) and MANAGER.healthy())
+    if loaded_managed or loaded_external:
+        if not body.get("confirm_stop"):
+            return {
+                "ok": False, "needs_confirmation": True, "loaded": True,
+                "error": "a model is loaded; confirm stopping it before tuning",
+            }
+        if loaded_external:
+            return {
+                "ok": False, "needs_confirmation": False, "loaded": True,
+                "error": "an external llama-server is running; stop it before tuning",
+            }
+        stop_res = MANAGER.stop()
+        if not stop_res.get("ok"):
+            return {"ok": False, "error": "failed to stop loaded model: " + str(stop_res.get("error", ""))}
+    kwargs = {}
+    if isinstance(body.get("max_candidates"), int) and not isinstance(body.get("max_candidates"), bool):
+        kwargs["max_candidates"] = max(1, int(body["max_candidates"]))
+    if isinstance(body.get("finalists"), int) and not isinstance(body.get("finalists"), bool):
+        kwargs["finalists"] = max(1, int(body["finalists"]))
+    res = tuner_mod.start_tuning(
+        target, str(body.get("mode") or "quick"), **kwargs,
+    )
+    if not res.get("ok"):
+        return res
+    return {"ok": True, "job": res.get("job"), **tuner_mod.status_payload()}
+
+
+def save_manual_tuning_request(body: dict) -> dict:
+    try:
+        target = _target_from_body(body)
+    except ValueError as exc:
+        return {"ok": False, "error": str(exc)}
+    if target is None:
+        return {"ok": False, "error": "target is required"}
+    config = body.get("config")
+    if not isinstance(config, dict):
+        return {"ok": False, "error": "config must be a JSON object"}
+    key = str(target.get("key") or "")
+    kind = str(target.get("kind") or "qwen4")
+    errors = tuning_mod.validate_config(config, kind)
+    if errors:
+        return {"ok": False, "error": "invalid config: " + "; ".join(errors)}
+    hw = tuning_mod.detect_hardware()
+    metrics = None
+    try:
+        store = tuning_mod.load_store()
+        old = ((store.get("profiles") or {}).get(key) or {}).get("manual") or {}
+        old_cfg = old.get("config") if isinstance(old, dict) else None
+        if isinstance(body.get("metrics"), dict):
+            metrics = body["metrics"]
+        elif isinstance(old_cfg, dict) and old_cfg == config and isinstance(old.get("metrics"), dict):
+            metrics = old.get("metrics")
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        tuning_mod.save_manual_profile(
+            key, target, config, metrics=metrics, hardware=hw,
+        )
+    except ValueError as exc:
+        return {"ok": False, "error": str(exc)}
+    except Exception as exc:  # noqa: BLE001
+        return {"ok": False, "error": f"failed to save manual profile: {exc}"}
+    return {"ok": True, "key": key, "target": target, "config": config}
+
+
+def reset_tuning_request(body: dict) -> dict:
+    which = str(body.get("which") or "manual").strip().lower()
+    if which in ("both", "profile"):
+        which = "all"
+    if which not in ("manual", "auto", "all"):
+        return {"ok": False, "error": "which must be manual, auto, or all"}
+    key = str(body.get("key") or "").strip()
+    if not key:
+        try:
+            target = _target_from_body(body)
+        except ValueError as exc:
+            return {"ok": False, "error": str(exc)}
+        key = str((target or {}).get("key") or "")
+    if not key and body.get("all") and which == "auto":
+        count = tuning_mod.reset_all_auto()
+        return {"ok": True, "reset_auto": count}
+    if not key:
+        return {"ok": False, "error": "target or key is required"}
+    changed = tuning_mod.reset_profile(key, which=which)
+    return {"ok": True, "key": key, "which": which, "changed": bool(changed)}
+
+
+# ---------------------------------------------------------------------------
 # HTTP
 # ---------------------------------------------------------------------------
 MANAGER = ServerManager()
@@ -1639,17 +1763,24 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/":
             return self._json({
                 "ok": True, "service": "HIKARI-K API sidecar", "ui": "TUI",
-                "version": 2, "features": ["system_prompt", "qwen4_config"],
+                "version": 2, "features": ["system_prompt", "qwen4_config", "tuning"],
             })
         if path == "/api/status":
+            _maybe_reload_models()
             return self._json({
                 "ok": True,
                 "server": MANAGER.status(),
                 "system": system_status(MANAGER),
                 "download": download_snapshot(),
+                "tuning": tuner_mod.status_payload(),
                 "llama_base_url": MANAGER.base_url,
                 **settings_payload(),
             })
+        if path == "/api/tuning":
+            _maybe_reload_models()
+            return self._json({"ok": True, **tuning_payload()})
+        if path == "/api/tuning/status":
+            return self._json({"ok": True, **tuner_mod.status_payload()})
         if path == "/api/settings":
             return self._json({"ok": True, **settings_payload()})
         if path == "/api/profiles":
@@ -1683,10 +1814,25 @@ class Handler(BaseHTTPRequestHandler):
             return self._error(f"bad json: {exc}", 400)
 
         if path == "/api/server/start":
+            if tuner_mod.is_running():
+                return self._error("tuning is running; wait for it to finish or cancel it first", 409)
             return self._json(MANAGER.start(
                 body.get("profile", "qwen35-4b"), int(body.get("ctx") or 0),
                 quant=body.get("quant"), vision=body.get("vision"), loop=body.get("loop"),
             ))
+        if path == "/api/tuning/start":
+            res = start_tuning_request(body)
+            status = 200 if res.get("ok") else (409 if res.get("needs_confirmation") or tuner_mod.is_running() else 400)
+            return self._json(res, status)
+        if path == "/api/tuning/cancel":
+            cancelled = tuner_mod.cancel_tuning()
+            return self._json({"ok": True, "cancelled": cancelled, **tuner_mod.status_payload()})
+        if path == "/api/tuning/manual":
+            res = save_manual_tuning_request(body)
+            return self._json(res, 200 if res.get("ok") else 400)
+        if path == "/api/tuning/reset":
+            res = reset_tuning_request(body)
+            return self._json(res, 200 if res.get("ok") else 400)
         if path == "/api/server/stop":
             return self._json(MANAGER.stop())
         if path == "/api/settings/openai_port":
@@ -1885,6 +2031,11 @@ def _start_parent_watchdog(parent_pid: int, httpd: ThreadingHTTPServer) -> None:
         while _pid_alive(parent_pid):
             time.sleep(1.0)
         try:
+            tuner_mod.cancel_tuning()
+            tuner_mod.wait_for_idle(10.0)
+        except Exception:  # noqa: BLE001
+            pass
+        try:
             MANAGER.stop()
         except Exception:  # noqa: BLE001
             pass
@@ -1951,6 +2102,8 @@ def main() -> None:
     except KeyboardInterrupt:
         pass
     finally:
+        tuner_mod.cancel_tuning()
+        tuner_mod.wait_for_idle(10.0)
         MANAGER.stop()
         httpd.server_close()
         if GATEWAY_SERVER is not None:

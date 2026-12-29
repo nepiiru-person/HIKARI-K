@@ -1188,19 +1188,6 @@
       "kv_gather_text": true,
       "kv_gather_vision": true,
       "cache_mib_vision_long": 3584,
-      "cache_mib_vision_long_loop1": 4608,
-      "batch_vision_long_loop1": 4096,
-      "ubatch_vision_long_loop1": 2048,
-      "mmproj_gpu1_vision_long_loop1": true,
-      "trim_above_mb_vision_long_loop1": 7500,
-      "warmup_vision_long_loop1": true,
-      "env_vision_long_loop1": [
-        "CUDA_VISIBLE_DEVICES=0,1",
-        "LLAMA_LM_HOST_FAST=1",
-        "GGML_CUDA_HC_PROMPT_FUSE=1",
-        "LLAMA_MOE_LAYER_MAJOR_SERVER=1",
-        "LLAMA_MOE_LAYER_MAJOR=1"
-      ],
       "loop": 3,
       "ctx": 163840
     },
@@ -1215,9 +1202,6 @@
       "kv_gather_text": true,
       "kv_gather_vision": true,
       "cache_mib_vision_long": 4096,
-      "cache_mib_vision_long_loop1": 0,
-      "batch_vision_long_loop1": 0,
-      "env_vision_long_loop1": [],
       "loop": 2,
       "ctx": 163840
     }

@@ -807,3 +807,44 @@ Q4 KV のため、モデルカードの BF16 評価とは数値が異なる。
 - 詳細: `docs/36_QWEN4_IQ2_LOOP1_50TPS.md`、JSON:
   `results/tui_test_iq2_loop1_131072_vision_2026-12-28_run3/` /
   `results/tui_test_iq2_loop1_131072_vision_2026-12-28_run4/`。
+
+## 7. ローカルチューニング自動探索・手動プロファイル（2026-12-29）
+
+- バックアップ: Gitタグ `backup/pre-tuning-20261229`、ZIP
+  `backups/hikari-pre-tuning-20261229-103556.zip`、PC構成スナップショット
+  `backups/pre_tuning_20261229_qwen4_iq2_loop1_vision_ctx131072.json`。
+- 方針: PC固有最適値をコードへハードコードしない。自動探索は明示操作からのみ実行。
+  結果はローカル gitignored `tuning.json`（`HIKARI_TUNING_JSON` で変更可）へ原子的保存 + `.bak`。
+  解決順は `manual → ハードウェア/成果物指紋一致 auto → ポータブル基準値`。
+  manual は別HWでも警告付きで適用。auto は同一HW・同一モデル/エンジン成果物・完全一致 ctx のみ適用。
+- 実装:
+  - `src/hikari/tuning.py` — ストア、キー/検証、指紋、解決、回帰防止付き auto 保存、リセット、候補生成。
+  - `src/hikari/tuner.py` — プリセット（Qwen4 IQ2_XXS loop1 Vision ON/OFF、IQ1_S loop3 text-only、
+    Qwen3.5 4B Q4_K_M ctx262144）、プリフライト、隔離ポート実行、Stage1 1パス→ファイナリスト2パス、
+    quick 8候補/3ファイナリスト、full 36/28候補・4ファイナリスト、OOMスキップ、キャンセル、
+    `logs/tuning/last_run.json`。
+  - `src/hikari/launch.py` — Qwen4/標準モデルの共通起動引数・env・ポータブル基準値・ターゲット。
+  - `scripts/qwen4_loop.py` — 解決順（明示フラグ > manual > auto > 基準値）と CLI 上書きを統一。
+  - `src/hikari/gui.py` — `/api/tuning`, `/api/tuning/status|start|cancel|manual|reset`、
+    `ServerManager.start` の標準/Qwen4 チューニング解決、ロード中停止確認。
+  - `scripts/tune.py` — CLI（`list`/`show`/`start`/`manual`/`reset`/`last`/`status`/`cancel`、`--api`、`--json`）。
+  - `src/hikari/tui.py` — `4 Tuning` 画面、`[手動]/[自動]/[基準]/[明示]`、2ペイン+詳細スクロール、
+    確認モーダル、手動 JSON エディタ（Ctrl+S）、完了/中止/失敗通知、実行中ファストポーリング。
+- PC固有値の移設: 2026-12-28 の Qwen4 IQ2_XXS loop1 ctx131072 Vision ON 設定（cache4608/batch4096/
+  ubatch2048/threads8、GPU1 mmproj、layer-major env、after_load trim7500、warmup14×64）を
+  `models.json`/コードからローカル `tuning.json` の manual プロファイルへ移設。
+  `tuning.json` は 2390 bytes、SHA-256 `972E7B68F08298E5FFF647096255404D059E466BD920F1DAC1AD40E94D6AA55C`。
+  スナップショットとの起動引数・env・warmup一致をテストで固定。
+- ポータブル基準値: Qwen4 text cache3584/threads4/ubatch4096、vision_short cache1792/threads4、
+  vision_long cache3584（IQ1_S loop2 は4096）/threads8/CPU mmproj/trim continuous5000/warmup off、
+  kv_resident8192、env QSA+GATHER。標準は batch512/ubatch128/threads4。
+- 不具合修正（テストで発見）:
+  - `SnapshotPoller` が `threading.Thread._stop` を `Event` で上書きし、終了/join時に
+    `TypeError: 'Event' object is not callable` → `_stop_event` に改名。
+  - Tuning 実行中の高速更新が `fast_tuning` を条件に含み1秒クランプが効かなかった → 条件から除外。
+- 検証: `pytest -q` → **123 passed**。内訳は `test_tuning.py` 27、`test_tuner.py` 23、
+  `test_tune_cli.py` 10、`test_gui_tuning.py` 13、`test_tui.py` 20 ほか。
+  テスト後も `tuning.json` の SHA-256 は不変。ローカル実測・ローカルソースのみで、Web検索は使用していない。
+- 未検証: 実モデルをロードした状態での自動探索ジョブ通し実行（稼働中の TUI/サイドカーを止めないため）。
+  新コードの反映には TUI/サイドカーの再起動が必要。このPCの既存速度は manual プロファイルで維持。
+- 詳細: `docs/37_TUNING.md`。

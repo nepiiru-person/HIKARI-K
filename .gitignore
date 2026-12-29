@@ -5,6 +5,8 @@ datasets/gutenberg/
 vendor/
 results/tmp/
 logs/
+tuning.json
+tuning.json.bak
 .build/
 backups/
 __pycache__/

@@ -24,18 +24,18 @@ import sys
 import time
 import urllib.error
 import urllib.request
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
+from hikari import launch as launch_mod  # noqa: E402
+from hikari import model_registry, profiles as profiles_mod  # noqa: E402
+from hikari import tuning as tuning_mod  # noqa: E402
 from hikari.qwen4_tuning import (  # noqa: E402
-    IQ2_LOOP1_VISION_LONG_TRIM_EMERGENCY_ABOVE_MB,
-    IQ2_LOOP1_VISION_LONG_TRIM_EMERGENCY_COOLDOWN,
-    IQ2_LOOP1_VISION_LONG_TRIM_EMERGENCY_INTERVAL,
-    IQ2_LOOP1_VISION_LONG_WARMUP_MAX_TOKENS,
-    IQ2_LOOP1_VISION_LONG_WARMUP_PROMPTS,
-    IQ2_LOOP1_VISION_LONG_WARMUP_SYSTEM_PROMPT,
+    WARMUP_MAX_TOKENS,
+    WARMUP_PROMPTS,
+    WARMUP_SYSTEM_PROMPT,
 )
 MODELS_JSON = Path(os.environ.get("HIKARI_MODELS_JSON") or (ROOT / "models.json"))
 if not MODELS_JSON.is_absolute():
@@ -65,14 +65,6 @@ class LoopProfile:
     kv_gather_text: bool = False
     kv_gather_vision: bool = False
     cache_mib_vision_long: int = 3584
-    # tuned IQ2 loop1 (no loop) long-vision defaults
-    cache_mib_vision_long_loop1: int = 0
-    batch_vision_long_loop1: int = 0
-    ubatch_vision_long_loop1: int = 0
-    mmproj_gpu1_vision_long_loop1: bool = False
-    trim_above_mb_vision_long_loop1: float = 0.0
-    warmup_vision_long_loop1: bool = False
-    env_vision_long_loop1: tuple[str, ...] = ()
     loop: int = 3
     ctx: int = 163840
 
@@ -90,7 +82,6 @@ def _load_loop_profiles() -> dict[str, LoopProfile]:
         path = Path(str(item.get("model") or ""))
         if not path.is_absolute():
             path = ROOT / path
-        env = tuple(str(x) for x in (item.get("env_vision_long_loop1") or []))
         out[key] = LoopProfile(
             name=str(item.get("name") or key),
             quant=str(item.get("quant") or ""),
@@ -102,13 +93,6 @@ def _load_loop_profiles() -> dict[str, LoopProfile]:
             kv_gather_text=bool(item.get("kv_gather_text", False)),
             kv_gather_vision=bool(item.get("kv_gather_vision", False)),
             cache_mib_vision_long=int(item.get("cache_mib_vision_long") or 3584),
-            cache_mib_vision_long_loop1=int(item.get("cache_mib_vision_long_loop1") or 0),
-            batch_vision_long_loop1=int(item.get("batch_vision_long_loop1") or 0),
-            ubatch_vision_long_loop1=int(item.get("ubatch_vision_long_loop1") or 0),
-            mmproj_gpu1_vision_long_loop1=bool(item.get("mmproj_gpu1_vision_long_loop1", False)),
-            trim_above_mb_vision_long_loop1=float(item.get("trim_above_mb_vision_long_loop1") or 0.0),
-            warmup_vision_long_loop1=bool(item.get("warmup_vision_long_loop1", False)),
-            env_vision_long_loop1=env,
             loop=int(item.get("loop") or 3),
             ctx=int(item.get("ctx") or 163840),
         )
@@ -116,6 +100,80 @@ def _load_loop_profiles() -> dict[str, LoopProfile]:
 
 
 PROFILES: dict[str, LoopProfile] = _load_loop_profiles()
+
+
+def _quant_label(profile: LoopProfile) -> str:
+    raw = str(profile.quant or "").strip()
+    if raw.upper().startswith("UD-"):
+        raw = raw[3:]
+    return raw or "IQ2_XXS"
+
+
+def _qwen4_model_and_variant(quant: str) -> tuple[str, dict, object]:
+    doc = model_registry.load_doc()
+    for model in doc.get("models") or []:
+        if model.get("kind") != "qwen4":
+            continue
+        for variant in model.get("quantizations") or []:
+            if str(variant.get("quant") or "").lower() == str(quant).lower():
+                profile_name = str(variant.get("profile") or "")
+                return str(model.get("id") or "qwen4-35b-a3b"), dict(variant), profiles_mod.get_profile(profile_name)
+    raise ValueError(f"Qwen4 quantization {quant!r} is not configured in models.json")
+
+
+def _loop_paths(mmproj_override: str = "") -> dict[str, Path]:
+    paths = {
+        "server": Path(SERVER),
+        "mmproj": Path(mmproj_override) if mmproj_override else Path(MMPROJ),
+        "loop_gguf": Path(LOOP_FILE),
+        "engram": Path(ENGRAM),
+    }
+    return paths
+
+
+def resolve_loop_config(profile: LoopProfile, args) -> dict:
+    """Resolve explicit CLI flags > manual > fingerprint-matched auto > baseline."""
+    quant = _quant_label(profile)
+    model_id, variant, base = _qwen4_model_and_variant(quant)
+    base = replace(base, gguf=Path(profile.model))
+    ctx = int(getattr(args, "ctx", profile.ctx) or profile.ctx)
+    vision_long = bool(getattr(args, "vision_long", False))
+    use_vision = bool(getattr(args, "mmproj", False) or getattr(args, "mmproj_path", "") or vision_long)
+    loop_raw = getattr(args, "loop", 0) or profile.loop
+    loop = int(loop_raw)
+    paths = _loop_paths(str(getattr(args, "mmproj_path", "") or ""))
+    resolved = launch_mod.resolve_qwen4_config(
+        quant, base, ctx, use_vision, loop,
+        model_id=model_id, profile_name=str(variant.get("profile") or ""),
+        variant=variant, paths=paths,
+    )
+    overrides: dict = {}
+    for name in ("cache_mib", "batch", "ubatch", "threads"):
+        val = getattr(args, name, None)
+        if val is not None:
+            overrides[name] = int(val)
+    kv_resident = getattr(args, "kv_resident", None)
+    if kv_resident is not None and int(kv_resident) >= 0:
+        overrides["kv_resident"] = int(kv_resident)
+    trim_explicit = getattr(args, "trim_above_mb", None) is not None
+    if trim_explicit:
+        trim = dict(resolved.get("tuning_config", {}).get("trim") or {})
+        val = float(args.trim_above_mb)
+        if val <= 0:
+            trim["mode"] = "off"
+        else:
+            trim["mode"] = "continuous"
+            trim["above_mb"] = val
+        overrides["trim"] = trim
+    if not overrides:
+        return resolved
+    merged = tuning_mod.merge_config(resolved.get("tuning_config") or {}, overrides)
+    source = str(resolved.get("tuning_source") or "baseline") + "+cli"
+    return launch_mod.resolve_qwen4_config(
+        quant, base, ctx, use_vision, loop,
+        model_id=model_id, profile_name=str(variant.get("profile") or ""),
+        variant=variant, paths=paths, config_override=merged, source=source,
+    )
 
 
 def http_health(port: int, timeout: float = 2.0) -> bool:
@@ -161,71 +219,22 @@ def kill_pid(pid: int | None) -> None:
     subprocess.run(["taskkill", "/T", "/F", "/PID", str(pid)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
 
 
-def server_args(profile: LoopProfile, args) -> list[str]:
-    loop = args.loop or profile.loop
-    vision_long = bool(getattr(args, "vision_long", False))
-    use_vision = bool(args.mmproj or args.mmproj_path or vision_long)
-    if args.cache_mib is not None:
-        cache_mib = args.cache_mib
-    elif loop == 1 and vision_long and profile.cache_mib_vision_long_loop1 > 0:
-        cache_mib = profile.cache_mib_vision_long_loop1
-    elif vision_long:
-        cache_mib = profile.cache_mib_vision_long
-    else:
-        cache_mib = profile.cache_mib_vision if use_vision else profile.cache_mib_text
-    if args.kv_resident is not None and args.kv_resident >= 0:
-        kv_resident = args.kv_resident
-    elif vision_long:
-        kv_resident = 8192
-    else:
-        kv_resident = profile.kv_resident_vision if use_vision else profile.kv_resident_text
-    threads = 8 if vision_long else args.threads
-    batch = args.batch
-    ubatch = args.ubatch
-    if loop == 1 and vision_long:
-        if profile.batch_vision_long_loop1 > 0 and args.batch == 4096:
-            batch = profile.batch_vision_long_loop1
-        if profile.ubatch_vision_long_loop1 > 0 and args.ubatch == 4096:
-            ubatch = profile.ubatch_vision_long_loop1
-    gpu1_mmproj = bool(loop == 1 and vision_long and profile.mmproj_gpu1_vision_long_loop1)
-    device = "CUDA0,CUDA1" if gpu1_mmproj else "CUDA0"
-    cmd = [
-        str(SERVER), "-m", str(profile.model),
-        "--host", "127.0.0.1", "--port", str(args.port),
-        "--ctx-size", str(args.ctx), "-ngl", "99", "--device", device,
-    ]
-    if gpu1_mmproj:
-        cmd += ["--split-mode", "none", "--main-gpu", "0"]
-    cmd += [
-        "--load-mode", "auto",
-        "--flash-attn", "on", "--cache-type-k", args.kv, "--cache-type-v", args.kv,
-        "--batch-size", str(batch), "--ubatch-size", str(ubatch),
-        "--threads", str(threads), "--parallel", "1",
-        "--ctx-checkpoints", "0", "--cache-ram", "0",
-        "--jinja", "--metrics", "--no-webui",
-        "--ple", str(ENGRAM),
-        "--cpu-moe", "--lazy-mode", "on", "-ot", "per_layer_token_embd=CPU",
-        "--fit", "off", "--moe-cache-mib", str(cache_mib),
-    ]
-    if kv_resident > 0:
-        cmd += ["--kv-resident", str(kv_resident)]
-    if vision_long:
-        if gpu1_mmproj:
-            cmd += ["--mmproj-offload", "--mmproj-device", "CUDA1"]
-        else:
-            cmd += ["--no-mmproj-offload"]
-        cmd += ["--mtmd-batch-max-tokens", "4096"]
-    if use_vision:
-        if args.mmproj_path:
-            cmd += ["--mmproj", str(args.mmproj_path)]
-        else:
-            cmd += ["--mmproj", str(MMPROJ)]
-    if loop > 1:
-        cmd += ["--loop-file", str(LOOP_FILE), "--loop", str(loop), "--loop-cd", str(args.loop_cd)]
-    else:
-        cmd += ["--loop", "1"]
+def _apply_cli_overrides(cmd: list[str], args) -> list[str]:
+    # ``--kv`` on the CLI overrides both cache-type-k and cache-type-v while
+    # keeping the rest of the launch builder shared with the GUI/tuner.
+    for flag in ("--cache-type-k", "--cache-type-v"):
+        if flag in cmd:
+            cmd[cmd.index(flag) + 1] = str(args.kv)
+    if str(args.loop_cd) != "0" and "--loop-cd" in cmd:
+        cmd[cmd.index("--loop-cd") + 1] = str(args.loop_cd)
     cmd += list(args.extra)
     return cmd
+
+
+def server_args(profile: LoopProfile, args) -> list[str]:
+    cfg = resolve_loop_config(profile, args)
+    cmd = launch_mod.qwen4_server_args(args.port, cfg)
+    return _apply_cli_overrides(cmd, args)
 
 
 def trim_working_set(pid: int) -> bool:
@@ -282,19 +291,20 @@ def post_chat(port: int, messages: list[dict], max_tokens: int, timeout: float =
         raise
 
 
-def run_warmup(port: int) -> bool:
+def run_warmup(port: int, max_tokens: int = WARMUP_MAX_TOKENS) -> bool:
     """Warm the MoE cache with generic prompts after the server becomes healthy."""
-    total = len(IQ2_LOOP1_VISION_LONG_WARMUP_PROMPTS)
-    for idx, (prompt_id, prompt) in enumerate(IQ2_LOOP1_VISION_LONG_WARMUP_PROMPTS, 1):
+    prompts = list(WARMUP_PROMPTS)
+    total = len(prompts)
+    for idx, (prompt_id, prompt) in enumerate(prompts, 1):
         t0 = time.time()
         try:
             data = post_chat(
                 port,
                 [
-                    {"role": "system", "content": IQ2_LOOP1_VISION_LONG_WARMUP_SYSTEM_PROMPT},
+                    {"role": "system", "content": WARMUP_SYSTEM_PROMPT},
                     {"role": "user", "content": prompt},
                 ],
-                IQ2_LOOP1_VISION_LONG_WARMUP_MAX_TOKENS,
+                int(max_tokens or WARMUP_MAX_TOKENS),
             )
         except Exception as exc:  # noqa: BLE001
             print(f"warmup failed {idx}/{total} ({prompt_id}): {exc}", file=sys.stderr, flush=True)
@@ -311,12 +321,17 @@ def cmd_start(args) -> int:
         print("qwen4_loop.py start is Windows-only (use the native Windows llama-server.exe)", file=sys.stderr)
         return 2
     p = PROFILES[args.profile]
-    vision_long = bool(getattr(args, "vision_long", False))
-    required = [SERVER, p.model, ENGRAM]
-    if (args.loop or p.loop) > 1:
-        required.append(LOOP_FILE)
-    if args.mmproj or args.mmproj_path or vision_long:
-        required.append(MMPROJ if not args.mmproj_path else Path(args.mmproj_path))
+    try:
+        cfg = resolve_loop_config(p, args)
+    except ValueError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    paths = cfg["paths"]
+    required = [paths["server"], p.model, paths["engram"]]
+    if cfg["loop"] > 1:
+        required.append(paths["loop_gguf"])
+    if cfg["vision"]:
+        required.append(paths["mmproj"])
     missing = [str(x) for x in required if not x.exists()]
     if missing:
         print("missing files:\n  " + "\n  ".join(missing), file=sys.stderr)
@@ -334,84 +349,61 @@ def cmd_start(args) -> int:
         kill_pid(old_trim)
 
     LOGS_DIR.mkdir(exist_ok=True)
-    use_vision = bool(args.mmproj or args.mmproj_path or vision_long)
-    loop = args.loop or p.loop
-    if args.cache_mib is not None:
-        cache_mib = args.cache_mib
-    elif loop == 1 and vision_long and p.cache_mib_vision_long_loop1 > 0:
-        cache_mib = p.cache_mib_vision_long_loop1
-    elif vision_long:
-        cache_mib = p.cache_mib_vision_long
-    else:
-        cache_mib = p.cache_mib_vision if use_vision else p.cache_mib_text
-    if args.kv_resident is not None and args.kv_resident >= 0:
-        kv_resident = args.kv_resident
-    elif vision_long:
-        kv_resident = 8192
-    else:
-        kv_resident = p.kv_resident_vision if use_vision else p.kv_resident_text
-    trim_explicit = args.trim_above_mb is not None
-    trim_above_mb = args.trim_above_mb
-    if trim_above_mb is None:
-        if loop == 1 and vision_long and p.trim_above_mb_vision_long_loop1 > 0:
-            trim_above_mb = p.trim_above_mb_vision_long_loop1
-        else:
-            trim_above_mb = 5000.0
-    warmup_enabled = bool(loop == 1 and vision_long and p.warmup_vision_long_loop1)
-    use_after_load_trim = bool(warmup_enabled and not trim_explicit and trim_above_mb > 0)
     env = {
         **os.environ,
-        "LLAMA_QSA_COMPACT_INDEXER": "1",
         "CUDA_DEVICE_ORDER": "PCI_BUS_ID",
         "CUDA_VISIBLE_DEVICES": "0",
     }
-    kv_gather = p.kv_gather_vision if use_vision else p.kv_gather_text
-    if kv_resident > 0 and kv_gather:
-        env["GGML_CUDA_KV_RESIDENT_GATHER"] = "1"
-    else:
-        env.pop("GGML_CUDA_KV_RESIDENT_GATHER", None)
-    if loop == 1 and vision_long:
-        for item in p.env_vision_long_loop1:
-            k, sep, v = item.partition("=")
-            if sep:
-                env[k] = v
+    env.update(launch_mod.qwen4_server_env(cfg))
     for item in args.env:
         k, sep, v = item.partition("=")
         if not sep:
             print(f"bad --env {item!r}; expected KEY=VALUE", file=sys.stderr)
             return 2
         env[k] = v
-    cmd = server_args(p, args)
+    cmd = _apply_cli_overrides(launch_mod.qwen4_server_args(args.port, cfg), args)
     out_f = open(OUT_LOG, "w", encoding="utf-8")
     err_f = open(ERR_LOG, "w", encoding="utf-8")
     proc = subprocess.Popen(cmd, cwd=ROOT, env=env, stdout=out_f, stderr=err_f, creationflags=CREATE_NO_WINDOW)
     PID_FILE.write_text(str(proc.pid), encoding="ascii")
-    if use_after_load_trim:
-        emergency_mb = max(trim_above_mb, IQ2_LOOP1_VISION_LONG_TRIM_EMERGENCY_ABOVE_MB)
-        trim_pid = spawn_trim_watchdog(
-            proc.pid, emergency_mb, IQ2_LOOP1_VISION_LONG_TRIM_EMERGENCY_INTERVAL,
-            cooldown=IQ2_LOOP1_VISION_LONG_TRIM_EMERGENCY_COOLDOWN,
-        )
-        trim_desc = f"after-load+emergency>{emergency_mb:g}MB"
+    trim_mode = str(cfg.get("trim_mode") or "off")
+    trim_above = float(cfg.get("trim_above_mb") or 0.0)
+    if trim_mode == "after_load":
+        emergency_mb = max(trim_above, float(cfg.get("trim_emergency_mb") or 0.0))
+        if emergency_mb > 0:
+            trim_pid = spawn_trim_watchdog(
+                proc.pid, emergency_mb, float(cfg.get("trim_emergency_interval_s") or 2.0),
+                cooldown=float(cfg.get("trim_emergency_cooldown_s") or 0.0),
+            )
+            trim_desc = f"after-load+emergency>{emergency_mb:g}MB"
+        else:
+            trim_pid = None
+            trim_desc = "off"
+    elif trim_mode == "continuous" and trim_above > 0:
+        trim_pid = spawn_trim_watchdog(proc.pid, trim_above, args.trim_interval)
+        trim_desc = f"continuous>{trim_above:g}MB"
     else:
-        trim_pid = spawn_trim_watchdog(proc.pid, trim_above_mb, args.trim_interval)
-        trim_desc = f"{trim_above_mb:g}MB"
-    print(f"starting {p.quant} loop={args.loop or p.loop} ctx={args.ctx} cache={cache_mib}MiB "
-          f"kvres={kv_resident} gather={int(kv_resident > 0 and kv_gather)} trim={trim_desc} "
+        trim_pid = None
+        trim_desc = "off"
+    print(f"starting {cfg['quant']} loop={cfg['loop']} ctx={cfg['ctx']} cache={cfg['cache_mib']}MiB "
+          f"kvres={cfg['kv_resident']} gather={int(env.get('GGML_CUDA_KV_RESIDENT_GATHER') == '1')} "
+          f"trim={trim_desc} source={cfg.get('tuning_source')} "
           f"pid={proc.pid} trim_pid={trim_pid} port={args.port} ...", flush=True)
+    for warning in cfg.get("tuning_warnings") or []:
+        print(f"warning: {warning}", file=sys.stderr, flush=True)
     deadline = time.time() + args.wait
     while time.time() < deadline:
         if http_health(args.port):
-            if warmup_enabled:
-                if use_after_load_trim:
-                    trim_working_set(proc.pid)
-                    time.sleep(0.3)
+            if trim_mode == "after_load":
+                trim_working_set(proc.pid)
+                time.sleep(0.3)
+            if cfg.get("warmup"):
                 print(
-                    f"warming up MoE cache ({len(IQ2_LOOP1_VISION_LONG_WARMUP_PROMPTS)} generic prompts, "
-                    f"{IQ2_LOOP1_VISION_LONG_WARMUP_MAX_TOKENS} tokens each) ...",
+                    f"warming up MoE cache ({len(WARMUP_PROMPTS)} generic prompts, "
+                    f"{int(cfg.get('warmup_max_tokens') or WARMUP_MAX_TOKENS)} tokens each) ...",
                     flush=True,
                 )
-                if not run_warmup(args.port):
+                if not run_warmup(args.port, int(cfg.get("warmup_max_tokens") or WARMUP_MAX_TOKENS)):
                     if not http_health(args.port):
                         tail = ERR_LOG.read_text(encoding="utf-8", errors="replace")[-4000:]
                         print(f"server failed during warmup:\n{tail}", file=sys.stderr)
@@ -570,17 +562,17 @@ def main() -> int:
     st.add_argument("--loop", type=int, choices=(1, 2, 3), default=0, help="loop passes (default: profile; iq1=2 recommended, iq2=3)")
     st.add_argument("--ctx", type=int, default=163840)
     st.add_argument("--cache-mib", type=int, default=None)
-    st.add_argument("--kv-resident", type=int, default=-1, help="resident KV window cells (0 disables; default: profile)")
+    st.add_argument("--kv-resident", type=int, default=None, help="resident KV window cells (0 disables; default: tuning.json / baseline)")
     st.add_argument("--port", type=int, default=8765)
     st.add_argument("--kv", default="q4_0")
-    st.add_argument("--threads", type=int, default=4)
-    st.add_argument("--batch", type=int, default=4096)
-    st.add_argument("--ubatch", type=int, default=4096)
+    st.add_argument("--threads", type=int, default=None, help="override worker threads (default: tuning.json / baseline)")
+    st.add_argument("--batch", type=int, default=None, help="override logical batch size (default: tuning.json / baseline)")
+    st.add_argument("--ubatch", type=int, default=None, help="override physical batch size (default: tuning.json / baseline)")
     st.add_argument("--loop-cd", default="0")
-    st.add_argument("--mmproj", "--vision", action="store_true", dest="mmproj", help="enable image input (vision projector on GPU0)")
-    st.add_argument("--vision-long", action="store_true", help="long-context vision: GPU1 mmproj + cache4608/ubatch2048 + layer-major + warmup (IQ2 loop1); CPU mmproj for others")
+    st.add_argument("--mmproj", "--vision", action="store_true", dest="mmproj", help="enable image input (vision projector)")
+    st.add_argument("--vision-long", action="store_true", help="long-context vision mode (placement/cache/batch/trim/warmup resolved from tuning.json or the portable baseline)")
     st.add_argument("--mmproj-path", default="")
-    st.add_argument("--trim-above-mb", type=float, default=None, help="RSS trim threshold MB (default: 7500 for IQ2 loop1 vision-long one-shot after load + emergency 10000, else 5000; 0 disables)")
+    st.add_argument("--trim-above-mb", type=float, default=None, help="override RSS trim threshold in MB (0 disables; default: tuning.json / baseline)")
     st.add_argument("--trim-interval", type=float, default=0.25)
     st.add_argument("--env", action="append", default=[])
     st.add_argument("--extra", action="append", default=[])

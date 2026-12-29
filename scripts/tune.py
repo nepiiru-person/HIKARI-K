@@ -402,6 +402,8 @@ def _start_via_api(args: argparse.Namespace, target: dict[str, Any]) -> int:
         body["finalists"] = int(args.finalists)
     if getattr(args, "search_variants", False):
         body["search_variants"] = True
+    if str(getattr(args, "name", "") or "").strip():
+        body["name"] = str(args.name).strip()
     if args.yes:
         body["confirm_stop"] = True
     try:
@@ -465,6 +467,8 @@ def cmd_start(args: argparse.Namespace) -> int:
     }
     if getattr(args, "search_variants", False):
         kwargs["search_variants"] = True
+    if str(getattr(args, "name", "") or "").strip():
+        kwargs["name"] = str(args.name).strip()
     res = tuner.start_tuning(target, args.mode, **kwargs)
     if not res.get("ok"):
         print("start failed: " + str(res.get("error") or "unknown error"), file=sys.stderr)
@@ -711,6 +715,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--search-variants", "--find-ctx-quant", dest="search_variants",
                    action="store_true",
                    help="also search context length and quantization variants (speed-first)")
+    p.add_argument("--name", default="",
+                   help="save the tuning result under this name (selectable at model load)")
     p.add_argument("--yes", action="store_true", help="with --api: confirm stopping a loaded model")
     _add_api_arg(p)
     p.set_defaults(func=cmd_start)

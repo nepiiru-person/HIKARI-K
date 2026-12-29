@@ -1087,10 +1087,12 @@ def test_start_tuning_search_variants_light_distribution_and_winner(monkeypatch)
         return {"ok": True, "decode_tok_s_avg": score, "decode_tok_s_min": score - 0.2}
 
     res = tuner.start_tuning(_q4_target(), "light", search_variants=True,
+                             name="Variant Winner",
                              prepare=prep, runner=runner)
     assert res["ok"] is True, res
     job0 = res["job"]
     assert job0["search_variants"] is True
+    assert job0["name"] == "Variant Winner"
     assert job0["total_screen"] == 4
     assert job0["total_finalists"] == 2
     assert [v["key"] for v in job0["variants"]] == prep_calls
@@ -1132,6 +1134,15 @@ def test_start_tuning_search_variants_light_distribution_and_winner(monkeypatch)
     assert entry["auto"]["hardware_fingerprint"] == "hw-job"
     assert entry["auto"]["artifact_fingerprint"] == "art-" + best_key
     assert entry["auto"]["metrics"]["decode_tok_s_avg"] == job["best_metrics"]["decode_tok_s_avg"]
+    assert job["named_saved"] is True
+    named = tuning.get_named_tuning("qwen4-35b-a3b", "Variant Winner")
+    assert named is not None
+    assert named["target"]["key"] == best_key
+    assert named["target"]["quant"] == "IQ1_S" and named["target"]["ctx"] == 163840
+    assert named["config"] == job["best_config"]
+    assert named["metrics"] == job["best_metrics"]
+    assert named["mode"] == "light" and named["job_id"] == job["id"]
+    assert named["hardware_fingerprint"] == "hw-job"
 
 
 def test_start_tuning_search_variants_limits_skips_and_all_failed(monkeypatch):
@@ -1211,3 +1222,58 @@ def test_start_tuning_search_variants_limits_skips_and_all_failed(monkeypatch):
     res = tuner.start_tuning(_q4_target(), "light", search_variants=True,
                              prepare=prep, runner=runner)
     assert res == {"ok": False, "error": "candidate generation failed: bad gen"}
+
+
+def test_start_tuning_name_saves_named_tuning():
+    calls = []
+
+    def runner(prep, cfg, passes, **kw):
+        calls.append((prep["key"], passes))
+        return {"ok": True, "decode_tok_s_avg": 61.5, "decode_tok_s_min": 58.5,
+                "load_s": 2.0}
+
+    res = tuner.start_tuning(
+        _q4_target(), "medium", max_candidates=2, name="  My Named Tune  ",
+        prepare=lambda t, **kw: _prepared(t), runner=runner,
+    )
+    assert res["ok"] is True, res
+    assert res["job"]["name"] == "My Named Tune"
+    assert res["job"]["named_saved"] is False
+    assert tuner.wait_for_idle(10.0)
+    job = tuner.status_payload()["job"]
+    assert job["state"] == "done"
+    assert job["named_saved"] is True and job["named_error"] == ""
+    rec = job["named_tuning"]
+    assert rec["name"] == "My Named Tune"
+    assert rec["model_id"] == "qwen4-35b-a3b"
+    assert rec["target"]["key"] == KEY
+    assert rec["config"] == job["best_config"]
+    assert rec["metrics"] == job["best_metrics"]
+    assert rec["mode"] == "medium" and rec["job_id"] == job["id"]
+    assert rec["hardware_fingerprint"] == "hw-job"
+    named = tuning.list_named_tunings("qwen4-35b-a3b")
+    assert [n["name"] for n in named] == ["My Named Tune"]
+    assert tuning.get_named_tuning("qwen4-35b-a3b", "My Named Tune") == rec
+
+    # Same name replaces the previous named tuning.
+    res = tuner.start_tuning(
+        _q4_target(), "light", max_candidates=1, name="My Named Tune",
+        prepare=lambda t, **kw: _prepared(t), runner=runner,
+    )
+    assert res["ok"] is True
+    assert tuner.wait_for_idle(10.0)
+    job2 = tuner.status_payload()["job"]
+    assert job2["named_saved"] is True and job2["named_tuning"]["mode"] == "light"
+    assert [n["name"] for n in tuning.list_named_tunings("qwen4-35b-a3b")] == ["My Named Tune"]
+    assert job2["named_tuning"]["config"] == job2["best_config"]
+
+    # Too-long names and unnamed runs.
+    res = tuner.start_tuning(_q4_target(), "quick", name="x" * 81,
+                             prepare=lambda t, **kw: _prepared(t), runner=runner)
+    assert res == {"ok": False, "error": "name must be 80 characters or fewer"}
+    res = tuner.start_tuning(_q4_target(), "light", max_candidates=1,
+                             prepare=lambda t, **kw: _prepared(t), runner=runner)
+    assert res["ok"] is True
+    assert tuner.wait_for_idle(10.0)
+    job3 = tuner.status_payload()["job"]
+    assert job3["name"] == "" and job3["named_saved"] is False and job3["named_tuning"] is None

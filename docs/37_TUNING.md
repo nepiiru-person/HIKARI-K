@@ -36,9 +36,11 @@
   各プロファイルは `target`、`auto`、`manual` を別々に保持できる。
 - `auto` には `config`、`metrics`、`mode`、`measured_at`、`hardware`、`hardware_fingerprint`、
   `artifact_fingerprint`、`artifacts` を保存する。
-- `custom_targets` には TUI の `n` → 新規追加で登録した対象（モデル/量子化/loop/Vision/ctx）を
-  キー付きで保存する。`tuning_payload` はプリセットと同様にエントリ化して解決する。
-  API の追加・削除は `POST /api/tuning/target/add` / `POST /api/tuning/target/remove`。
+- `named_tunings` には TUI の `n` で名前を付けて開始したチューニング結果を保存する
+  （`name`、`model_id`、`target`、`config`、`metrics`、`mode`、`job_id`、`created_at`、
+  `hardware_fingerprint`）。同じ `model_id` + `name` は上書き。モデルロード時に選択すると、
+  その `target` の量子化/loop/Vision/ctx と `config` を明示的に適用して起動する
+  （`tuning_name`、解決元は `named`）。
 - `manual` には `config`、`metrics`（任意）、`updated_at`、`hardware`、`hardware_fingerprint` を保存する。
 - 書き込みは一時ファイル + `os.replace` の原子的更新。更新前の内容は `tuning.json.bak` に残す。
 - 壊れた JSON は `.bak` から復旧を試み、警告を返す。不正なセクションは無視して警告を表示する。
@@ -158,33 +160,39 @@ TUI の `n` ダイアログで `ctx・量子化も探索` をオンにすると�
 
 ## 5. TUI と手動チューニング
 
-### Main の `n` メニュー（チューニング選択 + 新規追加）
+### Main の `n`（新規チューニング作成）
 
 - 常設タブは `1 Main` / `2 Models` / `3 API` の3つ。旧 `4 Tuning` タブとキー `4` は廃止した。
 - Main 画面で `n` を押す（または Main の `チューニング [n]: ...` 行 / フッターの `チューニング` をクリック）と、
-  **「チューニングを選択」ダイアログ**が開く。
-  - 一覧: 先頭に選択中モデルの現在設定（`[選択中]`）、続いてプリセット、`tuning.json` の
-    カスタム対象（`[カスタム]`）、保存済みプロファイルの対象。`[手動]` / `[自動]` / `[基準]` バッジ付き。
-  - 末尾に `＋ 新規追加（選択中モデルから作成）` 行。`↑↓` で選択、`Enter` で対象を選んで実行、
-    `a`/`+` または新規追加行のクリックで新規追加、`Esc`/`q`/`n` でキャンセル。行クリックでも選択可能。
-- 対象を選ぶと「モデルをチューニング」ダイアログ（実行オプション）が開く:
-  - 対象モデルのタイトルとチューニングキー
-  - レベル: `light` / `medium` / `full`（既定 `medium`）
-  - チェックボックス: `ctx・量子化も探索（速度優先で最適な組み合わせを探索）`（既定オフ）
-  - キー操作: `1`/`2`/`3` で light/medium/full、`←→↑↓` でレベルを循環、`v`/`t`/Space で
-    ctx・量子化探索を切替、`Enter` で開始、`Esc`/`n` でキャンセル。マウスでレベル・チェックボックス・
-    `開始`・`キャンセル` をクリック可能。
-- **新規追加**（`a` / 新規追加行クリック）:
-  - 選択中モデルをベースに、`量子化`（利用可能な量子化一覧）、`loop`（Qwen4のみ 1/2/3）、
-    `画像`（Vision対応モデルのみ ON/OFF）、`ctx`（コンテキスト候補）をフォームで選択。
-  - `↑↓` で項目、`←→` または行クリックで値変更、`Enter` / `追加してチューニング` クリックで登録。
-  - 登録した対象は `tuning.json` の `custom_targets` に保存され、続けて実行オプション
-    （レベル / ctx・量子化探索）ダイアログが開く。失敗時はフォーム内にエラーを表示して留まる。
-  - `Esc` で選択メニューへ戻る。
-- 開始時にヘッダーが `Tuning…`（レベルと候補進捗、例 `Tuning… light 1/4`）に変わり、
-  完了・中止・失敗はフッターに通知される。実行中に `n` を押すと中止確認ダイアログを表示する。
+  **新規チューニング作成**を開始する:
+  1. 名前入力ダイアログ（`新規チューニング作成`）。既定値は対象モデルのタイトル。
+     空名・80文字超はエラー表示でダイアログに留まる。`Esc` でキャンセル。
+  2. 実行オプション「モデルをチューニング」:
+     - 対象モデルのタイトル・名前・チューニングキー
+     - レベル: `light` / `medium` / `full`（既定 `medium`）
+     - チェックボックス: `ctx・量子化も探索（速度優先で最適な組み合わせを探索）`（既定オフ）
+     - キー操作: `1`/`2`/`3` で light/medium/full、`←→↑↓` でレベルを循環、`v`/`t`/Space で
+       ctx・量子化探索を切替、`Enter` で開始、`Esc`/`n` でキャンセル。マウスでレベル・チェックボックス・
+       `開始`・`キャンセル` をクリック可能。
+  3. 開始時にヘッダーが `Tuning…`（レベルと候補進捗、例 `Tuning… light 1/4`）に変わり、
+     完了時に名前付きチューニングとして `named_tunings` へ自動保存される。完了通知は
+     `自動チューニング完了「<name>」...`。実行中に `n` を押すと中止確認ダイアログを表示する。
 - ロード中のモデルがある状態で開始すると確認モーダルを表示し、`y`/Enter で停止して開始する。
   API 側から `needs_confirmation` が返った場合も同じ確認を表示して `confirm_stop=true` で再送する。
+
+### モデルロード時のチューニング選択
+
+- Main で `Enter` / ダブルクリック / ロード実行時、選択中モデルに名前付きチューニング
+  （`named_tunings` のうち `model_id` が一致するもの）がある場合は
+  **「モデルをロード」選択ダイアログ**を表示する。
+  - `現在の設定でロード（チューニングなし）`: 従来どおり現在の設定でロード。
+  - 各名前付きチューニング: 名前・量子化・ctx・decode 指標を表示。選ぶとその `target`
+    （量子化/loop/Vision/ctx）を Main 設定へ反映し、`tuning_name=<name>` 付きで
+    `/api/server/start` を呼ぶ。サイドカーは保存済み `config` を明示適用して起動する
+    （`tuning_source="named"`、`tuning_name` を options に記録）。
+  - `＋ 新規作成（チューニング開始）`: 上記 `n` の新規チューニング作成（名前入力）へ進む。
+  - `↑↓` 選択、`Enter` 決定、`a`/`+` で新規作成、`Esc`/`q`/`n` キャンセル。行クリック対応。
+- 名前付きチューニングが無いモデルは従来どおり直接ロードする。
 - ヘッダー状態は 切断 > Tuning実行中 > ロード中 > ロード済み > ロード失敗 > 未ロード の優先順。
   Tuning 実行中はポーラーが約1秒間隔で `/api/tuning` を再取得する。
 - 手動プロファイルの編集・削除は CLI（`scripts/tune.py manual` / `reset`）、HTTP API、または
@@ -206,7 +214,7 @@ TUI の `n` ダイアログで `ctx・量子化も探索` をオンにすると�
 .\.venv\Scripts\python.exe scripts\tune.py start --preset 1 --mode full
 
 # ctx・量子化も探索（速度優先。--find-ctx-quant は別名）
-.\.venv\Scripts\python.exe scripts\tune.py start --preset 1 --mode medium --search-variants
+.\.venv\Scripts\python.exe scripts\tune.py start --preset 1 --mode medium --search-variants --name "My Fast Tune"
 
 # 稼働中の TUI サイドカーへ API 経由で依頼（ロード中は --yes か対話確認）
 .\.venv\Scripts\python.exe scripts\tune.py start --preset 1 --mode light --api http://127.0.0.1:8770 --yes
@@ -231,32 +239,35 @@ TUI の `n` ダイアログで `ctx・量子化も探索` をオンにすると�
 - `--json` で機械可読出力。`--api URL` は `status` / `cancel` / `start` を API 経由にする。
 - `start --mode` は `light` / `medium` / `full`（`quick` は medium 互換）。既定は `medium`。
   `--search-variants`（別名 `--find-ctx-quant`）で ctx・量子化探索を有効にする。
+  `--name NAME` を付けると完了結果を名前付きチューニングとして保存する（モデルロード時に選択可能）。
 - 結果表示には `best target: <quant> / ctx<N> (<key>)` 行が追加される（ctx・量子化探索時）。
 - `start --api` は非TTYで `needs_confirmation` の場合 `--yes` を要求する。ローカル `start` は
   `LLAMA_PORT` / `OPENAI_PORT` で正常な llama-server を検出すると拒否する。
 
 ### HTTP API
 
-- `GET /api/tuning` — 対象、カスタム対象（`custom_targets`）、エントリ（手動/自動/適用元/解決設定/警告）、
+- `GET /api/tuning` — 対象、名前付きチューニング（`named_tunings`）、エントリ（手動/自動/適用元/解決設定/警告）、
   ハードウェア、ストア警告、チューニング状態、前回実行、ログディレクトリ。
 - `GET /api/tuning/status` — `{"ok": true, "running": bool, "job": ...}`。
 - `POST /api/tuning/start` — `{target | key | profile, mode, max_candidates?, finalists?,
-  search_variants?, confirm_stop?}`。`mode` は `light` / `medium` / `full`（`quick` は互換）。
+  search_variants?, confirm_stop?, name?}`。`mode` は `light` / `medium` / `full`（`quick` は互換）。
   `search_variants: true`（別名 `find_ctx_quant: true`）で ctx・量子化も探索する。
+  `name` を付けると完了時に `named_tunings` へ保存し、job に `name` / `named_saved` /
+  `named_tuning` を記録する。
   ロード中のモデルがあり `confirm_stop` が無い場合は 409 + `needs_confirmation`。
   実行中も 409。その他の失敗は 400。
+- `POST /api/server/start` — 通常の `{profile, ctx, quant?, vision?, loop?}` に加え、
+  `tuning_name` を付けると `named_tunings` の保存済み設定を明示適用して起動する。
+  対象が無い場合は `named tuning not found: <name>` を返す。
 - `POST /api/tuning/cancel` — 実行中ジョブへ中止要求。`{"ok": true, "cancelled": bool, ...status}`。
 - `POST /api/tuning/manual` — `{key | target, config, metrics?}`。検証失敗は 400。
 - `POST /api/tuning/reset` — `{key | target, which: "manual"|"auto"|"all"}`、
   または `{which: "auto", all: true}` で全 auto 削除。
-- `POST /api/tuning/target/add` — `{target | key}` を検証して `custom_targets` に保存し、
-  `{ok, target, custom_targets}` を返す。失敗は 400。
-- `POST /api/tuning/target/remove` — `{key}` を `custom_targets` から削除。
 - `GET /api/status` に `tuning` 状態を含む。`GET /` の `features` に `"tuning"` を含む。
 
 ## 6. テストと検証（ローカル）
 
-- 実行: `.\.venv\Scripts\python.exe -m pytest -q` → **131 passed**（2026-12-29、`n` 選択メニュー + 新規追加後）。
+- 実行: `.\.venv\Scripts\python.exe -m pytest -q` → **133 passed**（2026-12-29、ロード時チューニング選択 + 名前付き保存後）。
 - 主なテスト:
   - `tests/test_tuning.py` — ストア/バックアップ復旧、キー、検証、指紋、解決順と警告、回帰防止、
     リセット、候補生成の上限・重複除外。
@@ -269,9 +280,10 @@ TUI の `n` ダイアログで `ctx・量子化も探索` をオンにすると�
   - `tests/test_tune_cli.py` — `scripts/tune.py` の各コマンド、API 確認フロー、進捗監視。
   - `tests/test_gui_tuning.py` — `/api/tuning*`、手動保存/削除、標準モデルの
     manual/auto/別HW/別成果物/不正設定の解決。
-  - `tests/test_tui.py` — Main の `n` 選択メニュー・新規追加フォーム（量子化/loop/画像/ctx）、
-    実行オプション（light/medium/full・ctx・量子化トグル・マウス・80x24）、開始確認・中止・エラー、
-    Main サマリー、ヘッダー進捗、完了通知、ポーラー。
+  - `tests/test_tui.py` — Main の `n` 新規作成（名前入力・検証）、実行オプション
+    （light/medium/full・ctx・量子化トグル・マウス・80x24）、モデルロード時のチューニング選択
+    （名前付き適用・現在設定・新規作成・クリック）、開始確認・中止・エラー、Main サマリー、
+    ヘッダー進捗、名前付き完了通知、ポーラー。
 - テスト中に見つけて修正した不具合:
   - `SnapshotPoller` が `threading.Thread._stop` を `Event` で上書きしており、スレッド終了/join 時に
     `TypeError: 'Event' object is not callable` が発生していた → `_stop_event` に改名。

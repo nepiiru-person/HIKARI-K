@@ -919,10 +919,13 @@ def _set_target_t1(app):
     app.selected = 0
 
 
-def _open_tuning_modal(app, *, level=None, variants=False, target_index=0):
+def _open_tuning_modal(app, *, level=None, variants=False, name="Test Tune"):
     app.handle_key("n")
-    assert app.modal and app.modal["kind"] == "tuning_menu"
-    app.modal["index"] = target_index
+    assert app.modal and app.modal["kind"] == "input"
+    assert app.modal["title"] == "新規チューニング作成"
+    app.handle_key("<ctrl-u>")
+    for ch in name:
+        app.handle_key(ch)
     app.handle_key("<enter>")
     assert app.modal and app.modal["kind"] == "tuning_options"
     if level:
@@ -959,39 +962,50 @@ def test_tui_main_tuning_dialog_options_and_summary():
     assert "64.20 tok/s" in text
     assert "cache4608" in text and "batch4096" in text
 
-    # Clicking the Main tuning line / footer token also opens the menu.
+    # Clicking the Main tuning line / footer token starts new tuning (name input).
     app.render()
     x, y = _click_target(app, "open_tuning")
     app.handle_key(f"<click:{x}:{y}>")
-    assert app.modal and app.modal["kind"] == "tuning_menu"
+    assert app.modal and app.modal["kind"] == "input"
+    assert app.modal["title"] == "新規チューニング作成"
     app.handle_key("<esc>")
     assert app.modal is None
 
-    # Key "4" no longer switches tabs; "n" opens the target menu.
+    # Key "4" no longer switches tabs; "n" opens the name input dialog.
     app.handle_key("4")
     assert app.view == "main" and app.modal is None
     app.handle_key("n")
     assert app.view == "main"
-    assert app.modal and app.modal["kind"] == "tuning_menu"
-    assert app.modal["targets"][0]["key"] == T1
-    app.console.print(app.render())
-    menu_text = app.console.export_text(clear=True)
-    for needle in (
-        "チューニングを選択", "実行するチューニングを選択:",
-        "＋ 新規追加（選択中モデルから作成）", "[手動]", "[選択中]", "キャンセル",
-    ):
-        assert needle in menu_text, needle
-    # Enter on the first row opens the options dialog for the current model.
+    assert app.modal and app.modal["kind"] == "input"
+    assert app.modal["title"] == "新規チューニング作成"
+    assert app.modal["buffer"] == "qwen4-35b-a3b IQ2_XXS loop1 Vision ON ctx131072"
+    assert "チューニング名" in app.modal["hint"]
+    # Empty and too-long names are rejected without closing the dialog.
+    app.handle_key("<ctrl-u>")
+    app.handle_key("<enter>")
+    assert app.modal and app.modal["kind"] == "input"
+    assert "チューニング名を入力してください" in app.modal.get("error", "")
+    app.handle_key("<ctrl-u>")
+    for ch in "x" * 81:
+        app.handle_key(ch)
+    app.handle_key("<enter>")
+    assert app.modal and app.modal["kind"] == "input"
+    assert "80文字以内" in app.modal.get("error", "")
+    # Type a custom name and continue to the options dialog.
+    app.handle_key("<ctrl-u>")
+    for ch in "My Qwen4 Tune":
+        app.handle_key(ch)
     app.handle_key("<enter>")
     assert app.modal and app.modal["kind"] == "tuning_options"
     assert app.modal["level"] == "medium"
     assert app.modal["search_variants"] is False
     assert app.modal["title"] == "モデルをチューニング"
+    assert app.modal["name"] == "My Qwen4 Tune"
     assert app.modal["target"]["key"] == T1
     app.console.print(app.render())
     text = app.console.export_text(clear=True)
     for needle in (
-        "モデルをチューニング", "対象:", T1,
+        "モデルをチューニング", "対象:", "名前: My Qwen4 Tune", T1,
         "light", "medium", "full", "ctx・量子化も探索", "開始", "キャンセル",
         "選択中の量子化・ctx の設定のみを探索します",
     ):
@@ -1040,12 +1054,12 @@ def test_tui_main_tuning_dialog_options_and_summary():
     assert any(c[4] == "modal_tune_start" for c in app._clickables)
     assert any(c[4] == "modal_cancel" for c in app._clickables)
 
-    # Esc / n cancels without posting.
+    # Esc cancels without posting.
     app.handle_key("<esc>")
     assert app.modal is None and client.posts == []
     app.handle_key("n")
-    assert app.modal is not None
-    app.handle_key("n")
+    assert app.modal and app.modal["kind"] == "input"
+    app.handle_key("<esc>")
     assert app.modal is None and client.posts == []
     assert app.notice == "キャンセルしました"
 
@@ -1061,156 +1075,120 @@ def test_tui_main_tuning_dialog_options_and_summary():
     app.tuning = saved_tuning
 
 
-def test_tui_tuning_menu_add_custom_target_and_standard_form():
+def test_tui_load_tuning_selection_menu_and_named_load():
     app, client = _tuning_app()
-    payload = _tuning_payload()
-    custom = {
-        "key": "qwen4-35b-a3b|IQ1_S|loop1|vision-off|ctx65536",
-        "model_id": "qwen4-35b-a3b", "quant": "IQ1_S", "loop": 1,
-        "vision": False, "ctx": 65536, "kind": "qwen4",
-        "title": "Custom Qwen4 IQ1_S ctx65536",
-    }
-    payload["custom_targets"] = [custom]
-    app.tuning = payload
+    app.tuning = _tuning_payload()
     _set_target_t1(app)
     app.view = "main"
-
-    app.handle_key("n")
-    assert app.modal and app.modal["kind"] == "tuning_menu"
-    keys = [t["key"] for t in app.modal["targets"]]
-    assert keys[0] == T1
-    assert T2 in keys and T3 in keys and TSTD in keys and custom["key"] in keys
-    assert len(keys) == 5  # current + 3 other presets + custom
-    app.handle_key("<up>")
-    assert app.modal["index"] == 5  # wraps to the new-add row
-    app.console.print(app.render())
-    menu_text = app.console.export_text(clear=True)
-    assert "＋ 新規追加（選択中モデルから作成）" in menu_text
-    assert "[カスタム]" in menu_text and "Custom Qwen4 IQ1_S ctx65536" in menu_text
-    app.render()
-    x, y = _click_target(app, "modal_menu_select", 4)
-    app.handle_key(f"<click:{x}:{y}>")
-    assert app.modal["kind"] == "tuning_options"
-    assert app.modal["target"]["key"] == custom["key"]
-    app.handle_key("<esc>")
-
-    # Add flow from the menu ("a").
-    app.handle_key("n")
-    assert app.modal["kind"] == "tuning_menu"
-    app.handle_key("a")
-    assert app.modal["kind"] == "tuning_add"
-    assert app.modal["title"] == "新規チューニング追加"
-    assert app.modal["target_kind"] == "qwen4"
-    assert app.modal["fields"] == ["quant", "loop", "vision", "ctx"]
-    assert app.modal["quant_options"] == ["IQ2_XXS", "IQ1_S"]
-    assert app.modal["loop_options"] == [1, 2, 3]
-    assert app.modal["vision_supported"] is True and app.modal["vision"] is True
-    assert app.modal["ctx_options"][-1] == 163840
-    assert app.modal["ctx_options"][app.modal["ctx_index"]] == 131072
-    app.console.print(app.render())
-    add_text = app.console.export_text(clear=True)
-    for needle in (
-        "新規チューニング追加", "モデル:", "量子化:", "loop:", "画像:", "ctx:",
-        "追加してチューニング", "キャンセル",
-    ):
-        assert needle in add_text, needle
-
-    # Cycle fields: quant IQ2_XXS->IQ1_S, loop 1->2, vision ON->OFF, ctx 131072->98304.
-    app.handle_key("<right>")
-    assert app.modal["quant_options"][app.modal["quant_index"]] == "IQ1_S"
-    app.handle_key("<down>")
-    app.handle_key("<right>")
-    assert app.modal["loop_options"][app.modal["loop_index"]] == 2
-    app.handle_key("<down>")
-    app.handle_key("<right>")
-    assert app.modal["vision"] is False
-    app.handle_key("<down>")
-    app.handle_key("<left>")
-    assert app.modal["ctx_options"][app.modal["ctx_index"]] == 98304
-    expected_key = "qwen4-35b-a3b|IQ1_S|loop2|vision-off|ctx98304"
-    stored = {
-        "key": expected_key, "model_id": "qwen4-35b-a3b", "quant": "IQ1_S",
-        "loop": 2, "vision": False, "ctx": 98304, "kind": "qwen4",
-        "title": "Stored custom",
+    named = {
+        "name": "Fast Config",
+        "model_id": "qwen4-35b-a3b",
+        "target": {
+            "key": "qwen4-35b-a3b|IQ1_S|loop2|vision-off|ctx65536",
+            "model_id": "qwen4-35b-a3b", "quant": "IQ1_S", "loop": 2,
+            "vision": False, "ctx": 65536, "kind": "qwen4",
+            "title": "Qwen4 IQ1_S loop2 ctx65536",
+        },
+        "config": {"cache_mib": 2048},
+        "metrics": {"decode_tok_s_avg": 55.5, "decode_tok_s_min": 52.0},
     }
-    client.responses["/api/tuning/target/add"] = {
-        "ok": True, "target": stored, "custom_targets": [custom, stored],
-    }
+    app.tuning["named_tunings"] = [named]
+    client.responses["/api/server/start"] = {"ok": True}
+    client.posts.clear()
     app._polls.clear()
-    app.handle_key("<enter>")
-    assert client.posts[-1][0] == "/api/tuning/target/add"
-    sent = client.posts[-1][1]["target"]
-    assert sent["key"] == expected_key
-    assert sent["model_id"] == "qwen4-35b-a3b" and sent["kind"] == "qwen4"
-    assert sent["quant"] == "IQ1_S" and sent["loop"] == 2
-    assert sent["vision"] is False and sent["ctx"] == 98304
-    assert app.modal["kind"] == "tuning_options"
-    assert app.modal["target"]["key"] == expected_key
-    assert app.modal["level"] == "medium"
-    assert app.notice == "チューニング対象を追加しました"
-    assert app._polls[-1] == (False, True)
-    assert [t["key"] for t in app.tuning["custom_targets"]] == [custom["key"], expected_key]
 
-    # After closing options, the menu lists the newly added custom target.
-    app.handle_key("<esc>")
-    app.handle_key("n")
-    assert app.modal["kind"] == "tuning_menu"
-    keys = [t["key"] for t in app.modal["targets"]]
-    assert expected_key in keys and custom["key"] in keys
+    # Loading a model with named tunings opens the load-time selection modal.
+    app.load_selected()
+    assert app.modal and app.modal["kind"] == "load_tuning_menu"
+    assert app.modal["profile_name"] == "qwen4-35b-a3b"
+    items = app.modal["items"]
+    assert [i["name"] for i in items] == ["Fast Config"]
     app.console.print(app.render())
-    assert "Stored custom" in app.console.export_text(clear=True)
+    text = app.console.export_text(clear=True)
+    for needle in (
+        "モデルをロード", "ロードするチューニングを選択:",
+        "現在の設定でロード（チューニングなし）", "Fast Config",
+        "[IQ1_S · ctx65536 · 55.50 tok/s (min 52.00)]",
+        "＋ 新規作成（チューニング開始）", "キャンセル",
+    ):
+        assert needle in text, needle
+    assert app.modal["index"] == 0
+    app.handle_key("<up>")
+    assert app.modal["index"] == 2
+    app.handle_key("<down>")
+    assert app.modal["index"] == 0
+    app.handle_key("<down>")
+    assert app.modal["index"] == 1
+    # Enter on the named tuning applies its target and loads with tuning_name.
+    app.handle_key("<enter>")
+    assert app.modal is None
+    assert app.configs["qwen4-35b-a3b"]["quant"] == "IQ1_S"
+    assert app.configs["qwen4-35b-a3b"]["loop"] == 2
+    assert app.configs["qwen4-35b-a3b"]["vision"] is False
+    assert app.configs["qwen4-35b-a3b"]["ctx"] == 65536
+    assert client.posts[-1] == ("/api/server/start", {
+        "profile": "qwen4-35b-a3b", "ctx": 65536,
+        "quant": "IQ1_S", "vision": False, "loop": 2,
+        "tuning_name": "Fast Config",
+    })
+    assert "Fast Config" in app.notice
+    assert app._awaiting_load is True
 
-    # Add failure keeps the form open and shows the error; Esc returns to menu.
-    app.handle_key("a")
-    assert app.modal["kind"] == "tuning_add"
-    client.responses["/api/tuning/target/add"] = {"ok": False, "error": "bad target"}
+    # Current-config row loads without tuning_name.
+    _set_target_t1(app)
+    app.status["server"] = {"running": False, "starting": False, "profile": "", "options": {}, "ctx": 0}
+    app.load_selected()
+    assert app.modal and app.modal["kind"] == "load_tuning_menu"
+    app.handle_key("<enter>")  # index 0
+    assert app.modal is None
+    assert client.posts[-1] == ("/api/server/start", {
+        "profile": "qwen4-35b-a3b", "ctx": 131072,
+        "quant": "IQ2_XXS", "vision": True, "loop": 1,
+    })
+    assert "tuning_name" not in client.posts[-1][1]
+
+    # Mouse click on named row performs the named load.
+    app.status["server"] = {"running": False, "starting": False, "profile": "", "options": {}, "ctx": 0}
+    app.load_selected()
+    app.render()
+    x, y = _click_target(app, "modal_load_select", 1)
+    app.handle_key(f"<click:{x}:{y}>")
+    assert client.posts[-1][1]["tuning_name"] == "Fast Config"
+    assert client.posts[-1][1]["quant"] == "IQ1_S"
+
+    # Last row starts new tuning (name input); Esc cancels back to Main.
+    app.status["server"] = {"running": False, "starting": False, "profile": "", "options": {}, "ctx": 0}
+    app.load_selected()
+    assert app.modal["kind"] == "load_tuning_menu"
+    app.modal["index"] = 2
     app.handle_key("<enter>")
-    assert app.modal["kind"] == "tuning_add"
-    assert app.modal["error"] == "追加失敗: bad target"
-    assert app.notice == "追加失敗: bad target"
-    assert app.notice_kind == "error"
-    app.console.print(app.render())
-    assert "追加失敗: bad target" in app.console.export_text(clear=True)
+    assert app.modal and app.modal["kind"] == "input"
+    assert app.modal["title"] == "新規チューニング作成"
     app.handle_key("<esc>")
-    assert app.modal["kind"] == "tuning_menu"
+    assert app.modal is None
+    app.load_selected()
     app.handle_key("a")
-    client.responses["/api/tuning/target/add"] = lambda p: (_ for _ in ()).throw(RuntimeError("boom"))
-    app.handle_key("<enter>")
-    assert app.modal["kind"] == "tuning_add"
-    assert app.modal["error"] == "追加失敗: boom"
-    app.handle_key("<esc>")
-    assert app.modal["kind"] == "tuning_menu"
+    assert app.modal and app.modal["kind"] == "input"
     app.handle_key("<esc>")
     assert app.modal is None
 
-    # Standard model add form has quant + ctx fields only; 80x24 and mouse work.
-    app.selected = 1
-    app.configs["qwen35-4b"]["ctx"] = 163840
-    app.handle_key("n")
-    assert app.modal["kind"] == "tuning_menu"
-    app.handle_key("a")
-    assert app.modal["kind"] == "tuning_add"
-    assert app.modal["fields"] == ["quant", "ctx"]
-    assert app.modal["loop_options"] == [1]
-    assert app.modal["vision_supported"] is False
-    assert app.modal["ctx_options"][app.modal["ctx_index"]] == 163840
+    # 80x24 layout fits.
     app.console = Console(record=True, width=80, height=24, force_terminal=True, color_system=None)
+    app.load_selected()
     app.console.print(app.render())
     small = app.console.export_text(clear=True)
     lines = small.splitlines()
     assert len(lines) <= 24 and max(len(line) for line in lines) <= 80
-    app.render()
-    x, y = _click_target(app, "modal_add_cycle", "ctx")
-    app.handle_key(f"<click:{x}:{y}>")
-    assert app.modal["ctx_options"][app.modal["ctx_index"]] == 196608
-    client.responses["/api/tuning/target/add"] = {"ok": True}
-    app.render()
-    x, y = _click_target(app, "modal_add_submit")
-    app.handle_key(f"<click:{x}:{y}>")
-    sent = client.posts[-1][1]["target"]
-    assert sent["key"] == "qwen35-4b|Q4_K_M|loop1|vision-off|ctx196608"
-    assert sent["kind"] == "standard" and sent["model_id"] == "qwen35-4b"
-    assert app.modal["kind"] == "tuning_options"
+    assert "Fast Config" in small
+    app.handle_key("<esc>")
+
+    # Named tunings for another model do not trigger the modal.
+    app.selected = 1
+    client.posts.clear()
+    app.load_selected()
+    assert app.modal is None
+    assert client.posts[-1][0] == "/api/server/start"
+    assert "tuning_name" not in client.posts[-1][1]
 
 
 def test_tui_main_tuning_start_confirm_cancel_and_errors():
@@ -1233,6 +1211,7 @@ def test_tui_main_tuning_start_confirm_cancel_and_errors():
     assert client.posts[-1] == ("/api/tuning/start", {
         "target": target0, "mode": "light",
         "confirm_stop": False, "search_variants": True,
+        "name": "Test Tune",
     })
     assert app.tuning_status["running"] is True
     assert app.notice == "自動チューニング（light・ctx/量子化探索）を開始しました"
@@ -1271,6 +1250,7 @@ def test_tui_main_tuning_start_confirm_cancel_and_errors():
     assert "full" in app.modal["message"]
     assert "ctx・量子化探索" in app.modal["message"]
     assert target0["title"] in app.modal["message"]
+    assert "名前: Test Tune" in app.modal["message"]
     app.handle_key("y")
     assert len(confirm_calls) == 2
     assert confirm_calls[1]["confirm_stop"] is True
@@ -1421,6 +1401,15 @@ def test_tui_tuning_summary_status_completion_and_snapshot():
     assert app.notice == "自動チューニング完了: 64.28 tok/s（自動プロファイル保存）"
     assert app.notice_kind == "ok"
     assert app._polls[-1] == (False, True)
+
+    # A named tuning run reports its saved name in the completion notice.
+    app._apply_tuning_status({"running": True, "job": {"id": "jn", "state": "running"}})
+    app._apply_tuning_status({"running": False, "job": {
+        "id": "jn", "state": "done", "saved": True, "name": "My Named",
+        "best_metrics": {"decode_tok_s_avg": 63.0},
+    }})
+    assert app.notice == "自動チューニング完了「My Named」: 63.00 tok/s（自動プロファイル保存）"
+    assert app.notice_kind == "ok"
 
     # Variant search completion reports the optimal quant/ctx.
     app._apply_tuning_status({"running": True, "job": {"id": "jv", "state": "running"}})

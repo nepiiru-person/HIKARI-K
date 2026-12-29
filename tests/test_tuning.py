@@ -663,64 +663,80 @@ def test_standard_candidates_quick_and_full():
 
 
 # ---------------------------------------------------------------------------
-# custom tuning targets
+# named tunings
 # ---------------------------------------------------------------------------
-def test_custom_targets_store_roundtrip_and_normalization(tmp_path):
+def test_named_tunings_store_roundtrip_and_normalization(tmp_path):
     path = tmp_path / "tuning.json"
     target = dict(TARGET, key=KEY, kind="qwen4", title="Custom Target")
-    stored = tuning.add_custom_target(target, path=path)
-    assert stored == {
-        "key": KEY, "model_id": "qwen4-35b-a3b", "quant": "IQ2_XXS",
-        "loop": 1, "vision": True, "ctx": 131072, "kind": "qwen4",
-        "title": "Custom Target",
-    }
-    assert tuning.list_custom_targets(path) == [stored]
-    assert json.loads(path.read_text(encoding="utf-8"))["custom_targets"][KEY] == stored
+    rec = tuning.save_named_tuning(
+        "My Tune", target, GOOD_CFG, METRICS_60,
+        mode="medium", job_id="job1", hardware={"fingerprint": "hw-leaf"}, path=path,
+    )
+    assert rec["name"] == "My Tune"
+    assert rec["model_id"] == "qwen4-35b-a3b"
+    assert rec["target"]["key"] == KEY
+    assert rec["config"] == GOOD_CFG and rec["metrics"] == METRICS_60
+    assert rec["mode"] == "medium" and rec["job_id"] == "job1"
+    assert rec["hardware_fingerprint"] == "hw-leaf"
+    assert rec["created_at"]
+    assert tuning.list_named_tunings(path=path) == [rec]
+    assert tuning.list_named_tunings("qwen4-35b-a3b", path=path) == [rec]
+    assert tuning.list_named_tunings("other-model", path=path) == []
+    assert tuning.get_named_tuning("qwen4-35b-a3b", "My Tune", path=path) == rec
+    assert tuning.get_named_tuning("qwen4-35b-a3b", "missing", path=path) is None
 
-    # Profiles and custom targets coexist.
+    # Profiles and named tunings coexist.
     tuning.save_manual_profile(KEY, target, GOOD_CFG, hardware=HW_A, path=path)
     store = tuning.load_store(path)
-    assert store["custom_targets"][KEY]["title"] == "Custom Target"
+    assert store["named_tunings"][0]["name"] == "My Tune"
     assert "manual" in store["profiles"][KEY]
 
-    # Adding the same key updates it without duplicating; title falls back to empty.
-    updated = dict(target, title="Updated")
-    tuning.add_custom_target(updated, path=path)
-    assert len(tuning.list_custom_targets(path)) == 1
-    assert tuning.list_custom_targets(path)[0]["title"] == "Updated"
-    tuning.add_custom_target({"key": KEY}, path=path)
-    assert tuning.list_custom_targets(path)[0]["title"] == ""
+    # Adding the same model+name replaces it; other names remain.
+    tuning.save_named_tuning("Second", target, {"batch": 1}, {}, path=path)
+    rec2 = tuning.save_named_tuning("My Tune", target, {"batch": 1024}, None, path=path)
+    assert rec2["config"] == {"batch": 1024} and rec2["metrics"] == {}
+    assert [i["name"] for i in tuning.list_named_tunings(path=path)] == ["Second", "My Tune"]
 
-    # Invalid inputs raise ValueError.
+    # Validation errors.
     with pytest.raises(ValueError):
-        tuning.add_custom_target("bad", path=path)
+        tuning.save_named_tuning("", target, GOOD_CFG, path=path)
     with pytest.raises(ValueError):
-        tuning.add_custom_target({"key": "bad-key"}, path=path)
+        tuning.save_named_tuning("x" * 81, target, GOOD_CFG, path=path)
     with pytest.raises(ValueError):
-        tuning.add_custom_target({"key": KEY, "kind": "weird"}, path=path)
+        tuning.save_named_tuning("n", "bad", GOOD_CFG, path=path)
+    with pytest.raises(ValueError):
+        tuning.save_named_tuning("n", {"key": "bad-key"}, GOOD_CFG, path=path)
+    with pytest.raises(ValueError):
+        tuning.save_named_tuning("n", target, "bad", path=path)
+    with pytest.raises(ValueError):
+        tuning.save_named_tuning("n", dict(target, kind="weird"), GOOD_CFG, path=path)
 
-    assert tuning.remove_custom_target(KEY, path=path) is True
-    assert tuning.list_custom_targets(path) == []
-    assert "custom_targets" not in tuning.load_store(path)
-    assert tuning.remove_custom_target(KEY, path=path) is False
-    # Existing profile survives removal of only the custom target.
+    # Removal by model_id + name.
+    assert tuning.remove_named_tuning("qwen4-35b-a3b", "Second", path=path) is True
+    assert tuning.remove_named_tuning("qwen4-35b-a3b", "Second", path=path) is False
+    assert tuning.remove_named_tuning("other", "My Tune", path=path) is False
+    assert [i["name"] for i in tuning.list_named_tunings(path=path)] == ["My Tune"]
+    assert tuning.remove_named_tuning("qwen4-35b-a3b", "My Tune", path=path) is True
+    assert "named_tunings" not in tuning.load_store(path)
     assert "manual" in tuning.load_store(path)["profiles"][KEY]
 
-    # Malformed / invalid custom target entries are ignored with warnings.
+    # Malformed / invalid named tuning entries are ignored with warnings.
     path.write_text(json.dumps({
         "version": 1,
         "profiles": {},
-        "custom_targets": [
-            {"key": "bad-key"},
-            "nope",
-            {"key": KEY, "kind": "weird", "title": "T"},
+        "named_tunings": [
+            {"name": "", "target": {"key": KEY}, "config": {}},
+            {"name": "BadKey", "target": {"key": "bad-key"}, "config": {}},
+            {"name": "BadCfg", "target": {"key": KEY}, "config": "bad"},
+            {"name": "T", "target": {"key": KEY, "kind": "weird"}, "config": {"batch": 1}},
+            {"name": "U", "target": {"key": KEY}, "config": {"batch": 2}},
         ],
     }), encoding="utf-8")
     store, warnings = tuning.load_store(path, with_warnings=True)
-    assert set(store["custom_targets"]) == {KEY}
-    assert store["custom_targets"][KEY]["kind"] == "qwen4"
-    assert any("invalid custom tuning target" in w for w in warnings)
-    path.write_text(json.dumps({"profiles": {}, "custom_targets": "bad"}), encoding="utf-8")
+    assert [i["name"] for i in store["named_tunings"]] == ["T", "U"]
+    assert store["named_tunings"][0]["target"]["kind"] == "qwen4"
+    assert any("invalid named tuning" in w for w in warnings)
+    path.write_text(json.dumps({"profiles": {}, "named_tunings": "bad"}), encoding="utf-8")
     store, warnings = tuning.load_store(path, with_warnings=True)
-    assert "custom_targets" not in store
+    assert "named_tunings" not in store
     assert any("not a list or object" in w for w in warnings)

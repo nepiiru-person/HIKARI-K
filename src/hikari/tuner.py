@@ -1203,6 +1203,24 @@ def _execute_job(job: dict[str, Any], variants: list[dict[str, Any]],
             )
         else:
             message = "kept existing matching auto profile (measured result was not faster)"
+        name_s = str(job.get("name") or "")
+        named_saved = False
+        named_record: dict[str, Any] | None = None
+        named_error = ""
+        if name_s:
+            try:
+                named_record = tuning.save_named_tuning(
+                    name_s, best_target, best["config"], best_metrics,
+                    mode=mode, job_id=str(job.get("id") or ""),
+                    hardware=best_prep.get("hardware") or job.get("hardware") or {},
+                )
+                named_saved = True
+            except Exception as exc:  # noqa: BLE001
+                named_error = str(exc)
+                with _JOB_LOCK:
+                    job["warnings"] = list(job.get("warnings") or []) + [
+                        f"failed to save named tuning: {exc}"
+                    ]
         finished = tuning.now_iso()
         _update_job(
             job, state="done", stage="done", current=None, message=message,
@@ -1218,6 +1236,9 @@ def _execute_job(job: dict[str, Any], variants: list[dict[str, Any]],
             best_metrics=deepcopy(best_metrics),
             best_key=best_key,
             best_target=best_target,
+            named_saved=named_saved,
+            named_tuning=deepcopy(named_record) if named_record is not None else None,
+            named_error=named_error,
             error="",
         )
     except _Cancelled:
@@ -1278,6 +1299,7 @@ def start_tuning(
     max_candidates: int | None = None,
     finalists: int | None = None,
     search_variants: bool = False,
+    name: str = "",
     prepare: Callable[..., dict[str, Any]] | None = None,
     runner: Callable[..., dict[str, Any]] | None = None,
     store_path: str | os.PathLike[str] | None = None,
@@ -1288,6 +1310,9 @@ def start_tuning(
     mode_s = str(mode or "quick").strip().lower()
     if mode_s not in ("light", "medium", "quick", "full"):
         return {"ok": False, "error": "mode must be 'light', 'medium', 'quick', or 'full'"}
+    name_s = str(name or "").strip()
+    if len(name_s) > 80:
+        return {"ok": False, "error": "name must be 80 characters or fewer"}
     if is_running():
         return {"ok": False, "error": "a tuning job is already running"}
     try:
@@ -1441,6 +1466,10 @@ def start_tuning(
         "completed_finalists": 0,
         "finalists": [],
         "search_variants": bool(search_variants),
+        "name": name_s,
+        "named_saved": False,
+        "named_tuning": None,
+        "named_error": "",
         "variants": [
             {
                 "key": v.get("key"),

@@ -834,96 +834,95 @@ def test_standard_server_start_portable_manual_auto_and_mismatch(tmp_path, monke
 
 
 # ---------------------------------------------------------------------------
-# custom tuning targets
+# named tunings
 # ---------------------------------------------------------------------------
-def test_tuning_payload_includes_custom_targets_and_entries():
-    target = tuning.target_from_key(KEY_CUSTOM, kind="standard")
-    target["title"] = "Custom Target"
-    stored = tuning.add_custom_target(target)
-    assert stored["key"] == KEY_CUSTOM
-
+def test_tuning_payload_includes_named_tunings():
+    target = tuning.target_from_key(KEY_STD, kind="standard")
+    rec = tuning.save_named_tuning(
+        "Fast Std", target, {"batch": 2048, "ubatch": 512, "threads": 8},
+        {"decode_tok_s_avg": 42.5, "decode_tok_s_min": 40.0},
+        mode="medium", job_id="job-1", hardware=HW,
+    )
     payload = gui.tuning_payload()
-    assert [t["key"] for t in payload["custom_targets"]] == [KEY_CUSTOM]
-    assert payload["custom_targets"][0]["title"] == "Custom Target"
-    info = payload["entries"][KEY_CUSTOM]
-    assert info["key"] == KEY_CUSTOM
-    assert info["active_source"] == "baseline"
-    assert info["target"]["model_id"] == "qwen3.5-4b"
-    assert info["target"]["ctx"] == 131072
-    assert info["config"]["batch"] == 512
-    # Preset targets still present alongside custom targets.
+    assert payload["named_tunings"] == [rec]
+    assert payload["named_tunings"][0]["name"] == "Fast Std"
+    assert payload["named_tunings"][0]["model_id"] == "qwen3.5-4b"
+    assert payload["named_tunings"][0]["target"]["key"] == KEY_STD
     assert {KEY1, KEY2, KEY3, KEY_STD} <= set(payload["entries"])
-    # A stored profile for the custom key is reflected in its entry.
-    tuning.save_manual_profile(
-        KEY_CUSTOM, target, {"batch": 768, "ubatch": 128, "threads": 6}, hardware=HW)
-    info = gui.tuning_payload()["entries"][KEY_CUSTOM]
-    assert info["active_source"] == "manual"
-    assert info["config"]["batch"] == 768 and info["config"]["threads"] == 6
+
+    # Named tunings are listed per model without affecting profiles/entries.
+    other = tuning.target_from_key(KEY1, kind="qwen4")
+    tuning.save_named_tuning("Qwen4 fast", other, {"cache_mib": 4608}, {}, path=None)
+    payload = gui.tuning_payload()
+    by_name = {n["name"]: n for n in payload["named_tunings"]}
+    assert set(by_name) == {"Fast Std", "Qwen4 fast"}
+    assert by_name["Qwen4 fast"]["model_id"] == "qwen4-35b-a3b"
+    assert tuning.list_named_tunings("qwen3.5-4b") == [rec]
 
 
-def test_add_and_remove_tuning_target_requests(monkeypatch):
-    target = tuning.target_from_key(KEY_CUSTOM, kind="standard")
-    res = gui.add_tuning_target_request({"target": target})
+def test_start_tuning_request_forwards_name_and_search(monkeypatch):
+    mgr = _FakeManager()
+    monkeypatch.setattr(gui, "MANAGER", mgr)
+    starts = []
+
+    def fake_start(target, mode="quick", **kwargs):
+        starts.append((target, mode, kwargs))
+        return {"ok": True, "job": {"id": "job-n"}}
+
+    monkeypatch.setattr(tuner, "start_tuning", fake_start)
+    monkeypatch.setattr(tuner, "is_running", lambda: False)
+    monkeypatch.setattr(tuner, "status_payload", lambda: {
+        "running": True, "job": {"id": "job-n", "state": "running"},
+    })
+    res = gui.start_tuning_request({
+        "key": KEY1, "mode": "medium", "search_variants": True,
+        "name": "My Tune",
+    })
     assert res["ok"] is True
-    assert res["target"]["key"] == KEY_CUSTOM
-    assert res["target"]["kind"] == "standard"
-    assert [t["key"] for t in res["custom_targets"]] == [KEY_CUSTOM]
+    target, mode, kwargs = starts[-1]
+    assert target["key"] == KEY1
+    assert mode == "medium"
+    assert kwargs == {"search_variants": True, "name": "My Tune"}
 
-    # Key-only body resolves through _target_from_body.
-    res = gui.add_tuning_target_request({"key": KEY1})
-    assert res["ok"] is True and res["target"]["key"] == KEY1
-    assert [t["key"] for t in res["custom_targets"]] == [KEY_CUSTOM, KEY1]
+    res = gui.start_tuning_request({"key": KEY1, "name": "  "})
+    assert res["ok"] is True
+    assert starts[-1][2] == {}
 
-    assert gui.add_tuning_target_request({}) == {"ok": False, "error": "target is required"}
-    res = gui.add_tuning_target_request({"target": {"model_id": "nope-model-xyz"}})
-    assert res["ok"] is False and "unknown model/profile" in res["error"]
-    orig_add = gui.tuning_mod.add_custom_target
-    monkeypatch.setattr(gui.tuning_mod, "add_custom_target",
-                        lambda target: (_ for _ in ()).throw(ValueError("bad target")))
-    assert gui.add_tuning_target_request({"target": target}) == {
-        "ok": False, "error": "bad target"}
-    monkeypatch.setattr(gui.tuning_mod, "add_custom_target",
-                        lambda target: (_ for _ in ()).throw(RuntimeError("disk full")))
-    assert gui.add_tuning_target_request({"target": target}) == {
-        "ok": False, "error": "failed to save tuning target: disk full"}
-    monkeypatch.setattr(gui.tuning_mod, "add_custom_target", orig_add)
-    # Ensure fixture store is clean for the next assertions.
-    tuning.remove_custom_target(KEY_CUSTOM)
-    tuning.remove_custom_target(KEY1)
-    tuning.add_custom_target(target)
-
-    res = gui.remove_tuning_target_request({"key": KEY_CUSTOM})
-    assert res == {
-        "ok": True, "key": KEY_CUSTOM, "removed": True, "custom_targets": [],
-    }
-    res = gui.remove_tuning_target_request({"key": KEY_CUSTOM})
-    assert res["ok"] is True and res["removed"] is False
-    assert gui.remove_tuning_target_request({}) == {"ok": False, "error": "key is required"}
-    monkeypatch.setattr(gui.tuning_mod, "remove_custom_target",
-                        lambda key: (_ for _ in ()).throw(RuntimeError("boom")))
-    assert gui.remove_tuning_target_request({"key": KEY_CUSTOM}) == {
-        "ok": False, "error": "failed to remove tuning target: boom"}
+    # Named tuning lookup on the existing start flow still works when loaded.
+    assert res["job"] == {"id": "job-n", "state": "running"}
 
 
-def test_http_post_tuning_target_routes():
-    target = tuning.target_from_key(KEY_CUSTOM, kind="standard")
-    harness = _HandlerHarness("/api/tuning/target/add", {"target": target})
-    harness.do_POST()
-    status, data = harness.responses[-1]
-    assert status == 200 and data["ok"] is True
-    assert data["target"]["key"] == KEY_CUSTOM
-    assert [t["key"] for t in data["custom_targets"]] == [KEY_CUSTOM]
+def test_standard_server_start_named_tuning_applies_saved_config(tmp_path, monkeypatch):
+    calls, trim_calls = _standard_start_patch(monkeypatch, tmp_path)
+    target = tuning.target_from_key(KEY_STD, kind="standard")
+    tuning.save_named_tuning(
+        "Fast Std", target, {"batch": 2048, "ubatch": 512, "threads": 8},
+        {"decode_tok_s_avg": 42.5}, mode="medium", job_id="j1", hardware=HW,
+    )
+    res, options, call = _start_standard(calls, quant="Q4_K_M", tuning_name="Fast Std")
+    assert res["ok"], res
+    assert res["batch"] == 2048 and res["ubatch"] == 512 and res["threads"] == 8
+    assert res["tuning_source"] == "named"
+    assert res["tuning_name"] == "Fast Std"
+    assert options["tuning_source"] == "named"
+    assert options["tuning_name"] == "Fast Std"
+    args = call["args"]
+    assert args[args.index("--batch-size") + 1] == "2048"
+    assert args[args.index("--ubatch-size") + 1] == "512"
+    assert args[args.index("--threads") + 1] == "8"
 
-    harness = _HandlerHarness("/api/tuning/target/add", {})
-    harness.do_POST()
-    assert harness.responses[-1] == (400, {"ok": False, "error": "target is required"})
+    # Minimal request (profile + tuning_name) derives ctx/vision from the record.
+    res2, options2, call2 = _start_standard(calls, ctx=0, tuning_name="Fast Std")
+    assert res2["ok"], res2
+    assert res2["ctx"] == 262144 and res2["vision"] is False
+    assert res2["batch"] == 2048
 
-    harness = _HandlerHarness("/api/tuning/target/remove", {"key": KEY_CUSTOM})
-    harness.do_POST()
-    status, data = harness.responses[-1]
-    assert status == 200 and data["ok"] is True and data["removed"] is True
-    assert data["custom_targets"] == []
+    res_missing, options_missing, _call = _start_standard(calls, quant="Q4_K_M",
+                                                          tuning_name="Missing")
+    assert res_missing == {"ok": False, "error": "named tuning not found: Missing"}
+    assert options_missing == {}
 
-    harness = _HandlerHarness("/api/tuning/target/remove", {})
-    harness.do_POST()
-    assert harness.responses[-1] == (400, {"ok": False, "error": "key is required"})
+    # Removing the named tuning makes it unavailable.
+    assert tuning.remove_named_tuning("qwen3.5-4b", "Fast Std") is True
+    res_gone, _, _ = _start_standard(calls, quant="Q4_K_M", tuning_name="Fast Std")
+    assert res_gone == {"ok": False, "error": "named tuning not found: Fast Std"}

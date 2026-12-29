@@ -84,40 +84,58 @@ def _normalize_store(raw: Any) -> tuple[dict[str, Any], list[str]]:
                 warnings.append(f"ignoring invalid '{section}' section in {key}")
         if item:
             clean[key] = item
-    custom_targets: dict[str, Any] = {}
-    raw_targets = raw.get("custom_targets")
-    if raw_targets is not None:
-        if isinstance(raw_targets, dict):
-            items = list(raw_targets.values())
-        elif isinstance(raw_targets, list):
-            items = raw_targets
+    named_raw = raw.get("named_tunings")
+    named_out: list[dict[str, Any]] = []
+    if named_raw is not None:
+        if isinstance(named_raw, dict):
+            named_items = list(named_raw.values())
+        elif isinstance(named_raw, list):
+            named_items = named_raw
         else:
-            items = []
-            warnings.append("tuning.json 'custom_targets' is not a list or object; ignoring")
-        for item in items:
+            named_items = []
+            warnings.append("tuning.json 'named_tunings' is not a list or object; ignoring")
+        seen_names: dict[tuple[str, str], int] = {}
+        for item in named_items:
             if not isinstance(item, dict):
-                warnings.append("ignoring invalid custom tuning target")
+                warnings.append("ignoring invalid named tuning")
                 continue
-            key = str(item.get("key") or "")
+            name = str(item.get("name") or "").strip()
+            target = item.get("target")
+            config = item.get("config")
+            key = str(target.get("key") or "") if isinstance(target, dict) else ""
             parsed = parse_key(key)
-            if parsed is None:
-                warnings.append(f"ignoring invalid custom tuning target {key!r}")
+            if not name or len(name) > 80 or not isinstance(target, dict) \
+                    or parsed is None or not isinstance(config, dict):
+                warnings.append(f"ignoring invalid named tuning {name or key!r}")
                 continue
-            kind = str(item.get("kind") or ("qwen4" if key.startswith("qwen4-") else "standard"))
+            kind = str(target.get("kind") or ("qwen4" if key.startswith("qwen4-") else "standard"))
             if kind not in ("qwen4", "standard"):
                 kind = "qwen4" if key.startswith("qwen4-") else "standard"
-            custom_targets[key] = {
-                "key": key,
-                **parsed,
-                "kind": kind,
-                "title": str(item.get("title") or ""),
+            tgt = {"key": key, **parsed, "kind": kind, "title": str(target.get("title") or "")}
+            model_id = str(tgt.get("model_id") or "")
+            rec = {
+                "name": name,
+                "model_id": model_id,
+                "target": tgt,
+                "config": deepcopy(config),
+                "metrics": deepcopy(item.get("metrics")) if isinstance(item.get("metrics"), dict) else {},
+                "mode": str(item.get("mode") or ""),
+                "job_id": str(item.get("job_id") or ""),
+                "created_at": str(item.get("created_at") or ""),
+                "hardware_fingerprint": str(item.get("hardware_fingerprint") or ""),
             }
+            sig = (model_id, name)
+            if sig in seen_names:
+                named_out[seen_names[sig]] = rec
+            else:
+                seen_names[sig] = len(named_out)
+                named_out.append(rec)
     result: dict[str, Any] = {
         "version": int(raw.get("version") or TUNING_VERSION),
         "profiles": clean,
     }
-    if custom_targets:
-        result["custom_targets"] = custom_targets
+    if named_out:
+        result["named_tunings"] = named_out
     return result, warnings
 
 
@@ -157,13 +175,13 @@ def save_store(store: dict[str, Any], path: str | os.PathLike[str] | None = None
             if isinstance(k, str) and isinstance(entry, dict)
         },
     }
-    targets = store.get("custom_targets")
-    if isinstance(targets, dict) and targets:
-        clean["custom_targets"] = {
-            str(k): dict(v)
-            for k, v in targets.items()
-            if isinstance(k, str) and isinstance(v, dict)
-        }
+    named = store.get("named_tunings")
+    if isinstance(named, list) and named:
+        clean["named_tunings"] = [
+            {k: deepcopy(v) for k, v in item.items()}
+            for item in named
+            if isinstance(item, dict)
+        ]
     if p.exists():
         try:
             shutil.copy2(p, p.with_name(p.name + ".bak"))
@@ -184,45 +202,92 @@ def save_store(store: dict[str, Any], path: str | os.PathLike[str] | None = None
     return p
 
 
-def list_custom_targets(path: str | os.PathLike[str] | None = None) -> list[dict[str, Any]]:
+def list_named_tunings(model_id: str | None = None,
+                       path: str | os.PathLike[str] | None = None) -> list[dict[str, Any]]:
     store = load_store(path)
-    targets = store.get("custom_targets")
-    if not isinstance(targets, dict):
+    items = store.get("named_tunings")
+    if not isinstance(items, list):
         return []
-    return [deepcopy(item) for item in targets.values() if isinstance(item, dict)]
+    out = [deepcopy(item) for item in items if isinstance(item, dict)]
+    if model_id is not None:
+        out = [item for item in out if str(item.get("model_id") or "") == str(model_id)]
+    return out
 
 
-def add_custom_target(target: Any, path: str | os.PathLike[str] | None = None) -> dict[str, Any]:
+def get_named_tuning(model_id: str, name: str,
+                     path: str | os.PathLike[str] | None = None) -> dict[str, Any] | None:
+    for item in list_named_tunings(model_id, path=path):
+        if str(item.get("name") or "") == str(name):
+            return item
+    return None
+
+
+def save_named_tuning(name: str, target: dict[str, Any], config: dict[str, Any],
+                      metrics: dict[str, Any] | None = None, *,
+                      mode: str = "", job_id: str = "",
+                      hardware: dict[str, Any] | None = None,
+                      path: str | os.PathLike[str] | None = None) -> dict[str, Any]:
+    name_s = str(name or "").strip()
+    if not name_s:
+        raise ValueError("name is required")
+    if len(name_s) > 80:
+        raise ValueError("name must be 80 characters or fewer")
     if not isinstance(target, dict):
         raise ValueError("target must be an object")
     key = str(target.get("key") or "")
     parsed = parse_key(key)
     if parsed is None:
         raise ValueError("invalid tuning target key")
+    if not isinstance(config, dict):
+        raise ValueError("config must be an object")
     kind = str(target.get("kind") or ("qwen4" if key.startswith("qwen4-") else "standard"))
     if kind not in ("qwen4", "standard"):
         raise ValueError("target kind must be qwen4 or standard")
-    store = load_store(path)
-    targets = store.setdefault("custom_targets", {})
-    item = {
-        "key": key,
-        **parsed,
-        "kind": kind,
-        "title": str(target.get("title") or ""),
+    tgt = {"key": key, **parsed, "kind": kind, "title": str(target.get("title") or "")}
+    model_id = str(tgt.get("model_id") or "")
+    hw = hardware if isinstance(hardware, dict) else {}
+    rec: dict[str, Any] = {
+        "name": name_s,
+        "model_id": model_id,
+        "target": tgt,
+        "config": deepcopy(config),
+        "metrics": deepcopy(metrics) if isinstance(metrics, dict) else {},
+        "mode": str(mode or ""),
+        "job_id": str(job_id or ""),
+        "created_at": now_iso(),
+        "hardware_fingerprint": str(hw.get("fingerprint") or ""),
     }
-    targets[key] = item
-    save_store(store, path)
-    return deepcopy(item)
-
-
-def remove_custom_target(key: str, path: str | os.PathLike[str] | None = None) -> bool:
     store = load_store(path)
-    targets = store.get("custom_targets")
-    if not isinstance(targets, dict) or str(key) not in targets:
+    items = store.get("named_tunings")
+    items = list(items) if isinstance(items, list) else []
+    items = [
+        item for item in items
+        if not (isinstance(item, dict) and str(item.get("model_id") or "") == model_id
+                and str(item.get("name") or "") == name_s)
+    ]
+    items.append(rec)
+    store["named_tunings"] = items
+    save_store(store, path)
+    return deepcopy(rec)
+
+
+def remove_named_tuning(model_id: str, name: str,
+                        path: str | os.PathLike[str] | None = None) -> bool:
+    store = load_store(path)
+    items = store.get("named_tunings")
+    if not isinstance(items, list):
         return False
-    targets.pop(str(key), None)
-    if not targets:
-        store.pop("custom_targets", None)
+    new_items = [
+        item for item in items
+        if not (isinstance(item, dict) and str(item.get("model_id") or "") == str(model_id)
+                and str(item.get("name") or "") == str(name))
+    ]
+    if len(new_items) == len(items):
+        return False
+    if new_items:
+        store["named_tunings"] = new_items
+    else:
+        store.pop("named_tunings", None)
     save_store(store, path)
     return True
 

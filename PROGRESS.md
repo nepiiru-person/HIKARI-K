@@ -912,3 +912,37 @@ Q4 KV のため、モデルカードの BF16 評価とは数値が異なる。
 - 注意: 新規追加のモデルは Main で選択中のモデル固定。実モデルでの通し実行は未実施。
   ローカルソース・テストのみで Web検索は未使用。
 - 詳細: `docs/37_TUNING.md`。
+
+## 10. チューニング選択はモデルロード時・新規作成はチューニング開始＋名前付け（2026-12-29）
+
+- ユーザー確認により前項（セクション9）の「n で対象選択メニュー + 新規追加」は意図とずれていたため撤回。
+  正しい仕様: **チューニングの選択はモデルロード時**、**新規作成はチューニング開始**、
+  **保存するチューニングに名前を付けられる**。
+- TUI:
+  - Main の `n`（/ チューニング行 / フッター）で「新規チューニング作成」の名前入力モーダルを表示
+    （既定値は対象モデルのタイトル、空名・80文字超はエラー）。Enter で実行オプション
+    （light/medium/full + ctx・量子化探索）へ進み、開始時に `name` を送信。
+  - 完了通知は `自動チューニング完了「<name>」...`。結果は `named_tunings` に名前付き保存。
+  - モデルロード（Main の Enter / ダブルクリック / ロード）時、選択中モデルに名前付きチューニングが
+    あれば「モデルをロード」選択モーダルを表示: `現在の設定でロード` / 各名前付きチューニング
+    （名前・量子化・ctx・decode 指標）/ `＋ 新規作成（チューニング開始）`。
+    名前付きを選ぶと target の量子化/loop/Vision/ctx を Main 設定へ反映し、`tuning_name` 付きで
+    `/api/server/start` を呼ぶ。無いモデルは従来どおり直接ロード。
+  - 前項の custom_targets 選択メニュー・新規追加フォームは削除。
+- バックエンド:
+  - `tuning.json` に `named_tunings`（リスト。`name`/`model_id`/`target`/`config`/`metrics`/`mode`/
+    `job_id`/`created_at`/`hardware_fingerprint`）を追加。同一 `model_id`+`name` は上書き。
+    `save_named_tuning` / `list_named_tunings` / `get_named_tuning` / `remove_named_tuning`。
+  - `tuner.start_tuning(..., name=...)` が完了時に `save_named_tuning` を実行し、job に
+    `name` / `named_saved` / `named_tuning` / `named_error` を記録。
+  - `GET /api/tuning` に `named_tunings`、`POST /api/tuning/start` に `name` を追加。
+  - `POST /api/server/start` の `tuning_name` を受け、`ServerManager.start` が Qwen4/標準の両方で
+    保存済み target + config を `config_override` で明示適用（`tuning_source="named"`、options に
+    `tuning_name`）。見つからない場合は `named tuning not found: <name>`。
+  - `scripts/tune.py start --name NAME` を追加。
+- テスト: `pytest -q` → **133 passed**。名前付き保存/正規化/上書き/削除、tuner の named 保存
+  （通常・バリアント探索勝者）、GUI 転送・Qwen4/標準の named 起動（スナップショット引数一致含む）、
+  TUI の名前入力検証・ロード時選択モーダル（キー/クリック/80x24/現在設定/名前付き/新規作成）を追加。
+  `models.json`・`tuning.json` は不変（ハッシュ確認済み）。
+- 注意: 実モデルでの通し実行は未実施。ローカルソース・テストのみで Web検索は未使用。
+- 詳細: `docs/37_TUNING.md`。

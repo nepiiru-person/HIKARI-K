@@ -149,7 +149,10 @@ def _qwen4_paths() -> dict:
     }
 
 
-def resolve_qwen4_config(quant: str | None, ctx, vision, loop) -> dict:
+def resolve_qwen4_config(quant: str | None, ctx, vision, loop, *,
+                         config_override: dict | None = None,
+                         source: str | None = None,
+                         warnings: list[str] | None = None) -> dict:
     variant = qwen4_variant(quant)
     base = get_profile(variant["profile"])
     raw_loop = variant["default_loop"] if loop in (None, "", 0) else loop
@@ -163,6 +166,9 @@ def resolve_qwen4_config(quant: str | None, ctx, vision, loop) -> dict:
         profile_name=variant["profile"],
         variant=variant,
         paths=_qwen4_paths(),
+        config_override=config_override,
+        source=source,
+        warnings=warnings,
     )
 
 
@@ -263,7 +269,8 @@ class ServerManager:
         )
 
     def start(self, profile_name: str, ctx: int, quant: str | None = None,
-              vision: bool | None = None, loop: int | None = None) -> dict:
+              vision: bool | None = None, loop: int | None = None,
+              tuning_name: str | None = None) -> dict:
         with self.lock:
             self.error = ""
             if self.healthy():
@@ -288,9 +295,28 @@ class ServerManager:
                 or (q4_doc is not None and profile_name == str(q4_doc.get("id")))
             )
             if is_qwen4:
+                named = None
+                if tuning_name:
+                    for mid in (QWEN4_FAMILY_NAME or "qwen4-35b-a3b", "qwen4-35b-a3b"):
+                        named = tuning_mod.get_named_tuning(mid, tuning_name)
+                        if named is not None:
+                            break
+                    if named is None:
+                        return {"ok": False, "error": f"named tuning not found: {tuning_name}"}
+                    nt = named.get("target") if isinstance(named.get("target"), dict) else {}
+                    if nt.get("quant"):
+                        quant = str(nt["quant"])
+                    if nt.get("ctx") not in (None, ""):
+                        ctx = int(nt["ctx"])
+                    if "vision" in nt:
+                        vision = bool(nt["vision"])
+                    if nt.get("loop"):
+                        loop = int(nt["loop"])
                 try:
                     cfg = resolve_qwen4_config(
-                        quant, ctx, vision if vision is not None else False, loop
+                        quant, ctx, vision if vision is not None else False, loop,
+                        config_override=named.get("config") if named else None,
+                        source="named" if named else None,
                     )
                 except ValueError as exc:
                     return {"ok": False, "error": str(exc)}
@@ -334,6 +360,8 @@ class ServerManager:
                     "tuning_key": cfg.get("tuning_key", ""),
                     "tuning_warnings": list(cfg.get("tuning_warnings") or []),
                 }
+                if tuning_name:
+                    options["tuning_name"] = tuning_name
                 public_name = QWEN4_FAMILY_NAME
             else:
                 model = model_registry.find_model(doc, profile_name, include_local=True)
@@ -355,6 +383,20 @@ class ServerManager:
                 p = get_profile(storage_profile)
                 if not is_profile_available(storage_profile):
                     return {"ok": False, "error": f"model files missing for {public_name}: {p.gguf}"}
+                named = None
+                named_tgt: dict = {}
+                if tuning_name:
+                    for mid in (public_name, storage_profile, profile_name):
+                        named = tuning_mod.get_named_tuning(mid, tuning_name)
+                        if named is not None:
+                            break
+                    if named is None:
+                        return {"ok": False, "error": f"named tuning not found: {tuning_name}"}
+                    named_tgt = named.get("target") if isinstance(named.get("target"), dict) else {}
+                    if named_tgt.get("ctx") not in (None, ""):
+                        ctx = named_tgt.get("ctx")
+                    if "vision" in named_tgt:
+                        vision = bool(named_tgt.get("vision"))
                 try:
                     ctx_i = int(ctx or (model or {}).get("ctx") or p.ctx)
                 except (TypeError, ValueError):
@@ -368,6 +410,8 @@ class ServerManager:
                 if vision_val and not getattr(p, "mmproj", None):
                     return {"ok": False, "error": f"vision is not available for {public_name}"}
                 quant_label = str((chosen_q or {}).get("quant") or p.quant or "")
+                if named_tgt.get("quant"):
+                    quant_label = str(named_tgt["quant"])
                 try:
                     std_cfg = launch_mod.resolve_standard_config(
                         public_name, p, quant_label, ctx_i, bool(vision_val),
@@ -376,6 +420,8 @@ class ServerManager:
                             "server": getattr(p, "server", None) or LLAMA_SERVER,
                             "mmproj": getattr(p, "mmproj", None),
                         },
+                        config_override=named.get("config") if named else None,
+                        source="named" if named else None,
                     )
                 except ValueError as exc:
                     return {"ok": False, "error": str(exc)}
@@ -400,6 +446,8 @@ class ServerManager:
                     "tuning_key": std_cfg.get("tuning_key", ""),
                     "tuning_warnings": list(std_cfg.get("tuning_warnings") or []),
                 }
+                if tuning_name:
+                    options["tuning_name"] = tuning_name
             LOGS_DIR.mkdir(exist_ok=True)
             out_path = LOGS_DIR / "gui_server.out.log"
             err_path = LOGS_DIR / "gui_server.err.log"
@@ -1538,22 +1586,12 @@ def tuning_payload() -> dict:
     hw = tuning_mod.detect_hardware()
     presets = tuner_mod.scoped_presets()
     store, store_warnings = tuning_mod.load_store(with_warnings=True)
-    custom_targets = tuning_mod.list_custom_targets()
-    custom_by_key = {
-        str(t.get("key")): t for t in custom_targets if isinstance(t, dict) and t.get("key")
-    }
-    keys = (
-        set((store.get("profiles") or {}).keys())
-        | {str(p.get("key") or "") for p in presets}
-        | set(custom_by_key)
-    )
+    keys = set((store.get("profiles") or {}).keys()) | {str(p.get("key") or "") for p in presets}
     kind_by_key = {key: _kind_for_key(key) for key in keys if key}
-    for key, tgt in custom_by_key.items():
-        kind_by_key[key] = str(tgt.get("kind") or kind_by_key.get(key) or "qwen4")
     entries = tuning_mod.list_entries_with_status(
         sorted(keys), kind_by_key=kind_by_key, hardware=hw,
     )
-    for p in [*presets, *custom_targets]:
+    for p in presets:
         key = str(p.get("key") or "")
         if key and key not in entries:
             resolved = tuning_mod.resolve_active_profile(
@@ -1612,7 +1650,7 @@ def tuning_payload() -> dict:
         "exists": tuning_mod.tuning_path().exists(),
         "hardware": hw,
         "targets": presets,
-        "custom_targets": custom_targets,
+        "named_tunings": tuning_mod.list_named_tunings(),
         "entries": entries,
         "store_warnings": store_warnings,
         "status": tuner_mod.status_payload(),
@@ -1671,6 +1709,9 @@ def start_tuning_request(body: dict) -> dict:
     raw_search = body.get("search_variants", body.get("find_ctx_quant"))
     if raw_search:
         kwargs["search_variants"] = True
+    raw_name = str(body.get("name") or "").strip()
+    if raw_name:
+        kwargs["name"] = raw_name
     res = tuner_mod.start_tuning(
         target, str(body.get("mode") or "quick"), **kwargs,
     )
@@ -1737,47 +1778,6 @@ def reset_tuning_request(body: dict) -> dict:
         return {"ok": False, "error": "target or key is required"}
     changed = tuning_mod.reset_profile(key, which=which)
     return {"ok": True, "key": key, "which": which, "changed": bool(changed)}
-
-
-def add_tuning_target_request(body: dict) -> dict:
-    raw = body.get("target") if isinstance(body, dict) else None
-    if raw is None and isinstance(body, dict) and body.get("key"):
-        raw = body
-    if not isinstance(raw, dict):
-        return {"ok": False, "error": "target is required"}
-    try:
-        target = _target_from_body({"target": raw})
-    except ValueError as exc:
-        return {"ok": False, "error": str(exc)}
-    if target is None:
-        return {"ok": False, "error": "target is required"}
-    try:
-        stored = tuning_mod.add_custom_target(target)
-    except ValueError as exc:
-        return {"ok": False, "error": str(exc)}
-    except Exception as exc:  # noqa: BLE001
-        return {"ok": False, "error": f"failed to save tuning target: {exc}"}
-    return {
-        "ok": True,
-        "target": stored,
-        "custom_targets": tuning_mod.list_custom_targets(),
-    }
-
-
-def remove_tuning_target_request(body: dict) -> dict:
-    key = str((body or {}).get("key") or "").strip()
-    if not key:
-        return {"ok": False, "error": "key is required"}
-    try:
-        changed = tuning_mod.remove_custom_target(key)
-    except Exception as exc:  # noqa: BLE001
-        return {"ok": False, "error": f"failed to remove tuning target: {exc}"}
-    return {
-        "ok": True,
-        "key": key,
-        "removed": bool(changed),
-        "custom_targets": tuning_mod.list_custom_targets(),
-    }
 
 
 # ---------------------------------------------------------------------------
@@ -1871,9 +1871,17 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/server/start":
             if tuner_mod.is_running():
                 return self._error("tuning is running; wait for it to finish or cancel it first", 409)
+            start_kwargs: dict = {
+                "quant": body.get("quant"),
+                "vision": body.get("vision"),
+                "loop": body.get("loop"),
+            }
+            tuning_name = str(body.get("tuning_name") or "").strip()
+            if tuning_name:
+                start_kwargs["tuning_name"] = tuning_name
             return self._json(MANAGER.start(
                 body.get("profile", "qwen35-4b"), int(body.get("ctx") or 0),
-                quant=body.get("quant"), vision=body.get("vision"), loop=body.get("loop"),
+                **start_kwargs,
             ))
         if path == "/api/tuning/start":
             res = start_tuning_request(body)
@@ -1887,12 +1895,6 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(res, 200 if res.get("ok") else 400)
         if path == "/api/tuning/reset":
             res = reset_tuning_request(body)
-            return self._json(res, 200 if res.get("ok") else 400)
-        if path == "/api/tuning/target/add":
-            res = add_tuning_target_request(body)
-            return self._json(res, 200 if res.get("ok") else 400)
-        if path == "/api/tuning/target/remove":
-            res = remove_tuning_target_request(body)
             return self._json(res, 200 if res.get("ok") else 400)
         if path == "/api/server/stop":
             return self._json(MANAGER.stop())

@@ -347,3 +347,58 @@ def test_qwen4_server_start_applies_manual_tuning_snapshot(tmp_path, monkeypatch
             if f:
                 f.close()
         manager.proc = None
+
+
+def test_qwen4_server_start_applies_named_tuning_override(tmp_path, monkeypatch):
+    captured, trim_calls = _patch_server_start(monkeypatch, tmp_path)
+    snap = json.loads(SNAPSHOT.read_text(encoding="utf-8"))
+    target = {
+        "key": MANUAL_KEY, "model_id": "qwen4-35b-a3b", "quant": "IQ2_XXS",
+        "loop": 1, "vision": True, "ctx": 131072, "kind": "qwen4", "title": "Named",
+    }
+    tuning.save_named_tuning(
+        "My Qwen4", target, MANUAL_CONFIG,
+        {"decode_tok_s_avg": 66.0, "decode_tok_s_min": 60.0},
+        mode="full", job_id="job-q", hardware={"fingerprint": "test-hw"},
+    )
+    manager = gui.ServerManager(8765)
+    try:
+        res = manager.start(
+            gui.QWEN4_FAMILY_NAME, 131072, quant="IQ2_XXS", vision=True, loop=1,
+            tuning_name="My Qwen4",
+        )
+        assert res["ok"], res
+        assert res["tuning_source"] == "named"
+        assert res["tuning_name"] == "My Qwen4"
+        assert res["cache_mib"] == 4608 and res["batch"] == 4096 and res["ubatch"] == 2048
+        assert res["threads"] == 8 and res["device"] == "CUDA0,CUDA1"
+        assert res["mmproj_device"] == "CUDA1" and res["gpu1_mmproj"] is True
+        assert res["trim_mode"] == "after_load" and res["trim_above_mb"] == 7500.0
+        assert res["warmup"] is True
+        assert captured["args"] == snap["server_args"]
+        assert len(captured["warmup"]) == 14
+        assert captured["warmup_kw"]["trim_after_load"] is True
+        assert captured["warmup_kw"]["max_tokens"] == 64
+        assert trim_calls == [(4321, 10000.0, {"interval": 2.0, "cooldown": 30.0})]
+        for key, value in snap["env"].items():
+            assert captured["env"][key] == value
+
+        # Minimal request derives quant/loop/vision/ctx from the named target.
+        manager.proc = None
+        res2 = manager.start(gui.QWEN4_FAMILY_NAME, 0, tuning_name="My Qwen4")
+        assert res2["ok"], res2
+        assert res2["quant"] == "IQ2_XXS" and res2["loop"] == 1
+        assert res2["vision"] is True and res2["ctx"] == 131072
+        assert captured["args"] == snap["server_args"]
+
+        manager.proc = None
+        missing = manager.start(
+            gui.QWEN4_FAMILY_NAME, 131072, quant="IQ2_XXS", vision=True, loop=1,
+            tuning_name="No Such Tuning",
+        )
+        assert missing == {"ok": False, "error": "named tuning not found: No Such Tuning"}
+    finally:
+        for f in (manager.log_out, manager.log_err):
+            if f:
+                f.close()
+        manager.proc = None

@@ -177,21 +177,21 @@ $env:HIKARI_BASE_URL = "http://127.0.0.1:8765"
 - **API画面（`3 API`）**: OpenAI互換APIのURL・稼働状態・ポートを確認し、ポートをテキスト入力で
   即時変更（`POST /api/settings/openai_port`）。モデル管理APIの一覧も表示。
 - **チューニング（Main で `n`）**: `n`（または Main のチューニング行クリック）で
-  「チューニングを選択」メニューを表示。選択中モデルの現在設定・プリセット・保存済み/カスタム対象から
-  実行するチューニングを選択でき、`＋ 新規追加`（`a`）で選択中モデルから量子化・loop・Vision・ctx を
-  指定した新規チューニング対象を作成（`tuning.json` の `custom_targets` に保存）。
-  対象選択後（または新規追加後）は `light` / `medium` / `full` の3段階と
-  `ctx・量子化も探索（速度優先）` のON/OFFを選択でき、`1`/`2`/`3`・矢印・`v`・Enter・マウスで操作。
-  開始後はヘッダーが `Tuning…`（進捗付き）になり、完了時に最適な量子化/ctxと速度を通知。
+  「新規チューニング作成」を開始。名前を入力し、`light` / `medium` / `full` の3段階と
+  `ctx・量子化も探索（速度優先）` のON/OFFを選択して実行（`1`/`2`/`3`・矢印・`v`・Enter・マウス）。
+  完了結果は名前付きチューニングとして `tuning.json` の `named_tunings` に保存され、
+  **モデルロード時**に「現在の設定 / 保存済みの名前付きチューニング / ＋ 新規作成」から選択できる。
+  開始後はヘッダーが `Tuning…`（進捗付き）になり、完了時に名前・最適な量子化/ctx・速度を通知。
   実行中の `n` は中止確認。旧 `4 Tuning` タブは廃止。探索結果と手動設定はローカルの
-  `tuning.json`（gitignored）へ保存され、同じハードウェア・モデル/エンジン成果物・完全一致
-  ctx のときだけ自動適用されます。PC固有の最適値はコードにハードコードしません。
+  `tuning.json`（gitignored）へ保存され、自動プロファイルは同じハードウェア・
+  モデル/エンジン成果物・完全一致 ctx のときだけ自動適用されます。
+  PC固有の最適値はコードにハードコードしません。
   CLI は `scripts/tune.py`（`list`/`show`/`start`/`manual`/`reset`/`status`/`cancel`/`last`）。
   詳細は `docs/37_TUNING.md`。
 - **マウス操作**: クリック・ホイール・ダブルクリックに対応（WindowsはRaw Console Input、
   POSIXはSGRマウス）。フッターのキー説明もクリックで実行可能。
 - `80x24` 以上の端末にレスポンシブ対応。常設タブ（`1 Main` / `2 Models` / `3 API`）と
-  ポップアップ（テキスト入力・確認・チューニング選択/追加ダイアログ）で画面を切り替えます。
+  ポップアップ（テキスト入力・確認・ロード時チューニング選択・実行オプション）で画面を切り替えます。
 - 終了時はサイドカーをプロセスツリーごと停止し、強制終了時もサイドカー側の親プロセス監視で
   残留プロセスを防ぎます。
 
@@ -222,17 +222,18 @@ $env:HIKARI_BASE_URL = "http://127.0.0.1:8765"
 .\.venv\Scripts\python.exe scripts\tune.py start --preset 1 --mode medium
 .\.venv\Scripts\python.exe scripts\tune.py start --preset 1 --mode full
 
-# 最適な ctx・量子化も探索（速度優先）
-.\.venv\Scripts\python.exe scripts\tune.py start --preset 1 --mode medium --search-variants
+# 最適な ctx・量子化も探索（速度優先）。--name で名前付き保存しモデルロード時に選択可能
+.\.venv\Scripts\python.exe scripts\tune.py start --preset 1 --mode medium --search-variants --name "My Fast Tune"
 
 # 手動プロファイル保存/削除
 .\.venv\Scripts\python.exe scripts\tune.py manual --preset 1 --set cache_mib=4608 --set ubatch=2048
 .\.venv\Scripts\python.exe scripts\tune.py reset --preset 1 --which manual
 ```
 
-- 探索は明示操作（TUI Main の `n` ダイアログ / CLI `start` / `/api/tuning/start`）からのみ開始し、
+- 探索は明示操作（TUI Main の `n` / CLI `start` / `/api/tuning/start`）からのみ開始し、
   結果はローカル `tuning.json` に保存します。レベルは `light` / `medium` / `full`。
   `ctx・量子化も探索` を選ぶと量子化と ctx の候補も比較し、最適な組み合わせを通知します。
+  TUI では名前を付けて `named_tunings` に保存し、モデルロード時に選択します（CLI は `--name`）。
 - 自動適用はハードウェア指紋・モデル/エンジン成果物指紋・ctx の完全一致が条件です。
 - 手動設定は自動より優先し、別ハードウェアでも警告付きで適用します。
 - ポータブルの基準値はコード内にあり、他PCでも同じ既定で起動できます。
@@ -289,12 +290,13 @@ Qwen3.5-4B の 262k は、260,166 tokens を 374.5秒で prefill（デスクト�
 
 ## 更新履歴
 
-- **2026-12-29**: Main `n` をチューニング選択メニューに拡張。`n` で選択中モデル・プリセット・
-  保存済み/カスタム対象から実行するチューニングを選び、`＋ 新規追加`（`a`）で選択中モデルの
-  量子化・loop・Vision・ctx を指定した新規チューニング対象を作成できるようにした。新規対象は
-  `tuning.json` の `custom_targets` に保存し、追加後そのまま実行オプション（light/medium/full +
-  ctx・量子化探索）へ進む。`GET /api/tuning` に `custom_targets` を含め、`POST /api/tuning/target/add` /
-  `target/remove` を追加。pytest 131 passed。詳細 `docs/37_TUNING.md`。
+- **2026-12-29**: チューニングを「新規作成はチューニング開始・選択はモデルロード時」に整理。
+  Main の `n` で名前入力 → 実行オプション（light/medium/full + ctx・量子化探索）→ チューニング開始。
+  完了結果は `tuning.json` の `named_tunings` に名前付き保存し、モデルロード時に
+  「現在の設定 / 名前付きチューニング / ＋ 新規作成」から選択可能。選択時は `/api/server/start` に
+  `tuning_name` を渡し、`ServerManager.start` が保存済み target + config を明示適用
+  （`tuning_source="named"`）。`/api/tuning` に `named_tunings`、`/api/tuning/start` に `name`、
+  CLI `--name` を追加。pytest 133 passed。詳細 `docs/37_TUNING.md`。
 - **2026-12-29**: チューニングUIを刷新。旧 `4 Tuning` タブを廃止し、**Main で `n`** を押すと
   選択中モデルのダイアログが開くようにした。`light` / `medium` / `full` の3段階と
   `ctx・量子化も探索（速度優先）` を選択可能。バックエンドに light/medium モードと

@@ -728,11 +728,12 @@ def test_cli_start_search_variants_and_levels(monkeypatch, capsys):
     }
     monkeypatch.setattr(tune, "_watch_job", lambda fetch, cancel: job)
     assert tune.main(["start", "--preset", "1", "--mode", "light",
-                      "--search-variants"]) == 0
+                      "--search-variants", "--name", "CLI Tune"]) == 0
     out = capsys.readouterr().out
     assert calls[0][1] == "light"
     assert calls[0][2] == {
-        "max_candidates": None, "finalists": None, "search_variants": True,
+        "max_candidates": None, "finalists": None,
+        "search_variants": True, "name": "CLI Tune",
     }
     assert "best target: IQ1_S / ctx65536" in out
     assert "best      : #1 61.00 tok/s" in out
@@ -752,11 +753,13 @@ def test_cli_start_search_variants_and_levels(monkeypatch, capsys):
     monkeypatch.setattr(tune.requests, "post", fake_post)
     monkeypatch.setattr(tune.requests, "get", fake_get)
     assert tune.main(["start", "--preset", "1", "--find-ctx-quant",
+                      "--name", "API Tune",
                       "--api", "http://127.0.0.1:8770"]) == 0
     out = capsys.readouterr().out
     body = posts[0][1]
     assert body["mode"] == "medium"
     assert body["search_variants"] is True
+    assert body["name"] == "API Tune"
     assert "tuning started: job-api (medium)" in out
     assert "best target: IQ1_S / ctx65536" in out
 

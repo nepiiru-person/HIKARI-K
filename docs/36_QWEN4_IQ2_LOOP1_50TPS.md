@@ -1,4 +1,4 @@
-# Qwen4 IQ2_XXS loop1 ctx131072 Vision ON 50〜65 tok/s 計測
+# Qwen4 IQ2_XXS loop1 ctx131072 Vision ON 平均62〜64 / 最高68.9 tok/s 計測
 
 作成: 2026-12-28
 
@@ -18,7 +18,11 @@ TUIテスト行列（`scripts/tui_test_matrix.py`）の5プロンプト、max 96
 | run4 | 49.19 | 67.79 | 63.21 | 57.43 | 64.67 | 59.83 | **62.59** | **57.43** | **67.79** |
 
 - 単位は decode tok/s。5プロンプトの平均・最低・最高。
-- 目標「平均50+ / 最低40+ / 最高65+」を2回とも達成した。
+- **65 tok/s 超は一部プロンプトの最高値のみ**（`text_en`: run3 68.91 / run4 67.79）。
+  **5プロンプト平均は run3 64.28 / run4 62.59 で65未満**。画像プロンプトの最高は
+  run3 `image_shapes` 64.94 / run4 `image_shapes` 64.67 で65未満。
+  「65+ tok/s 動作」は平均値ではなく最高値（text_en）を指す。
+- 目標「平均50+ / 最低40+ / 最高65+」を2回とも達成した（平均65+ではない）。
 - テキスト平均は run3 63.97 / run4 62.81、画像平均は run3 64.76 / run4 62.25。
 - prefills も textで177〜228 tok/s、image_shapesで62〜72 tok/s、image_screenshotで56〜61 tok/s。
 - VRAMはロード後 GPU0 7,665MiB / GPU1 2,354MiB（run3/run4とも）。RAM空きは0.6〜1.1GBまで縮む。

@@ -261,10 +261,13 @@ $env:HIKARI_BASE_URL = "http://127.0.0.1:8765"
 | **Qwen4 Looped loop2 IQ1_S 150k** | **33.33 tok/s**（prefill 725.32、VRAM 7,269MiB、RSS peak 4.95GB、cache3584+kvres8192+GATHER） |
 | **Qwen4 Looped loop2 IQ1_S Vision 150k** | **31.32 tok/s**（prefill 712.97、VRAM 7,785MiB、RSS peak 4.99GB、CPU mmproj+cache4096+GATHER） |
 | Qwen4 IQ2_XXS loopなし Vision 150k | **26.73 tok/s**（prefill 924.14、VRAM 7,841MiB、cache4608+batch8192+GATHER、最適化後。初期21.93） |
+| **Qwen4 IQ2_XXS loop1 Vision ON 131k** | **5プロンプト平均 64.28 / 62.59 tok/s**（run3/run4、最高 68.91 / 67.79、最低 58.42 / 57.43、load 48〜49秒）。**65+ tok/s は最高値（text_en）のみで、平均は65未満** |
 | Qwen4 loop3 IQ2_XXS ベンチ | HumanEval **149/164 (90.9%)**、MMLU **96/114 (84.2%)**、MBPP 15/20、GSM8K 10/10 |
 | Qwen4 loop3 IQ1_S ベンチ | HumanEval **144/164 (87.8%)**、MMLU **88/114 (77.2%)**、MBPP 14/20、GSM8K 10/10 |
 
 `results/` に全 JSON、`docs/04_RESULTS.md` に詳細があります。
+Qwen4 IQ2_XXS loop1 Vision ON 131k の詳細（5プロンプト構成・採用設定・注意点）は
+`docs/36_QWEN4_IQ2_LOOP1_50TPS.md` を参照。65+ tok/s は text_en の最高値であり、平均は65未満です。
 これらは 4-bit 重み・greedy・1 sample の実測であり、frontier の複合スコアとは
 直接比較できません。**Claude Fable 5.2 の全面超越は未達成**です
 (`docs/08_VERDICT.md`)。

@@ -19,7 +19,8 @@
 - 2026-12-28 に計測したこのPC向け Qwen4 IQ2_XXS loop1 ctx131072 Vision ON の最適値は、
   コードではなくローカル `tuning.json` の manual プロファイルとして保持する。
   既存の実測性能（run3 平均64.28 / 最低58.42 / 最高68.91 tok/s、run4 平均62.59 / 最低57.43 /
-  最高67.79 tok/s、load 48〜49秒。詳細 `docs/36_QWEN4_IQ2_LOOP1_50TPS.md`）を維持する。
+  最高67.79 tok/s、load 48〜49秒。65+は最高値（text_en）のみで平均は65未満。詳細
+  `docs/36_QWEN4_IQ2_LOOP1_50TPS.md`）を維持する。
 
 ## 1. プロファイルキーと `tuning.json`
 

@@ -660,3 +660,67 @@ def test_standard_candidates_quick_and_full():
     assert all(1 <= c["ubatch"] <= c["batch"] for c in full)
     assert any(c["threads"] == 8 for c in full)
     assert any(c["batch"] >= 2048 for c in full)
+
+
+# ---------------------------------------------------------------------------
+# custom tuning targets
+# ---------------------------------------------------------------------------
+def test_custom_targets_store_roundtrip_and_normalization(tmp_path):
+    path = tmp_path / "tuning.json"
+    target = dict(TARGET, key=KEY, kind="qwen4", title="Custom Target")
+    stored = tuning.add_custom_target(target, path=path)
+    assert stored == {
+        "key": KEY, "model_id": "qwen4-35b-a3b", "quant": "IQ2_XXS",
+        "loop": 1, "vision": True, "ctx": 131072, "kind": "qwen4",
+        "title": "Custom Target",
+    }
+    assert tuning.list_custom_targets(path) == [stored]
+    assert json.loads(path.read_text(encoding="utf-8"))["custom_targets"][KEY] == stored
+
+    # Profiles and custom targets coexist.
+    tuning.save_manual_profile(KEY, target, GOOD_CFG, hardware=HW_A, path=path)
+    store = tuning.load_store(path)
+    assert store["custom_targets"][KEY]["title"] == "Custom Target"
+    assert "manual" in store["profiles"][KEY]
+
+    # Adding the same key updates it without duplicating; title falls back to empty.
+    updated = dict(target, title="Updated")
+    tuning.add_custom_target(updated, path=path)
+    assert len(tuning.list_custom_targets(path)) == 1
+    assert tuning.list_custom_targets(path)[0]["title"] == "Updated"
+    tuning.add_custom_target({"key": KEY}, path=path)
+    assert tuning.list_custom_targets(path)[0]["title"] == ""
+
+    # Invalid inputs raise ValueError.
+    with pytest.raises(ValueError):
+        tuning.add_custom_target("bad", path=path)
+    with pytest.raises(ValueError):
+        tuning.add_custom_target({"key": "bad-key"}, path=path)
+    with pytest.raises(ValueError):
+        tuning.add_custom_target({"key": KEY, "kind": "weird"}, path=path)
+
+    assert tuning.remove_custom_target(KEY, path=path) is True
+    assert tuning.list_custom_targets(path) == []
+    assert "custom_targets" not in tuning.load_store(path)
+    assert tuning.remove_custom_target(KEY, path=path) is False
+    # Existing profile survives removal of only the custom target.
+    assert "manual" in tuning.load_store(path)["profiles"][KEY]
+
+    # Malformed / invalid custom target entries are ignored with warnings.
+    path.write_text(json.dumps({
+        "version": 1,
+        "profiles": {},
+        "custom_targets": [
+            {"key": "bad-key"},
+            "nope",
+            {"key": KEY, "kind": "weird", "title": "T"},
+        ],
+    }), encoding="utf-8")
+    store, warnings = tuning.load_store(path, with_warnings=True)
+    assert set(store["custom_targets"]) == {KEY}
+    assert store["custom_targets"][KEY]["kind"] == "qwen4"
+    assert any("invalid custom tuning target" in w for w in warnings)
+    path.write_text(json.dumps({"profiles": {}, "custom_targets": "bad"}), encoding="utf-8")
+    store, warnings = tuning.load_store(path, with_warnings=True)
+    assert "custom_targets" not in store
+    assert any("not a list or object" in w for w in warnings)

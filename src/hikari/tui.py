@@ -50,6 +50,12 @@ KEY_HINTS_EDIT = "文字入力 / ←→↑↓ 移動 / Enter 改行 / Backspace 
 KEY_HINTS_MODAL_TUNING = (
     "1-3 レベル / ←→ レベル / v ctx・量子化 / Enter 開始 / Esc キャンセル"
 )
+KEY_HINTS_MODAL_TUNING_MENU = (
+    "↑↓ 対象 / Enter 選択・実行 / a 新規追加 / Esc キャンセル"
+)
+KEY_HINTS_MODAL_TUNING_ADD = (
+    "↑↓ 項目 / ←→ 変更 / Enter 追加してチューニング / Esc 戻る"
+)
 KEY_HINTS_MODELS = (
     "↑↓ 選択  Enter 設定  a URL追加  f お気に入り  d ローカル削除  "
     "x JSONから削除  r 再取得  Esc 戻る  q 終了"
@@ -95,6 +101,7 @@ SCREEN_KEY_TOKENS: dict[str, tuple[tuple[str, str], ...]] = {
     "modal": (
         ("確定", "modal_submit"), ("キャンセル", "modal_cancel"),
         ("実行", "modal_yes"), ("開始", "modal_tune_start"),
+        ("新規追加", "modal_menu_add"), ("追加してチューニング", "modal_add_submit"),
     ),
 }
 
@@ -1599,6 +1606,53 @@ class TuiApp:
             elif low in ("v", "t") or key in ("<space>", " "):
                 self._modal_tuning_toggle_variants()
             return
+        if m.get("kind") == "tuning_menu":
+            low = key.lower() if len(key) == 1 else key
+            targets = m.get("targets") if isinstance(m.get("targets"), list) else []
+            if key in ("<esc>", "<ctrl-c>") or low in ("q", "n"):
+                self._modal_cancel()
+            elif key in ("<up>", "<down>"):
+                total = len(targets) + 1
+                try:
+                    idx = int(m.get("index") or 0)
+                except (TypeError, ValueError):
+                    idx = 0
+                delta = -1 if key == "<up>" else 1
+                m["index"] = (idx + delta) % max(1, total)
+            elif low in ("a", "+"):
+                self._open_tuning_add_modal()
+            elif key == "<enter>":
+                try:
+                    idx = int(m.get("index") or 0)
+                except (TypeError, ValueError):
+                    idx = 0
+                self._modal_menu_open_index(idx)
+            return
+        if m.get("kind") == "tuning_add":
+            fields = m.get("fields") if isinstance(m.get("fields"), list) else []
+            if key in ("<esc>", "<ctrl-c>"):
+                self._back_to_tuning_menu()
+            elif key == "<enter>":
+                self._modal_add_tuning_submit()
+            elif key in ("<up>", "<down>") and fields:
+                try:
+                    idx = int(m.get("focus") or 0)
+                except (TypeError, ValueError):
+                    idx = 0
+                delta = -1 if key == "<up>" else 1
+                m["focus"] = (idx + delta) % len(fields)
+                m["error"] = ""
+            elif key in ("<left>", "<right>") and fields:
+                try:
+                    idx = int(m.get("focus") or 0)
+                except (TypeError, ValueError):
+                    idx = 0
+                idx = max(0, min(idx, len(fields) - 1))
+                self._modal_add_cycle_field(str(fields[idx]), -1 if key == "<left>" else 1)
+            elif (key.lower() if len(key) == 1 else key) == "v" and fields:
+                if "vision" in fields:
+                    self._modal_add_cycle_field("vision")
+            return
         if m.get("kind") != "input":
             return
         buf = str(m.get("buffer", ""))
@@ -2166,6 +2220,88 @@ class TuiApp:
             str(level or ""), str(level or "medium")
         )
 
+    def _tuning_badge_text(self, target: dict, entry: dict) -> str:
+        entry = entry if isinstance(entry, dict) else {}
+        bits: list[str] = []
+        if entry.get("manual") is not None:
+            bits.append("[手動]")
+        if entry.get("auto") is not None:
+            bits.append("[自動]")
+        if not bits:
+            bits.append("[基準]")
+        if target.get("custom"):
+            bits.append("[カスタム]")
+        if target.get("current"):
+            bits.append("[選択中]")
+        return " ".join(bits)
+
+    def _tuning_menu_targets(self) -> list[dict]:
+        targets: list[dict] = []
+        seen: set[str] = set()
+
+        def add(item: Any, **flags: Any) -> None:
+            if not isinstance(item, dict):
+                return
+            key = str(item.get("key") or "")
+            if not key:
+                try:
+                    key = self._tuning_key_for(
+                        str(item.get("model_id") or ""),
+                        str(item.get("quant") or "default"),
+                        int(item.get("loop") or 1),
+                        bool(item.get("vision")),
+                        int(item.get("ctx") or 0),
+                    )
+                except (TypeError, ValueError):
+                    return
+            if not key or key in seen:
+                return
+            t = deepcopy(item)
+            t["key"] = key
+            if not t.get("kind"):
+                t["kind"] = "qwen4" if key.startswith("qwen4-") else "standard"
+            if not t.get("title"):
+                t["title"] = key
+            t.update(flags)
+            seen.add(key)
+            targets.append(t)
+
+        add(self._profile_tuning_target(), current=True)
+        if isinstance(self.tuning, dict):
+            raw_targets = self.tuning.get("targets")
+            if isinstance(raw_targets, list):
+                for item in raw_targets:
+                    add(item)
+            customs = self.tuning.get("custom_targets")
+            if isinstance(customs, list):
+                for item in customs:
+                    add(item, custom=True)
+            entries = self.tuning.get("entries")
+            if isinstance(entries, dict):
+                for key, entry in entries.items():
+                    if not isinstance(entry, dict):
+                        continue
+                    tgt = entry.get("target")
+                    if not isinstance(tgt, dict):
+                        continue
+                    t = deepcopy(tgt)
+                    t.setdefault("key", str(key))
+                    add(t)
+        return targets
+
+    def _open_tuning_menu_modal(self) -> None:
+        targets = self._tuning_menu_targets()
+        if not targets:
+            self.set_notice("チューニングするモデルが選択されていません", "error")
+            return
+        self.modal = {
+            "kind": "tuning_menu",
+            "title": "チューニングを選択",
+            "targets": [deepcopy(t) for t in targets],
+            "index": 0,
+        }
+        self.set_notice("", "info")
+
     def open_tuning_dialog(self) -> None:
         if self._tuning_running():
             self._open_confirm(
@@ -2174,21 +2310,224 @@ class TuiApp:
                 self._request_cancel_tuning,
             )
             return
-        target = self._profile_tuning_target()
-        if not target:
-            self.set_notice("チューニングするモデルが選択されていません", "error")
+        self.refresh_tuning()
+        self._open_tuning_menu_modal()
+
+    def _open_tuning_options_modal(self, target: dict) -> None:
+        if not isinstance(target, dict) or not target.get("key"):
+            self.set_notice("チューニング対象がありません", "error")
             return
         server = self.status.get("server") if isinstance(self.status, dict) else {}
         server = server if isinstance(server, dict) else {}
+        t = deepcopy(target)
+        t.pop("current", None)
+        t.pop("custom", None)
+        if not t.get("title"):
+            t["title"] = t["key"]
         self.modal = {
             "kind": "tuning_options",
             "title": "モデルをチューニング",
-            "target": deepcopy(target),
+            "target": t,
             "level": "medium",
             "search_variants": False,
             "loaded": bool(server.get("running") or server.get("starting")),
         }
+
+    def _modal_menu_open_index(self, idx: Any) -> None:
+        m = self.modal
+        if not isinstance(m, dict) or m.get("kind") != "tuning_menu":
+            return
+        targets = m.get("targets") if isinstance(m.get("targets"), list) else []
+        try:
+            idx_i = int(idx)
+        except (TypeError, ValueError):
+            return
+        if 0 <= idx_i < len(targets):
+            self._open_tuning_options_modal(targets[idx_i])
+        elif idx_i >= len(targets):
+            self._open_tuning_add_modal()
+
+    def _back_to_tuning_menu(self) -> None:
+        self._open_tuning_menu_modal()
+
+    def _open_tuning_add_modal(self) -> None:
+        p = self.current_profile()
+        if not p:
+            self.set_notice("チューニングするモデルが選択されていません", "error")
+            return
+        name = str(p.get("name") or "")
+        target_kind = "qwen4" if p.get("configurable") == "qwen4" else "standard"
+        cfg = self.configs.get(name, {})
+        cfg = cfg if isinstance(cfg, dict) else {}
+        quants: list[str] = []
+        for v in self._variants(p):
+            q = str(v.get("quant") or "")
+            if q and q != "—" and q not in quants:
+                quants.append(q)
+        cur_q = str(cfg.get("quant") or p.get("selected_quant") or p.get("quant") or "")
+        if cur_q and cur_q not in quants:
+            quants.insert(0, cur_q)
+        if not quants:
+            quants = [cur_q or "default"]
+        q_idx = quants.index(cur_q) if cur_q in quants else 0
+        loop_options = [1, 2, 3] if target_kind == "qwen4" else [1]
+        try:
+            cur_loop = int(cfg.get("loop") or (p.get("default_loop") if target_kind == "qwen4" else 1) or 1)
+        except (TypeError, ValueError):
+            cur_loop = 1
+        if cur_loop not in loop_options:
+            cur_loop = 1
+        l_idx = loop_options.index(cur_loop)
+        vision_supported = self._supports_vision(p)
+        vision = bool(cfg.get("vision")) if vision_supported else False
+        ctx_options: list[int] = []
+        for v in self.context_options(p):
+            try:
+                iv = int(v)
+            except (TypeError, ValueError):
+                continue
+            if iv > 0 and iv not in ctx_options:
+                ctx_options.append(iv)
+        try:
+            cur_ctx = int(cfg.get("ctx") or p.get("context") or p.get("ctx") or 0)
+        except (TypeError, ValueError):
+            cur_ctx = 0
+        if cur_ctx and cur_ctx not in ctx_options:
+            ctx_options.append(cur_ctx)
+        ctx_options = sorted(set(ctx_options))
+        if not ctx_options:
+            ctx_options = [cur_ctx or 4096]
+        c_idx = ctx_options.index(cur_ctx) if cur_ctx in ctx_options else len(ctx_options) - 1
+        fields = ["quant"]
+        if target_kind == "qwen4":
+            fields.append("loop")
+        if vision_supported:
+            fields.append("vision")
+        fields.append("ctx")
+        self.modal = {
+            "kind": "tuning_add",
+            "title": "新規チューニング追加",
+            "model_name": name,
+            "model_title": self._profile_title(p),
+            "target_kind": target_kind,
+            "quant_options": quants,
+            "quant_index": q_idx,
+            "loop_options": loop_options,
+            "loop_index": l_idx,
+            "vision_supported": vision_supported,
+            "vision": vision,
+            "ctx_options": ctx_options,
+            "ctx_index": c_idx,
+            "fields": fields,
+            "focus": 0,
+            "error": "",
+        }
         self.set_notice("", "info")
+
+    def _modal_add_cycle_field(self, field: str, delta: int = 1) -> None:
+        m = self.modal
+        if not isinstance(m, dict) or m.get("kind") != "tuning_add":
+            return
+        if field == "vision":
+            if m.get("vision_supported"):
+                m["vision"] = not bool(m.get("vision"))
+        elif field in ("quant", "loop", "ctx"):
+            opt_key = {"quant": "quant_options", "loop": "loop_options", "ctx": "ctx_options"}[field]
+            idx_key = {"quant": "quant_index", "loop": "loop_index", "ctx": "ctx_index"}[field]
+            opts = m.get(opt_key) if isinstance(m.get(opt_key), list) else []
+            if opts:
+                idx = int(m.get(idx_key) or 0)
+                step = -1 if int(delta) < 0 else 1
+                m[idx_key] = (idx + step) % len(opts)
+        m["error"] = ""
+
+    @staticmethod
+    def _tuning_add_field_display(m: dict, field: str) -> str:
+        if field == "vision":
+            return "ON" if m.get("vision") else "OFF"
+        opt_key = {"quant": "quant_options", "loop": "loop_options", "ctx": "ctx_options"}.get(field)
+        idx_key = {"quant": "quant_index", "loop": "loop_index", "ctx": "ctx_index"}.get(field)
+        if opt_key is None or idx_key is None:
+            return "—"
+        opts = m.get(opt_key) if isinstance(m.get(opt_key), list) else []
+        if not opts:
+            return "—"
+        try:
+            idx = int(m.get(idx_key) or 0)
+        except (TypeError, ValueError):
+            idx = 0
+        idx = max(0, min(idx, len(opts) - 1))
+        if field == "ctx":
+            try:
+                return f"{int(opts[idx]):,}"
+            except (TypeError, ValueError):
+                return str(opts[idx])
+        return str(opts[idx])
+
+    def _tuning_add_target(self, m: dict) -> dict:
+        q_opts = m.get("quant_options") if isinstance(m.get("quant_options"), list) else ["default"]
+        q_i = max(0, min(int(m.get("quant_index") or 0), len(q_opts) - 1))
+        quant = str(q_opts[q_i]) if q_opts else "default"
+        target_kind = str(m.get("target_kind") or "standard")
+        l_opts = m.get("loop_options") if isinstance(m.get("loop_options"), list) else [1]
+        l_i = max(0, min(int(m.get("loop_index") or 0), len(l_opts) - 1))
+        loop = int(l_opts[l_i]) if target_kind == "qwen4" and l_opts else 1
+        vision = bool(m.get("vision")) if m.get("vision_supported") else False
+        c_opts = m.get("ctx_options") if isinstance(m.get("ctx_options"), list) else [4096]
+        c_i = max(0, min(int(m.get("ctx_index") or 0), len(c_opts) - 1))
+        try:
+            ctx = int(c_opts[c_i])
+        except (TypeError, ValueError):
+            ctx = 4096
+        name = str(m.get("model_name") or "")
+        key = self._tuning_key_for(name, quant, loop, vision, ctx)
+        if target_kind == "qwen4":
+            title = f"{name} {quant} loop{loop} Vision {'ON' if vision else 'OFF'} ctx{ctx}"
+        else:
+            title = f"{name} {quant} Vision {'ON' if vision else 'OFF'} ctx{ctx}"
+        return {
+            "key": key,
+            "model_id": name,
+            "quant": quant,
+            "loop": loop,
+            "vision": vision,
+            "ctx": ctx,
+            "kind": target_kind,
+            "title": title,
+        }
+
+    def _modal_add_tuning_submit(self) -> None:
+        m = self.modal
+        if not isinstance(m, dict) or m.get("kind") != "tuning_add":
+            return
+        target = self._tuning_add_target(m)
+        try:
+            res = self.client.post("/api/tuning/target/add", {"target": target}, timeout=10.0)
+        except Exception as exc:  # noqa: BLE001
+            m["error"] = f"追加失敗: {exc}"
+            self.set_notice(m["error"], "error")
+            return
+        if not isinstance(res, dict) or not res.get("ok"):
+            err = res.get("error") if isinstance(res, dict) else "unknown error"
+            m["error"] = "追加失敗: " + str(err or "unknown error")
+            self.set_notice(m["error"], "error")
+            return
+        stored = res.get("target") if isinstance(res.get("target"), dict) else target
+        if isinstance(self.tuning, dict):
+            customs = res.get("custom_targets")
+            if isinstance(customs, list):
+                self.tuning["custom_targets"] = deepcopy(customs)
+            elif isinstance(self.tuning.get("custom_targets"), list):
+                arr = [
+                    t for t in self.tuning["custom_targets"]
+                    if isinstance(t, dict) and t.get("key") != stored.get("key")
+                ]
+                arr.append(deepcopy(stored))
+                self.tuning["custom_targets"] = arr
+        self._open_tuning_options_modal(stored)
+        self.set_notice("チューニング対象を追加しました", "ok")
+        if not self._trigger_poll(tuning=True):
+            self.refresh_tuning()
 
     def _modal_tuning_set_level(self, level: str) -> None:
         m = self.modal
@@ -2544,6 +2883,8 @@ class TuiApp:
         modal_actions = (
             "modal_submit", "modal_cancel", "modal_yes", "modal_no",
             "modal_tune_level", "modal_tune_toggle", "modal_tune_start",
+            "modal_menu_select", "modal_menu_add", "modal_add_cycle",
+            "modal_add_submit", "modal_add_cancel",
         )
         if self.editing_prompt and action not in ("prompt_click", "save_prompt", "cancel_prompt") and action not in modal_actions:
             return
@@ -2674,6 +3015,16 @@ class TuiApp:
             self._modal_tuning_toggle_variants()
         elif action == "modal_tune_start":
             self._modal_tuning_start()
+        elif action == "modal_menu_select":
+            self._modal_menu_open_index(arg)
+        elif action == "modal_menu_add":
+            self._open_tuning_add_modal()
+        elif action == "modal_add_cycle":
+            self._modal_add_cycle_field(str(arg))
+        elif action == "modal_add_submit":
+            self._modal_add_tuning_submit()
+        elif action == "modal_add_cancel":
+            self._back_to_tuning_menu()
         elif action == "refresh":
             if not self._trigger_poll(profiles=True, manual=True):
                 self.refresh(keep_notice=False)
@@ -3626,6 +3977,10 @@ class TuiApp:
                 return KEY_HINTS_MODAL_CONFIRM
             if kind == "tuning_options":
                 return KEY_HINTS_MODAL_TUNING
+            if kind == "tuning_menu":
+                return KEY_HINTS_MODAL_TUNING_MENU
+            if kind == "tuning_add":
+                return KEY_HINTS_MODAL_TUNING_ADD
             return KEY_HINTS_MODAL_INPUT
         if self.editing_prompt:
             return KEY_HINTS_EDIT
@@ -3768,6 +4123,7 @@ class TuiApp:
         inner_w = max(20, box_w - 6)
         lines: list[Text] = []
         button_tokens: list[tuple[str, str, Any]] = []
+        row_clicks: list[tuple[int, str, Any]] = []
         if kind == "confirm":
             for raw in str(m.get("message") or "").splitlines() or [""]:
                 for chunk, _s, _e in _wrap_buffer(raw, inner_w):
@@ -3819,6 +4175,90 @@ class TuiApp:
             ]
             title = str(m.get("title") or "モデルをチューニング")
             border_style = "cyan"
+        elif kind == "tuning_menu":
+            targets = m.get("targets") if isinstance(m.get("targets"), list) else []
+            try:
+                idx = int(m.get("index") or 0)
+            except (TypeError, ValueError):
+                idx = 0
+            idx = max(0, min(idx, len(targets)))
+            lines.append(Text("実行するチューニングを選択:", style="dim"))
+            max_rows = 7
+            total = len(targets)
+            if total <= max_rows:
+                start, end = 0, total
+            else:
+                start = max(0, min(idx - max_rows // 2, total - max_rows))
+                end = min(total, start + max_rows)
+                start = max(0, end - max_rows)
+            if start > 0:
+                lines.append(Text(f"  … 上に {start} 件", style="dim"))
+            for i in range(start, end):
+                t = targets[i]
+                entry = self._tuning_entry(t) or {}
+                tag = self._tuning_badge_text(t, entry)
+                title_t = str(t.get("title") or t.get("key") or "")
+                avail = max(4, inner_w - 2 - cell_len(tag) - 1)
+                ttl = _fit_line(Text(title_t), avail).plain.rstrip()
+                marker = "▶ " if i == idx else "  "
+                row = Text(
+                    f"{marker}{ttl} {tag}",
+                    style="bold #BCA9FF" if i == idx else "white",
+                )
+                row_clicks.append((len(lines), "modal_menu_select", i))
+                lines.append(_fit_line(row, inner_w))
+            if end < total:
+                lines.append(Text(f"  … 下に {total - end} 件", style="dim"))
+            add_marker = "▶ " if idx == len(targets) else "  "
+            add_row = Text(
+                f"{add_marker}＋ 新規追加（選択中モデルから作成）",
+                style="bold green" if idx == len(targets) else "bold cyan",
+            )
+            row_clicks.append((len(lines), "modal_menu_add", None))
+            lines.append(_fit_line(add_row, inner_w))
+            lines.append(Text(""))
+            lines.append(Text("[ キャンセル (Esc) ]", style="bold white"))
+            button_tokens = [("キャンセル", "modal_cancel", None)]
+            title = str(m.get("title") or "チューニングを選択")
+            border_style = "cyan"
+        elif kind == "tuning_add":
+            name = str(m.get("model_name") or "")
+            mtitle = str(m.get("model_title") or name or "—")
+            for chunk, _s, _e in _wrap_buffer(f"モデル: {mtitle} [{name}]", inner_w):
+                lines.append(Text(chunk, style="bold white"))
+            lines.append(Text(""))
+            fields = m.get("fields") if isinstance(m.get("fields"), list) else []
+            try:
+                focus = int(m.get("focus") or 0)
+            except (TypeError, ValueError):
+                focus = 0
+            labels = {"quant": "量子化", "loop": "loop", "vision": "画像", "ctx": "ctx"}
+            for i, f in enumerate(fields):
+                val = self._tuning_add_field_display(m, f)
+                marker = "▶" if i == focus else " "
+                row = Text(
+                    f" {marker} {labels.get(str(f), str(f))}:  ◀ {val} ▶",
+                    style="bold #BCA9FF" if i == focus else "white",
+                )
+                row_clicks.append((len(lines), "modal_add_cycle", str(f)))
+                lines.append(_fit_line(row, inner_w))
+            lines.append(Text(""))
+            err = str(m.get("error") or "")
+            if err:
+                for chunk, _s, _e in _wrap_buffer("エラー: " + err, inner_w):
+                    lines.append(Text(chunk, style="bold red"))
+            else:
+                lines.append(Text(" "))
+            lines.append(Text(
+                "[ 追加してチューニング (Enter) ]    [ キャンセル (Esc) ]",
+                style="bold white",
+            ))
+            button_tokens = [
+                ("追加してチューニング", "modal_add_submit", None),
+                ("キャンセル", "modal_add_cancel", None),
+            ]
+            title = str(m.get("title") or "新規チューニング追加")
+            border_style = "green"
         else:
             lines.append(_fit_line(Text(str(m.get("hint") or ""), style="dim"), inner_w))
             buf = str(m.get("buffer", ""))
@@ -3881,6 +4321,10 @@ class TuiApp:
                     tw = cell_len(token)
                     self._add_click(content_x + pre, content_y + i,
                                     content_x + pre + tw - 1, content_y + i, action, arg)
+        for line_no, action, arg in row_clicks:
+            if 0 <= line_no < len(lines):
+                self._add_click(content_x, content_y + line_no,
+                                content_x + inner_w - 1, content_y + line_no, action, arg)
         return panel, x, y, box_w, box_h
 
     def _render_current_view(self, w: int, h: int) -> Any:

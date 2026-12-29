@@ -1538,12 +1538,22 @@ def tuning_payload() -> dict:
     hw = tuning_mod.detect_hardware()
     presets = tuner_mod.scoped_presets()
     store, store_warnings = tuning_mod.load_store(with_warnings=True)
-    keys = set((store.get("profiles") or {}).keys()) | {str(p.get("key") or "") for p in presets}
+    custom_targets = tuning_mod.list_custom_targets()
+    custom_by_key = {
+        str(t.get("key")): t for t in custom_targets if isinstance(t, dict) and t.get("key")
+    }
+    keys = (
+        set((store.get("profiles") or {}).keys())
+        | {str(p.get("key") or "") for p in presets}
+        | set(custom_by_key)
+    )
     kind_by_key = {key: _kind_for_key(key) for key in keys if key}
+    for key, tgt in custom_by_key.items():
+        kind_by_key[key] = str(tgt.get("kind") or kind_by_key.get(key) or "qwen4")
     entries = tuning_mod.list_entries_with_status(
         sorted(keys), kind_by_key=kind_by_key, hardware=hw,
     )
-    for p in presets:
+    for p in [*presets, *custom_targets]:
         key = str(p.get("key") or "")
         if key and key not in entries:
             resolved = tuning_mod.resolve_active_profile(
@@ -1602,6 +1612,7 @@ def tuning_payload() -> dict:
         "exists": tuning_mod.tuning_path().exists(),
         "hardware": hw,
         "targets": presets,
+        "custom_targets": custom_targets,
         "entries": entries,
         "store_warnings": store_warnings,
         "status": tuner_mod.status_payload(),
@@ -1728,6 +1739,47 @@ def reset_tuning_request(body: dict) -> dict:
     return {"ok": True, "key": key, "which": which, "changed": bool(changed)}
 
 
+def add_tuning_target_request(body: dict) -> dict:
+    raw = body.get("target") if isinstance(body, dict) else None
+    if raw is None and isinstance(body, dict) and body.get("key"):
+        raw = body
+    if not isinstance(raw, dict):
+        return {"ok": False, "error": "target is required"}
+    try:
+        target = _target_from_body({"target": raw})
+    except ValueError as exc:
+        return {"ok": False, "error": str(exc)}
+    if target is None:
+        return {"ok": False, "error": "target is required"}
+    try:
+        stored = tuning_mod.add_custom_target(target)
+    except ValueError as exc:
+        return {"ok": False, "error": str(exc)}
+    except Exception as exc:  # noqa: BLE001
+        return {"ok": False, "error": f"failed to save tuning target: {exc}"}
+    return {
+        "ok": True,
+        "target": stored,
+        "custom_targets": tuning_mod.list_custom_targets(),
+    }
+
+
+def remove_tuning_target_request(body: dict) -> dict:
+    key = str((body or {}).get("key") or "").strip()
+    if not key:
+        return {"ok": False, "error": "key is required"}
+    try:
+        changed = tuning_mod.remove_custom_target(key)
+    except Exception as exc:  # noqa: BLE001
+        return {"ok": False, "error": f"failed to remove tuning target: {exc}"}
+    return {
+        "ok": True,
+        "key": key,
+        "removed": bool(changed),
+        "custom_targets": tuning_mod.list_custom_targets(),
+    }
+
+
 # ---------------------------------------------------------------------------
 # HTTP
 # ---------------------------------------------------------------------------
@@ -1835,6 +1887,12 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(res, 200 if res.get("ok") else 400)
         if path == "/api/tuning/reset":
             res = reset_tuning_request(body)
+            return self._json(res, 200 if res.get("ok") else 400)
+        if path == "/api/tuning/target/add":
+            res = add_tuning_target_request(body)
+            return self._json(res, 200 if res.get("ok") else 400)
+        if path == "/api/tuning/target/remove":
+            res = remove_tuning_target_request(body)
             return self._json(res, 200 if res.get("ok") else 400)
         if path == "/api/server/stop":
             return self._json(MANAGER.stop())

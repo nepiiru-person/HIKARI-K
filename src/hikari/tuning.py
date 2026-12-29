@@ -84,7 +84,41 @@ def _normalize_store(raw: Any) -> tuple[dict[str, Any], list[str]]:
                 warnings.append(f"ignoring invalid '{section}' section in {key}")
         if item:
             clean[key] = item
-    return {"version": int(raw.get("version") or TUNING_VERSION), "profiles": clean}, warnings
+    custom_targets: dict[str, Any] = {}
+    raw_targets = raw.get("custom_targets")
+    if raw_targets is not None:
+        if isinstance(raw_targets, dict):
+            items = list(raw_targets.values())
+        elif isinstance(raw_targets, list):
+            items = raw_targets
+        else:
+            items = []
+            warnings.append("tuning.json 'custom_targets' is not a list or object; ignoring")
+        for item in items:
+            if not isinstance(item, dict):
+                warnings.append("ignoring invalid custom tuning target")
+                continue
+            key = str(item.get("key") or "")
+            parsed = parse_key(key)
+            if parsed is None:
+                warnings.append(f"ignoring invalid custom tuning target {key!r}")
+                continue
+            kind = str(item.get("kind") or ("qwen4" if key.startswith("qwen4-") else "standard"))
+            if kind not in ("qwen4", "standard"):
+                kind = "qwen4" if key.startswith("qwen4-") else "standard"
+            custom_targets[key] = {
+                "key": key,
+                **parsed,
+                "kind": kind,
+                "title": str(item.get("title") or ""),
+            }
+    result: dict[str, Any] = {
+        "version": int(raw.get("version") or TUNING_VERSION),
+        "profiles": clean,
+    }
+    if custom_targets:
+        result["custom_targets"] = custom_targets
+    return result, warnings
 
 
 def load_store(path: str | os.PathLike[str] | None = None, *,
@@ -115,7 +149,7 @@ def load_store(path: str | os.PathLike[str] | None = None, *,
 def save_store(store: dict[str, Any], path: str | os.PathLike[str] | None = None) -> Path:
     p = tuning_path(path)
     p.parent.mkdir(parents=True, exist_ok=True)
-    clean = {
+    clean: dict[str, Any] = {
         "version": TUNING_VERSION,
         "profiles": {
             k: {s: v for s, v in entry.items()}
@@ -123,6 +157,13 @@ def save_store(store: dict[str, Any], path: str | os.PathLike[str] | None = None
             if isinstance(k, str) and isinstance(entry, dict)
         },
     }
+    targets = store.get("custom_targets")
+    if isinstance(targets, dict) and targets:
+        clean["custom_targets"] = {
+            str(k): dict(v)
+            for k, v in targets.items()
+            if isinstance(k, str) and isinstance(v, dict)
+        }
     if p.exists():
         try:
             shutil.copy2(p, p.with_name(p.name + ".bak"))
@@ -141,6 +182,49 @@ def save_store(store: dict[str, Any], path: str | os.PathLike[str] | None = None
         except OSError:
             pass
     return p
+
+
+def list_custom_targets(path: str | os.PathLike[str] | None = None) -> list[dict[str, Any]]:
+    store = load_store(path)
+    targets = store.get("custom_targets")
+    if not isinstance(targets, dict):
+        return []
+    return [deepcopy(item) for item in targets.values() if isinstance(item, dict)]
+
+
+def add_custom_target(target: Any, path: str | os.PathLike[str] | None = None) -> dict[str, Any]:
+    if not isinstance(target, dict):
+        raise ValueError("target must be an object")
+    key = str(target.get("key") or "")
+    parsed = parse_key(key)
+    if parsed is None:
+        raise ValueError("invalid tuning target key")
+    kind = str(target.get("kind") or ("qwen4" if key.startswith("qwen4-") else "standard"))
+    if kind not in ("qwen4", "standard"):
+        raise ValueError("target kind must be qwen4 or standard")
+    store = load_store(path)
+    targets = store.setdefault("custom_targets", {})
+    item = {
+        "key": key,
+        **parsed,
+        "kind": kind,
+        "title": str(target.get("title") or ""),
+    }
+    targets[key] = item
+    save_store(store, path)
+    return deepcopy(item)
+
+
+def remove_custom_target(key: str, path: str | os.PathLike[str] | None = None) -> bool:
+    store = load_store(path)
+    targets = store.get("custom_targets")
+    if not isinstance(targets, dict) or str(key) not in targets:
+        return False
+    targets.pop(str(key), None)
+    if not targets:
+        store.pop("custom_targets", None)
+    save_store(store, path)
+    return True
 
 
 # ---------------------------------------------------------------------------

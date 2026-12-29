@@ -40,17 +40,15 @@ MIN_HEIGHT = 22
 
 KEY_HINTS_FULL = (
     "↑↓ モデル  Enter ロード  u 取外し  t 量子化  v 画像  c ctx  "
-    "p prompt  s 設定  2 管理  3 API  4 Tuning  r 更新  q 終了"
+    "n チューニング  p prompt  s 設定  2 管理  3 API  r 更新  q 終了"
 )
 KEY_HINTS_COMPACT = (
     "↑↓ 選択  Enter ロード  u 取外し  t 量子化  v 画像  c ctx  "
-    "p prompt  s 設定  2 管理  3 API  4 Tuning  r 更新  q 終了"
+    "n チューニング  p prompt  s 設定  2 管理  3 API  r 更新  q 終了"
 )
 KEY_HINTS_EDIT = "文字入力 / ←→↑↓ 移動 / Enter 改行 / Backspace 削除 / Ctrl+S 保存 / Esc キャンセル"
-KEY_HINTS_TUNING_EDIT = "JSON編集 / ←→↑↓ 移動 / Enter 改行 / Backspace 削除 / Ctrl+S 保存 / Esc キャンセル"
-KEY_HINTS_TUNING = (
-    "↑↓ 対象  q クイック  f フル  e 手動編集  x 中止  m 手動削除  a 自動削除  "
-    "r 更新  Esc 戻る  Ctrl+C 終了"
+KEY_HINTS_MODAL_TUNING = (
+    "1-3 レベル / ←→ レベル / v ctx・量子化 / Enter 開始 / Esc キャンセル"
 )
 KEY_HINTS_MODELS = (
     "↑↓ 選択  Enter 設定  a URL追加  f お気に入り  d ローカル削除  "
@@ -74,7 +72,7 @@ NORMAL_KEY_TOKENS: tuple[tuple[str, str], ...] = (
     ("設定", "open_settings"),
     ("管理", "open_models"),
     ("API", "open_api"),
-    ("4 Tuning", "open_tuning"),
+    ("チューニング", "open_tuning"),
     ("更新", "refresh"),
     ("終了", "quit"),
 )
@@ -94,14 +92,10 @@ SCREEN_KEY_TOKENS: dict[str, tuple[tuple[str, str], ...]] = {
         ("ローカル削除", "delete_local"), ("ダウンロード", "download_quant"),
     ),
     "api": (("編集", "edit_api_port"), ("再取得", "refresh"), ("戻る", "back_main"), ("終了", "quit")),
-    "tuning": (
-        ("クイック", "tuning_quick"), ("フル", "tuning_full"),
-        ("手動編集", "tuning_edit"), ("中止", "tuning_cancel"),
-        ("手動削除", "tuning_reset_manual"), ("自動削除", "tuning_reset_auto"),
-        ("更新", "tuning_refresh"), ("戻る", "back_main"), ("終了", "quit"),
+    "modal": (
+        ("確定", "modal_submit"), ("キャンセル", "modal_cancel"),
+        ("実行", "modal_yes"), ("開始", "modal_tune_start"),
     ),
-    "tuning_edit": (("保存", "save_tuning_edit"), ("キャンセル", "cancel_tuning_edit")),
-    "modal": (("確定", "modal_submit"), ("キャンセル", "modal_cancel"), ("実行", "modal_yes")),
 }
 
 CONFIG_MODES = ("minimal", "compact", "medium", "full")
@@ -995,26 +989,12 @@ class TuiApp:
         self._clickables: list[tuple[int, int, int, int, str, Any]] = []
         self._rects: dict[str, tuple[int, int, int, int]] = {}
         self._last_click: tuple[float, int, int] = (0.0, -1, -1)
-        self.view = "main"                 # main | models | settings | api | tuning | tuning_edit
+        self.view = "main"                 # main | models | settings | api
         self._settings_return_view = "main"
-        self._tuning_return_view = "tuning"
         self.tuning: dict = {}
         self.tuning_status: dict = {}
-        self.tuning_index = 0
-        self.tuning_scroll = 0
-        self.tuning_detail_scroll = 0
-        self._tuning_detail_max_scroll = 0
-        self._tuning_detail_page = 1
         self._prev_tuning_run: dict = {}
-        self._tuning_dirty = False
-        self.tuning_edit_target: dict | None = None
-        self.tuning_edit_buffer = ""
-        self.tuning_edit_cursor = 0
-        self.tuning_edit_scroll = 0
-        self.tuning_edit_scroll_override = False
-        self._tuning_edit_inner_w = 70
-        self._tuning_edit_inner_h = 8
-        self.modal: dict | None = None     # popup dialog (text input / confirm)
+        self.modal: dict | None = None     # popup dialog (text input / confirm / tuning options)
         self.settings_model_id = ""
         self.settings_rows: list[dict] = []
         self.settings_index = 0
@@ -1598,6 +1578,27 @@ class TuiApp:
             elif key in ("<esc>", "<ctrl-c>") or low == "n":
                 self._modal_cancel()
             return
+        if m.get("kind") == "tuning_options":
+            low = key.lower() if len(key) == 1 else key
+            if key in ("<esc>", "<ctrl-c>") or low == "n":
+                self._modal_cancel()
+            elif key == "<enter>":
+                self._modal_tuning_start()
+            elif low == "1":
+                self._modal_tuning_set_level("light")
+            elif low == "2":
+                self._modal_tuning_set_level("medium")
+            elif low == "3":
+                self._modal_tuning_set_level("full")
+            elif key in ("<left>", "<right>", "<up>", "<down>"):
+                order = ("light", "medium", "full")
+                cur = str(m.get("level") or "medium")
+                idx = order.index(cur) if cur in order else 1
+                delta = -1 if key in ("<left>", "<up>") else 1
+                self._modal_tuning_set_level(order[(idx + delta) % len(order)])
+            elif low in ("v", "t") or key in ("<space>", " "):
+                self._modal_tuning_toggle_variants()
+            return
         if m.get("kind") != "input":
             return
         buf = str(m.get("buffer", ""))
@@ -1964,7 +1965,7 @@ class TuiApp:
         elif key == "<ctrl-c>" or low == "q":
             self.running = False
 
-    # ---------- tuning view ----------
+    # ---------- tuning (Main "n" dialog + status) ----------
     @staticmethod
     def _tuning_key_for(model_id: str, quant: str, loop: int, vision: bool, ctx: int) -> str:
         return (
@@ -1984,7 +1985,7 @@ class TuiApp:
         except (TypeError, ValueError):
             return ""
         mn = metrics.get("decode_tok_s_min", metrics.get("min"))
-        if isinstance(mn, (int, float)):
+        if isinstance(mn, (int, float)) and not isinstance(mn, bool):
             txt += f" (min {float(mn):.2f})"
         return txt
 
@@ -2015,8 +2016,14 @@ class TuiApp:
                     best = ((job or {}).get("best") or {}).get("metrics")
                 best = best if isinstance(best, dict) else {}
                 msg = "自動チューニング完了"
+                if (job or {}).get("search_variants") and isinstance((job or {}).get("best_target"), dict):
+                    bt = (job or {}).get("best_target") or {}
+                    quant = str(bt.get("quant") or "-")
+                    ctx = bt.get("ctx")
+                    ctx_txt = f"ctx{ctx}" if ctx is not None else "ctx-"
+                    msg += f"（最適: {quant} / {ctx_txt}）"
                 avg = best.get("decode_tok_s_avg")
-                if isinstance(avg, (int, float)):
+                if isinstance(avg, (int, float)) and not isinstance(avg, bool):
                     msg += f": {float(avg):.2f} tok/s"
                 if (job or {}).get("saved"):
                     msg += "（自動プロファイル保存）"
@@ -2043,10 +2050,8 @@ class TuiApp:
         if data.get("ok") is False and "entries" not in data and "targets" not in data:
             return
         self.tuning = deepcopy(data)
-        self._tuning_dirty = False
         if isinstance(data.get("status"), dict):
             self._apply_tuning_status(data["status"])
-        self._ensure_tuning_selection()
 
     def refresh_tuning(self, *, notify: bool = False) -> bool:
         if not hasattr(self.client, "get"):
@@ -2063,15 +2068,6 @@ class TuiApp:
             return False
         self._apply_tuning_data(data)
         return True
-
-    def _open_tuning_view(self) -> None:
-        if self.view not in ("tuning", "tuning_edit"):
-            self._tuning_return_view = self.view
-        self.view = "tuning"
-        self.set_notice("", "info")
-        self._ensure_tuning_selection()
-        if not self._trigger_poll(tuning=True):
-            self.refresh_tuning()
 
     def _profile_tuning_target(self, p: dict | None = None,
                                cfg: dict | None = None) -> dict | None:
@@ -2110,60 +2106,6 @@ class TuiApp:
             "title": title,
         }
 
-    def _tuning_targets(self) -> list[dict]:
-        targets: list[dict] = []
-        raw_targets = self.tuning.get("targets") if isinstance(self.tuning, dict) else None
-        if isinstance(raw_targets, list):
-            for item in raw_targets:
-                if not isinstance(item, dict):
-                    continue
-                t = deepcopy(item)
-                if not t.get("key"):
-                    try:
-                        t["key"] = self._tuning_key_for(
-                            str(t.get("model_id") or ""), str(t.get("quant") or "default"),
-                            int(t.get("loop") or 1), bool(t.get("vision")), int(t.get("ctx") or 0),
-                        )
-                    except (TypeError, ValueError):
-                        continue
-                t.setdefault("kind", "qwen4")
-                if not t.get("title"):
-                    t["title"] = str(t.get("key"))
-                targets.append(t)
-        current = self._profile_tuning_target()
-        if current is not None:
-            keys = {str(t.get("key") or "") for t in targets}
-            if current["key"] not in keys:
-                current["explicit"] = True
-                targets.append(current)
-        return targets
-
-    def _ensure_tuning_selection(self) -> None:
-        targets = self._tuning_targets()
-        old = self.tuning_index
-        if not targets:
-            self.tuning_index = 0
-        else:
-            try:
-                idx = int(self.tuning_index or 0)
-            except (TypeError, ValueError):
-                idx = 0
-            self.tuning_index = max(0, min(idx, len(targets) - 1))
-        if self.tuning_index != old:
-            self.tuning_detail_scroll = 0
-            self.tuning_scroll = 0
-
-    def _current_tuning_target(self) -> dict | None:
-        targets = self._tuning_targets()
-        if not targets:
-            return None
-        try:
-            idx = int(self.tuning_index or 0)
-        except (TypeError, ValueError):
-            idx = 0
-        self.tuning_index = max(0, min(idx, len(targets) - 1))
-        return targets[self.tuning_index]
-
     def _tuning_entry(self, target: dict | str | None = None) -> dict:
         key = ""
         if isinstance(target, str):
@@ -2171,7 +2113,7 @@ class TuiApp:
         elif isinstance(target, dict):
             key = str(target.get("key") or "")
         elif target is None:
-            cur = self._current_tuning_target()
+            cur = self._profile_tuning_target()
             key = str(cur.get("key") or "") if cur else ""
         if not key or not isinstance(self.tuning, dict):
             return {}
@@ -2181,24 +2123,10 @@ class TuiApp:
         entry = entries.get(key)
         return entry if isinstance(entry, dict) else {}
 
-    @staticmethod
-    def _tuning_badges(target: dict, entry: dict) -> list[tuple[str, str]]:
-        badges: list[tuple[str, str]] = []
-        if isinstance(entry, dict):
-            if entry.get("manual") is not None:
-                badges.append(("[手動]", "bold magenta"))
-            if entry.get("auto") is not None:
-                badges.append(("[自動]", "bold cyan"))
-        if target.get("explicit"):
-            badges.append(("[明示]", "bold yellow"))
-        if not badges:
-            badges.append(("[基準]", "dim"))
-        return badges
-
     def _tuning_summary_line(self, p: dict, cfg: dict) -> Text:
         target = self._profile_tuning_target(p, cfg)
         line = Text(no_wrap=True)
-        line.append("チューニング [4 Tuning]: ", style="dim")
+        line.append("チューニング [n]: ", style="dim")
         if not target:
             line.append("[基準]", style="dim")
             return line
@@ -2232,76 +2160,94 @@ class TuiApp:
             line.append(" ⚠", style="bold yellow")
         return line
 
-    def request_reset_tuning(self, which: str) -> None:
-        target = self._current_tuning_target()
-        if not target:
-            self.set_notice("チューニング対象がありません", "error")
-            return
-        entry = self._tuning_entry(target) or {}
-        label = "手動" if which == "manual" else "自動"
-        if not isinstance(entry.get(which), dict):
-            self.set_notice(f"{label}プロファイルはありません", "info")
-            return
-        title = str(target.get("title") or target.get("key") or "")
-        self._open_confirm(
-            f"{label}チューニング削除",
-            f"{title} の{label}プロファイルを削除しますか？\n"
-            f"キー: {target.get('key')}",
-            lambda w=which: self._post_reset_tuning(w),
+    @staticmethod
+    def _tuning_level_label(level: str) -> str:
+        return {"light": "light", "medium": "medium", "full": "full"}.get(
+            str(level or ""), str(level or "medium")
         )
 
-    def _post_reset_tuning(self, which: str) -> None:
-        target = self._current_tuning_target()
-        if not target:
-            return
-        key = str(target.get("key") or "")
-        try:
-            res = self.client.post("/api/tuning/reset", {"key": key, "which": which}, timeout=20.0)
-        except Exception as exc:  # noqa: BLE001
-            self.set_notice(f"削除失敗: {exc}", "error")
-            return
-        if not isinstance(res, dict) or not res.get("ok"):
-            err = res.get("error") if isinstance(res, dict) else "unknown error"
-            self.set_notice("削除失敗: " + str(err or "unknown error"), "error")
-            return
-        label = "手動" if which == "manual" else "自動"
-        self.set_notice(f"{label}プロファイルを削除しました", "ok")
-        if not self._trigger_poll(tuning=True):
-            self.refresh_tuning()
-
-    def start_tuning(self, mode: str) -> None:
+    def open_tuning_dialog(self) -> None:
         if self._tuning_running():
-            self.set_notice("自動チューニングが実行中です（x で中止）", "info")
+            self._open_confirm(
+                "自動チューニング中止",
+                "実行中の自動チューニングを中止しますか？",
+                self._request_cancel_tuning,
+            )
             return
-        target = self._current_tuning_target()
+        target = self._profile_tuning_target()
+        if not target:
+            self.set_notice("チューニングするモデルが選択されていません", "error")
+            return
+        server = self.status.get("server") if isinstance(self.status, dict) else {}
+        server = server if isinstance(server, dict) else {}
+        self.modal = {
+            "kind": "tuning_options",
+            "title": "モデルをチューニング",
+            "target": deepcopy(target),
+            "level": "medium",
+            "search_variants": False,
+            "loaded": bool(server.get("running") or server.get("starting")),
+        }
+        self.set_notice("", "info")
+
+    def _modal_tuning_set_level(self, level: str) -> None:
+        m = self.modal
+        if not isinstance(m, dict) or m.get("kind") != "tuning_options":
+            return
+        if str(level) not in ("light", "medium", "full"):
+            return
+        m["level"] = str(level)
+
+    def _modal_tuning_toggle_variants(self) -> None:
+        m = self.modal
+        if not isinstance(m, dict) or m.get("kind") != "tuning_options":
+            return
+        m["search_variants"] = not bool(m.get("search_variants"))
+
+    def _modal_tuning_start(self) -> None:
+        m = self.modal
+        if not isinstance(m, dict) or m.get("kind") != "tuning_options":
+            return
+        target = m.get("target") if isinstance(m.get("target"), dict) else None
+        level = str(m.get("level") or "medium")
+        search_variants = bool(m.get("search_variants"))
+        self.modal = None
         if not target:
             self.set_notice("チューニング対象がありません", "error")
             return
-        mode_s = "full" if str(mode).lower() == "full" else "quick"
+        self._begin_tuning(level, search_variants, target, False)
+
+    def _begin_tuning(self, mode: str, search_variants: bool, target: dict,
+                      confirm_stop: bool) -> None:
+        level = mode if mode in ("light", "medium", "full") else "medium"
+        if self._tuning_running():
+            self.set_notice("自動チューニングが実行中です（n で中止確認）", "info")
+            return
+        if not isinstance(target, dict) or not target:
+            self.set_notice("チューニング対象がありません", "error")
+            return
         server = self.status.get("server") if isinstance(self.status, dict) else {}
         server = server if isinstance(server, dict) else {}
         loaded = bool(server.get("running") or server.get("starting"))
-        if loaded:
+        if loaded and not confirm_stop:
             title = str(target.get("title") or target.get("key") or "")
-            mode_label = "フル" if mode_s == "full" else "クイック"
+            extra = " + ctx・量子化探索" if search_variants else ""
             self._open_confirm(
                 "自動チューニング開始",
-                f"ロード中のモデルを停止して{mode_label}チューニングを開始します。\n"
+                f"ロード中のモデルを停止して {level}{extra} チューニングを開始します。\n"
                 f"対象: {title}\nよろしいですか？",
-                lambda m=mode_s: self._post_start_tuning(m, True),
+                lambda: self._begin_tuning(level, search_variants, target, True),
             )
             return
-        self._post_start_tuning(mode_s, False)
+        self._post_start_tuning(level, search_variants, target, confirm_stop)
 
-    def _post_start_tuning(self, mode: str, confirm_stop: bool) -> None:
-        target = self._current_tuning_target()
-        if not target:
-            self.set_notice("チューニング対象がありません", "error")
-            return
+    def _post_start_tuning(self, mode: str, search_variants: bool, target: dict,
+                           confirm_stop: bool) -> None:
         payload = {
             "target": target,
             "mode": mode,
             "confirm_stop": bool(confirm_stop),
+            "search_variants": bool(search_variants),
         }
         try:
             res = self.client.post("/api/tuning/start", payload, timeout=30.0)
@@ -2313,12 +2259,12 @@ class TuiApp:
             return
         if res.get("needs_confirmation") and not confirm_stop:
             title = str(target.get("title") or target.get("key") or "")
-            mode_label = "フル" if mode == "full" else "クイック"
+            extra = " + ctx・量子化探索" if search_variants else ""
             self._open_confirm(
                 "自動チューニング開始",
-                f"ロード中のモデルを停止して{mode_label}チューニングを開始します。\n"
+                f"ロード中のモデルを停止して {mode}{extra} チューニングを開始します。\n"
                 f"対象: {title}\nよろしいですか？",
-                lambda m=mode: self._post_start_tuning(m, True),
+                lambda: self._post_start_tuning(mode, search_variants, target, True),
             )
             return
         if not res.get("ok"):
@@ -2330,15 +2276,19 @@ class TuiApp:
             "job": res.get("job") if isinstance(res.get("job"), dict) else None,
         }
         self._apply_tuning_status(status)
+        extra_notice = "・ctx/量子化探索" if search_variants else ""
         if self._tuning_running():
             self.set_notice(
-                f"自動チューニング（{'フル' if mode == 'full' else 'クイック'}）を開始しました",
+                f"自動チューニング（{mode}{extra_notice}）を開始しました",
                 "ok",
             )
         else:
             self.set_notice("自動チューニングを開始しました", "ok")
         if not self._trigger_poll(tuning=True):
             self.refresh_tuning()
+
+    def _request_cancel_tuning(self) -> None:
+        self.cancel_tuning()
 
     def cancel_tuning(self) -> None:
         if not self._tuning_running():
@@ -2357,199 +2307,6 @@ class TuiApp:
             self._apply_tuning_status(res)
         if not self._trigger_poll(tuning=True):
             self.refresh_tuning()
-
-    def _scroll_tuning_detail(self, delta: int) -> None:
-        max_scroll = max(0, int(self._tuning_detail_max_scroll or 0))
-        val = int(self.tuning_detail_scroll or 0) + int(delta)
-        val = max(0, min(max_scroll, val))
-        self.tuning_detail_scroll = val
-        self.tuning_scroll = val
-
-    def _handle_tuning_key(self, key: str) -> None:
-        low = key.lower() if len(key) == 1 else key
-        targets = self._tuning_targets()
-        if key == "<esc>":
-            back = self._tuning_return_view
-            self.view = back if back in ("main", "models", "api", "settings") else "main"
-            self.set_notice("", "info")
-            return
-        if key in ("<up>", "<down>") and targets:
-            delta = -1 if key == "<up>" else 1
-            self.tuning_index = (self.tuning_index + delta) % len(targets)
-            self.tuning_detail_scroll = 0
-            self.tuning_scroll = 0
-            self.set_notice("", "info")
-            return
-        if key == "<pgup>":
-            self._scroll_tuning_detail(-max(1, int(self._tuning_detail_page or 1)))
-            return
-        if key == "<pgdn>":
-            self._scroll_tuning_detail(max(1, int(self._tuning_detail_page or 1)))
-            return
-        if key == "<home>":
-            self.tuning_detail_scroll = 0
-            self.tuning_scroll = 0
-            return
-        if key == "<end>":
-            self._scroll_tuning_detail(10 ** 6)
-            return
-        if low == "q":
-            self.start_tuning("quick")
-        elif low == "f":
-            self.start_tuning("full")
-        elif low == "e" or key == "<enter>":
-            self._open_tuning_edit()
-        elif low == "x":
-            self.cancel_tuning()
-        elif low == "m":
-            self.request_reset_tuning("manual")
-        elif low == "a":
-            self.request_reset_tuning("auto")
-        elif low == "r":
-            if not self._trigger_poll(tuning=True, manual=True):
-                if self.refresh_tuning(notify=True):
-                    self.set_notice("更新しました", "ok")
-        elif key == "<ctrl-c>":
-            self.running = False
-
-    def _open_tuning_edit(self) -> None:
-        target = self._current_tuning_target()
-        if not target:
-            self.set_notice("チューニング対象がありません", "error")
-            return
-        entry = self._tuning_entry(target) or {}
-        manual = entry.get("manual") if isinstance(entry.get("manual"), dict) else None
-        if manual is not None and isinstance(manual.get("config"), dict):
-            cfg = manual["config"]
-        elif isinstance(entry.get("config"), dict):
-            cfg = entry["config"]
-        elif isinstance(entry.get("baseline"), dict):
-            cfg = entry["baseline"]
-        else:
-            cfg = {}
-        self.tuning_edit_target = {
-            "key": str(target.get("key") or ""),
-            "target": deepcopy(target),
-            "title": str(target.get("title") or target.get("key") or ""),
-        }
-        self.tuning_edit_buffer = json.dumps(cfg, ensure_ascii=False, indent=2)
-        self.tuning_edit_cursor = len(self.tuning_edit_buffer)
-        self.tuning_edit_scroll = 0
-        self.tuning_edit_scroll_override = False
-        self._tuning_return_view = "tuning"
-        self.view = "tuning_edit"
-        self.set_notice("手動チューニングJSONを編集中（Ctrl+S 保存 / Esc キャンセル）", "info")
-
-    def _tuning_edit_lines(self) -> list[tuple[str, int, int]]:
-        return _wrap_buffer(self.tuning_edit_buffer, max(8, int(self._tuning_edit_inner_w or 70)))
-
-    def _tuning_edit_cursor_line(self,
-                                 lines: list[tuple[str, int, int]] | None = None) -> tuple[int, int]:
-        buf = self.tuning_edit_buffer
-        self.tuning_edit_cursor = max(0, min(int(self.tuning_edit_cursor or 0), len(buf)))
-        lines = lines if lines is not None else self._tuning_edit_lines()
-        pos = self.tuning_edit_cursor
-        for idx, (_raw, start, end) in enumerate(lines):
-            if start <= pos <= end:
-                return idx, pos - start
-        return len(lines) - 1, len(lines[-1][0])
-
-    def handle_tuning_edit_key(self, key: str) -> None:
-        if key == "<ctrl-s>":
-            self.save_tuning_edit()
-            return
-        if key in ("<esc>", "<ctrl-c>"):
-            self.cancel_tuning_edit()
-            return
-        self.tuning_edit_scroll_override = False
-        buf = self.tuning_edit_buffer
-        self.tuning_edit_cursor = max(0, min(int(self.tuning_edit_cursor or 0), len(buf)))
-        cur = self.tuning_edit_cursor
-        if key == "<enter>":
-            self.tuning_edit_buffer = buf[:cur] + "\n" + buf[cur:]
-            self.tuning_edit_cursor = cur + 1
-            return
-        if key == "<tab>":
-            self.tuning_edit_buffer = buf[:cur] + "  " + buf[cur:]
-            self.tuning_edit_cursor = cur + 2
-            return
-        if key == "<backspace>":
-            if cur > 0:
-                self.tuning_edit_buffer = buf[:cur - 1] + buf[cur:]
-                self.tuning_edit_cursor = cur - 1
-            return
-        if key == "<delete>":
-            if cur < len(buf):
-                self.tuning_edit_buffer = buf[:cur] + buf[cur + 1:]
-            return
-        if key == "<left>":
-            self.tuning_edit_cursor = max(0, cur - 1)
-            return
-        if key == "<right>":
-            self.tuning_edit_cursor = min(len(buf), cur + 1)
-            return
-        if key in ("<home>", "<end>", "<up>", "<down>", "<pgup>", "<pgdn>"):
-            lines = self._tuning_edit_lines()
-            line_idx, col = self._tuning_edit_cursor_line(lines)
-            if key == "<home>":
-                self.tuning_edit_cursor = lines[line_idx][1]
-            elif key == "<end>":
-                self.tuning_edit_cursor = lines[line_idx][2]
-            elif key == "<up>" and line_idx > 0:
-                prev = lines[line_idx - 1]
-                self.tuning_edit_cursor = prev[1] + min(col, len(prev[0]))
-            elif key == "<down>" and line_idx < len(lines) - 1:
-                nxt = lines[line_idx + 1]
-                self.tuning_edit_cursor = nxt[1] + min(col, len(nxt[0]))
-            elif key == "<pgup>":
-                target_line = max(0, line_idx - max(1, int(self._tuning_edit_inner_h or 1)))
-                self.tuning_edit_cursor = lines[target_line][1] + min(col, len(lines[target_line][0]))
-            elif key == "<pgdn>":
-                target_line = min(len(lines) - 1, line_idx + max(1, int(self._tuning_edit_inner_h or 1)))
-                self.tuning_edit_cursor = lines[target_line][1] + min(col, len(lines[target_line][0]))
-            self.tuning_edit_cursor = max(0, min(self.tuning_edit_cursor, len(buf)))
-            return
-        if len(key) == 1 and ord(key) >= 32:
-            self.tuning_edit_buffer = buf[:cur] + key + buf[cur:]
-            self.tuning_edit_cursor = cur + 1
-
-    def save_tuning_edit(self) -> None:
-        try:
-            cfg = json.loads(self.tuning_edit_buffer)
-        except Exception as exc:  # noqa: BLE001
-            self.set_notice(f"JSONエラー: {exc}", "error")
-            return
-        if not isinstance(cfg, dict):
-            self.set_notice("JSONはオブジェクト { ... } で入力してください", "error")
-            return
-        edit = self.tuning_edit_target if isinstance(self.tuning_edit_target, dict) else {}
-        key = str(edit.get("key") or "")
-        target = edit.get("target") if isinstance(edit.get("target"), dict) else {}
-        if not key:
-            self.set_notice("編集対象がありません", "error")
-            return
-        try:
-            res = self.client.post(
-                "/api/tuning/manual",
-                {"key": key, "target": target, "config": cfg},
-                timeout=20.0,
-            )
-        except Exception as exc:  # noqa: BLE001
-            self.set_notice(f"手動設定保存失敗: {exc}", "error")
-            return
-        if not isinstance(res, dict) or not res.get("ok"):
-            err = res.get("error") if isinstance(res, dict) else "unknown error"
-            self.set_notice("手動設定保存失敗: " + str(err or "unknown error"), "error")
-            return
-        self.view = "tuning"
-        self.set_notice("手動チューニング設定を保存しました", "ok")
-        if not self._trigger_poll(tuning=True):
-            self.refresh_tuning()
-
-    def cancel_tuning_edit(self) -> None:
-        self.view = "tuning"
-        self.tuning_edit_scroll_override = False
-        self.set_notice("編集をキャンセルしました", "info")
 
     def start_prompt_edit(self) -> None:
         self.prompt_buffer = str(self.settings.get("system_prompt", ""))
@@ -2686,17 +2443,6 @@ class TuiApp:
         step = -1 if direction == "up" else 1
         if self.modal is not None:
             return False
-        if self.view == "tuning":
-            self._scroll_tuning_detail(step * 3)
-            return True
-        if self.view == "tuning_edit":
-            lines = self._tuning_edit_lines()
-            inner_h = max(1, int(self._tuning_edit_inner_h or 1))
-            max_scroll = max(0, len(lines) - inner_h)
-            scroll = max(0, min(max_scroll, int(self.tuning_edit_scroll or 0) + step * 3))
-            self.tuning_edit_scroll = scroll
-            self.tuning_edit_scroll_override = True
-            return True
         if self.view == "models":
             if self.profiles:
                 self.selected = (self.selected + step) % len(self.profiles)
@@ -2795,10 +2541,11 @@ class TuiApp:
         self._clamp_cursor()
 
     def _invoke_action(self, action: str, arg: Any, double: bool, x: int, y: int) -> None:
-        modal_actions = ("modal_submit", "modal_cancel", "modal_yes", "modal_no")
+        modal_actions = (
+            "modal_submit", "modal_cancel", "modal_yes", "modal_no",
+            "modal_tune_level", "modal_tune_toggle", "modal_tune_start",
+        )
         if self.editing_prompt and action not in ("prompt_click", "save_prompt", "cancel_prompt") and action not in modal_actions:
-            return
-        if self.view == "tuning_edit" and action not in ("save_tuning_edit", "cancel_tuning_edit") and action not in modal_actions:
             return
         if action == "select_model":
             try:
@@ -2857,38 +2604,7 @@ class TuiApp:
             self.view = "api"
             self.set_notice("", "info")
         elif action == "open_tuning":
-            self._open_tuning_view()
-        elif action == "select_tuning_target":
-            try:
-                idx = int(arg)
-            except (TypeError, ValueError):
-                return
-            targets = self._tuning_targets()
-            if 0 <= idx < len(targets):
-                self.tuning_index = idx
-                self.tuning_detail_scroll = 0
-                self.tuning_scroll = 0
-                self.set_notice("", "info")
-        elif action == "tuning_quick":
-            self.start_tuning("quick")
-        elif action == "tuning_full":
-            self.start_tuning("full")
-        elif action == "tuning_edit":
-            self._open_tuning_edit()
-        elif action == "tuning_cancel":
-            self.cancel_tuning()
-        elif action == "tuning_reset_manual":
-            self.request_reset_tuning("manual")
-        elif action == "tuning_reset_auto":
-            self.request_reset_tuning("auto")
-        elif action == "tuning_refresh":
-            if not self._trigger_poll(tuning=True, manual=True):
-                if self.refresh_tuning(notify=True):
-                    self.set_notice("更新しました", "ok")
-        elif action == "save_tuning_edit":
-            self.save_tuning_edit()
-        elif action == "cancel_tuning_edit":
-            self.cancel_tuning_edit()
+            self.open_tuning_dialog()
         elif action == "back_main":
             self.view = "main"
             self.set_notice("", "info")
@@ -2952,6 +2668,12 @@ class TuiApp:
             self._modal_yes()
         elif action == "modal_no":
             self._modal_cancel()
+        elif action == "modal_tune_level":
+            self._modal_tuning_set_level(str(arg))
+        elif action == "modal_tune_toggle":
+            self._modal_tuning_toggle_variants()
+        elif action == "modal_tune_start":
+            self._modal_tuning_start()
         elif action == "refresh":
             if not self._trigger_poll(profiles=True, manual=True):
                 self.refresh(keep_notice=False)
@@ -3000,22 +2722,12 @@ class TuiApp:
         if self.editing_prompt:
             self.handle_prompt_key(key)
             return
-        if self.view == "tuning_edit":
-            self.handle_tuning_edit_key(key)
-            return
         if key == "<tab>":
-            order = {"main": "models", "models": "api", "api": "tuning", "tuning": "main"}
-            nxt = order.get(self.view, "main")
-            if nxt == "tuning":
-                self._open_tuning_view()
-            else:
-                self.view = nxt
-                self.set_notice("", "info")
+            order = {"main": "models", "models": "api", "api": "main"}
+            self.view = order.get(self.view, "main")
+            self.set_notice("", "info")
             return
-        if key in ("1", "2", "3", "4"):
-            if key == "4":
-                self._open_tuning_view()
-                return
+        if key in ("1", "2", "3"):
             self.view = {"1": "main", "2": "models", "3": "api"}[key]
             self.set_notice("", "info")
             return
@@ -3027,9 +2739,6 @@ class TuiApp:
             return
         if self.view == "api":
             self._handle_api_key(key)
-            return
-        if self.view == "tuning":
-            self._handle_tuning_key(key)
             return
         if key == "<up>" and self.profiles:
             self.selected = (self.selected - 1) % len(self.profiles)
@@ -3074,6 +2783,8 @@ class TuiApp:
             self.start_prompt_edit()
         elif low == "s" or low == "m":
             self._open_settings()
+        elif low == "n":
+            self.open_tuning_dialog()
         elif low == "f":
             p = self.current_profile()
             if p:
@@ -3308,7 +3019,15 @@ class TuiApp:
         if not self.connected:
             status_text = Text("✖ API disconnected", style="bold red")
         elif self._tuning_running():
-            status_text = Text(f"{spin} Tuning…", style="bold yellow")
+            st = self.tuning_status if isinstance(self.tuning_status, dict) else {}
+            job = st.get("job") if isinstance(st.get("job"), dict) else {}
+            mode_txt = f" {job.get('mode')}" if job.get("mode") else ""
+            prog = ""
+            ts = job.get("total_screen")
+            cs = job.get("completed_screen")
+            if isinstance(ts, int) and not isinstance(ts, bool) and ts > 0:
+                prog = f" {int(cs or 0)}/{ts}"
+            status_text = Text(f"{spin} Tuning…{mode_txt}{prog}", style="bold yellow")
         elif starting:
             status_text = Text(f"{spin} Loading…", style="bold yellow")
         elif running:
@@ -3331,10 +3050,9 @@ class TuiApp:
         title = Text(no_wrap=True, overflow="ellipsis")
         title.append("HIKARI-K", style="bold #BCA9FF")
         title.append("  TUI ", style="bold white")
-        tabs = (("main", "1 Main"), ("models", "2 Models"), ("api", "3 API"), ("tuning", "4 Tuning"))
+        tabs = (("main", "1 Main"), ("models", "2 Models"), ("api", "3 API"))
         tab_actions = {
-            "main": "open_main", "models": "open_models",
-            "api": "open_api", "tuning": "open_tuning",
+            "main": "open_main", "models": "open_models", "api": "open_api",
         }
         header_rect = self._rects.get("header") if isinstance(self._rects, dict) else None
         tab_pos = cell_len("HIKARI-K  TUI ")
@@ -3344,7 +3062,6 @@ class TuiApp:
             active = (
                 self.view == view_id
                 or (view_id == "main" and self.view == "settings")
-                or (view_id == "tuning" and self.view == "tuning_edit")
             )
             token = f" {label} "
             title.append(token, style="bold white on #3A2E5C" if active else "dim")
@@ -3904,7 +3621,12 @@ class TuiApp:
 
     def _screen_key_hints(self) -> str | None:
         if self.modal is not None:
-            return KEY_HINTS_MODAL_CONFIRM if self.modal.get("kind") == "confirm" else KEY_HINTS_MODAL_INPUT
+            kind = self.modal.get("kind")
+            if kind == "confirm":
+                return KEY_HINTS_MODAL_CONFIRM
+            if kind == "tuning_options":
+                return KEY_HINTS_MODAL_TUNING
+            return KEY_HINTS_MODAL_INPUT
         if self.editing_prompt:
             return KEY_HINTS_EDIT
         if self.view == "models":
@@ -3913,10 +3635,6 @@ class TuiApp:
             return KEY_HINTS_SETTINGS
         if self.view == "api":
             return KEY_HINTS_API
-        if self.view == "tuning":
-            return KEY_HINTS_TUNING
-        if self.view == "tuning_edit":
-            return KEY_HINTS_TUNING_EDIT
         return None
 
     def _footer_parts(self, width: int, compact_border: bool) -> tuple[Text, Text, int]:
@@ -4049,16 +3767,58 @@ class TuiApp:
         box_w = max(50, min(w - 8, 76))
         inner_w = max(20, box_w - 6)
         lines: list[Text] = []
-        button_tokens: list[tuple[str, str]] = []
+        button_tokens: list[tuple[str, str, Any]] = []
         if kind == "confirm":
             for raw in str(m.get("message") or "").splitlines() or [""]:
                 for chunk, _s, _e in _wrap_buffer(raw, inner_w):
                     lines.append(Text(chunk, style="white"))
             lines.append(Text(""))
             lines.append(Text("[ はい (Enter / y) ]    [ いいえ (Esc / n) ]", style="bold white"))
-            button_tokens = [("はい", "modal_yes"), ("いいえ", "modal_no")]
+            button_tokens = [("はい", "modal_yes", None), ("いいえ", "modal_no", None)]
             title = str(m.get("title") or "確認")
             border_style = "yellow"
+        elif kind == "tuning_options":
+            target = m.get("target") if isinstance(m.get("target"), dict) else {}
+            for raw in (f"対象: {target.get('title') or target.get('key') or '—'}",
+                        f"キー: {target.get('key') or ''}"):
+                for chunk, _s, _e in _wrap_buffer(raw, inner_w):
+                    lines.append(Text(chunk, style="bold white" if raw.startswith("対象:") else "dim"))
+            lines.append(Text(""))
+            lines.append(Text("レベル:", style="bold white"))
+            level = str(m.get("level") or "medium")
+            descs = {
+                "light": "候補4 / ファイナリスト2（短時間）",
+                "medium": "候補8 / ファイナリスト3（標準）",
+                "full": "候補36(Qwen4)/28(標準) / ファイナリスト4（広範囲）",
+            }
+            level_buttons: list[tuple[str, str, Any]] = []
+            for lv in ("light", "medium", "full"):
+                mark = "●" if lv == level else "○"
+                lines.append(Text(
+                    f"  {mark} {lv}  —  {descs[lv]}",
+                    style="bold #BCA9FF" if lv == level else "white",
+                ))
+                level_buttons.append((f"{mark} {lv}", "modal_tune_level", lv))
+            lines.append(Text(""))
+            sv = bool(m.get("search_variants"))
+            lines.append(Text(
+                f"  [{'x' if sv else ' '}] ctx・量子化も探索（速度優先で最適な組み合わせを探索）",
+                style="bold yellow" if sv else "white",
+            ))
+            lines.append(Text(
+                "      現在の量子化・ctx に加えて候補を比較します" if sv
+                else "      選択中の量子化・ctx の設定のみを探索します",
+                style="dim",
+            ))
+            lines.append(Text(""))
+            lines.append(Text("[ 開始 (Enter) ]    [ キャンセル (Esc) ]", style="bold white"))
+            button_tokens = level_buttons + [
+                ("ctx・量子化も探索", "modal_tune_toggle", None),
+                ("開始", "modal_tune_start", None),
+                ("キャンセル", "modal_cancel", None),
+            ]
+            title = str(m.get("title") or "モデルをチューニング")
+            border_style = "cyan"
         else:
             lines.append(_fit_line(Text(str(m.get("hint") or ""), style="dim"), inner_w))
             buf = str(m.get("buffer", ""))
@@ -4097,7 +3857,7 @@ class TuiApp:
             else:
                 lines.append(Text(" "))
             lines.append(Text("[ 確定 (Enter) ]    [ キャンセル (Esc) ]", style="bold white"))
-            button_tokens = [("確定", "modal_submit"), ("キャンセル", "modal_cancel")]
+            button_tokens = [("確定", "modal_submit", None), ("キャンセル", "modal_cancel", None)]
             title = str(m.get("title") or "入力")
             border_style = "magenta"
         box_h = len(lines) + 4  # border 2 + vertical padding 2
@@ -4114,561 +3874,14 @@ class TuiApp:
         content_y = y + 2
         for i, line in enumerate(lines):
             plain = line.plain
-            for token, action in button_tokens:
+            for token, action, arg in button_tokens:
                 idx = plain.find(token)
                 if idx >= 0:
                     pre = cell_len(plain[:idx])
                     tw = cell_len(token)
                     self._add_click(content_x + pre, content_y + i,
-                                    content_x + pre + tw - 1, content_y + i, action)
+                                    content_x + pre + tw - 1, content_y + i, action, arg)
         return panel, x, y, box_w, box_h
-
-    # ----- tuning view -----
-    @staticmethod
-    def _tuning_source_label(src: str) -> str:
-        return {
-            "manual": "手動プロファイル",
-            "auto": "自動プロファイル",
-            "baseline": "基準値（ポータブル既定）",
-        }.get(str(src or ""), str(src or "不明"))
-
-    @staticmethod
-    def _tuning_metric_lines(metrics: Any, style: str = "white") -> list[Text]:
-        if not isinstance(metrics, dict):
-            return []
-        lines: list[Text] = []
-        parts: list[str] = []
-        avg = metrics.get("decode_tok_s_avg")
-        if isinstance(avg, (int, float)) and not isinstance(avg, bool):
-            parts.append(f"decode平均 {float(avg):.2f} tok/s")
-        mn = metrics.get("decode_tok_s_min")
-        if isinstance(mn, (int, float)) and not isinstance(mn, bool):
-            parts.append(f"最小 {float(mn):.2f}")
-        mx = metrics.get("decode_tok_s_max")
-        if isinstance(mx, (int, float)) and not isinstance(mx, bool):
-            parts.append(f"最大 {float(mx):.2f}")
-        pf = metrics.get("prefill_tok_s_avg")
-        if isinstance(pf, (int, float)) and not isinstance(pf, bool):
-            parts.append(f"prefill {float(pf):.2f} tok/s")
-        load = metrics.get("load_s")
-        if isinstance(load, (int, float)) and not isinstance(load, bool):
-            parts.append(f"ロード {float(load):.2f}s")
-        ram = metrics.get("ram_peak_mb")
-        if isinstance(ram, (int, float)) and not isinstance(ram, bool):
-            parts.append(f"RAM頂点 {float(ram):.0f} MB")
-        vram = metrics.get("vram_peak_mib")
-        if isinstance(vram, list) and vram:
-            gtxt: list[str] = []
-            for g in vram:
-                if not isinstance(g, dict):
-                    continue
-                used = g.get("used_mib")
-                if isinstance(used, (int, float)):
-                    gtxt.append(f"GPU{g.get('index', '?')} {int(used)}MiB")
-            if gtxt:
-                parts.append("VRAM頂点 " + "/".join(gtxt))
-        passes = metrics.get("passes")
-        if isinstance(passes, int) and not isinstance(passes, bool):
-            parts.append(f"{passes}パス")
-        if parts:
-            lines.append(Text("  指標: " + " · ".join(parts), style=style))
-        extra: list[str] = []
-        if isinstance(metrics.get("source"), str) and metrics["source"]:
-            extra.append("source=" + metrics["source"])
-        if isinstance(metrics.get("measured_at"), str) and metrics["measured_at"]:
-            extra.append("計測 " + metrics["measured_at"])
-        if extra:
-            lines.append(Text("  " + " · ".join(extra), style="dim"))
-        return lines
-
-    def _tuning_job_lines(self, lines: list[Text], job: dict, running: bool) -> None:
-        state = str(job.get("state") or "unknown")
-        mode = str(job.get("mode") or "")
-        stage = str(job.get("stage") or "")
-        head = f"  状態: {state}"
-        if mode:
-            head += f" · mode={mode}"
-        if stage:
-            head += f" · stage={stage}"
-        if job.get("id"):
-            head += f" · id={job.get('id')}"
-        head_style = "bold yellow" if running else ("bold green" if state == "done" else "white")
-        lines.append(Text(head, style=head_style))
-        jtitle = str(job.get("title") or "")
-        if jtitle:
-            lines.append(Text("  対象: " + jtitle, style="white"))
-        jkey = str(job.get("key") or "")
-        if jkey:
-            lines.append(Text("  キー: " + jkey, style="dim"))
-        if job.get("message"):
-            lines.append(Text("  メッセージ: " + str(job["message"]), style="white"))
-        cur = job.get("current") if isinstance(job.get("current"), dict) else None
-        if cur:
-            bits = [str(cur.get(k)) for k in ("label", "detail") if cur.get(k)]
-            if cur.get("index") is not None:
-                bits.append(f"#{cur.get('index')}")
-            if bits:
-                lines.append(Text("  現在: " + " — ".join(bits), style="yellow"))
-        ts = job.get("total_screen")
-        cs = job.get("completed_screen")
-        tf = job.get("total_finalists")
-        cf = job.get("completed_finalists")
-        prog: list[str] = []
-        if isinstance(ts, int) and not isinstance(ts, bool) and ts > 0:
-            prog.append(f"スクリーニング {int(cs or 0)}/{ts}")
-        if isinstance(tf, int) and not isinstance(tf, bool) and tf > 0:
-            prog.append(f"ファイナリスト {int(cf or 0)}/{tf}")
-        if prog:
-            lines.append(Text("  進捗: " + " · ".join(prog), style="white"))
-        cands = job.get("candidates")
-        if running and isinstance(cands, list) and cands:
-            lines.append(Text(f"  完了候補: {len(cands)} 件", style="dim"))
-        best = job.get("best_metrics")
-        if not isinstance(best, dict):
-            best_obj = job.get("best")
-            best = best_obj.get("metrics") if isinstance(best_obj, dict) else None
-        if isinstance(best, dict) and best:
-            lines.append(Text("  最良:", style="bold green"))
-            lines.extend(self._tuning_metric_lines(best))
-            best_cfg = job.get("best_config")
-            if not isinstance(best_cfg, dict) and isinstance(job.get("best"), dict):
-                best_cfg = job["best"].get("config")
-            if isinstance(best_cfg, dict):
-                try:
-                    cfg_txt = json.dumps(best_cfg, ensure_ascii=False, sort_keys=True)
-                except Exception:  # noqa: BLE001
-                    cfg_txt = str(best_cfg)
-                lines.append(Text("  最良設定: " + cfg_txt, style="white"))
-        if "saved" in job:
-            lines.append(Text(
-                "  自動プロファイル保存: " + ("はい" if job.get("saved") else "いいえ"),
-                style="white",
-            ))
-        if job.get("error"):
-            lines.append(Text("  エラー: " + str(job["error"]), style="bold red"))
-        if job.get("log_dir"):
-            lines.append(Text("  ログ: " + str(job["log_dir"]), style="dim"))
-        for w in job.get("warnings") or []:
-            lines.append(Text("  警告: " + str(w), style="yellow"))
-
-    def _tuning_detail_raw_lines(self) -> list[Text]:
-        lines: list[Text] = []
-        target = self._current_tuning_target()
-        if not target:
-            lines.append(Text("チューニング対象がありません。", style="dim"))
-            return lines
-        entry = self._tuning_entry(target) or {}
-        title = str(target.get("title") or target.get("key") or "")
-        lines.append(Text("対象: " + title, style="bold white"))
-        lines.append(Text("キー: " + str(target.get("key") or ""), style="cyan"))
-        if target.get("explicit"):
-            lines.append(Text("スコープ外の現在モデル設定です（明示選択）", style="yellow"))
-        src = str(entry.get("active_source") or "baseline")
-        src_style = {"manual": "bold magenta", "auto": "bold cyan"}.get(src, "white")
-        lines.append(Text("適用: " + self._tuning_source_label(src), style=src_style))
-        if entry.get("resolve_error"):
-            lines.append(Text("解決エラー: " + str(entry.get("resolve_error")), style="bold red"))
-        if not entry:
-            lines.append(Text("この対象のプロファイル情報はまだありません（r で更新）", style="dim"))
-        hw = self.tuning.get("hardware") if isinstance(self.tuning, dict) else None
-        hw = hw if isinstance(hw, dict) else {}
-        hw_fp = str(hw.get("fingerprint") or "")
-        if hw:
-            bits: list[str] = []
-            cpu = str(hw.get("cpu") or "")
-            if cpu:
-                bits.append(cpu)
-            threads = hw.get("cpu_threads")
-            if isinstance(threads, int) and threads:
-                bits.append(f"{threads}スレッド")
-            ram = hw.get("ram_total_gb")
-            if isinstance(ram, (int, float)) and ram:
-                bits.append(f"RAM {float(ram):.1f}GB")
-            if bits:
-                lines.append(Text("ハードウェア: " + " / ".join(bits), style="dim"))
-            gtxt: list[str] = []
-            for g in hw.get("gpus") or []:
-                if not isinstance(g, dict):
-                    continue
-                nm = str(g.get("name") or f"GPU{g.get('index', '?')}")
-                mib = g.get("vram_total_mib")
-                if isinstance(mib, (int, float)):
-                    gtxt.append(f"{nm} {int(mib)}MiB")
-                else:
-                    gtxt.append(nm)
-            if gtxt:
-                lines.append(Text("GPU: " + " · ".join(gtxt), style="dim"))
-            if hw_fp:
-                lines.append(Text("HW指紋: " + hw_fp, style="dim"))
-        if isinstance(self.tuning, dict):
-            store_path = str(self.tuning.get("path") or "tuning.json")
-            exists = bool(self.tuning.get("exists"))
-            logs_dir = str(self.tuning.get("logs_dir") or "")
-        else:
-            store_path, exists, logs_dir = "tuning.json", False, ""
-        lines.append(Text("ストア: " + store_path + ("" if exists else "（未作成）"), style="dim"))
-        if logs_dir:
-            lines.append(Text("ログ: " + logs_dir, style="dim"))
-
-        def add_json(label: str, cfg: Any, style: str = "white") -> None:
-            if not isinstance(cfg, dict):
-                return
-            if label:
-                lines.append(Text(label, style="dim"))
-            try:
-                raw = json.dumps(cfg, ensure_ascii=False, indent=2)
-            except Exception:  # noqa: BLE001
-                raw = str(cfg)
-            for jl in raw.splitlines():
-                lines.append(Text("  " + jl, style=style))
-
-        lines.append(Text(""))
-        lines.append(Text("■ 手動プロファイル", style="bold magenta"))
-        manual = entry.get("manual") if isinstance(entry.get("manual"), dict) else None
-        if manual:
-            meta: list[str] = []
-            if manual.get("updated_at"):
-                meta.append("更新 " + str(manual["updated_at"]))
-            mfp = str(manual.get("hardware_fingerprint") or "")
-            if mfp:
-                meta.append("HW一致" if (not hw_fp or mfp == hw_fp) else "別HW（警告付きで適用）")
-            lines.append(Text(
-                "  状態: あり" + (" — " + " · ".join(meta) if meta else ""),
-                style="white",
-            ))
-            lines.extend(self._tuning_metric_lines(manual.get("metrics")))
-            add_json("  設定:", manual.get("config"))
-            errs = entry.get("manual_errors") or []
-            if errs:
-                lines.append(Text(
-                    "  検証エラー: " + "; ".join(str(e) for e in errs),
-                    style="bold red",
-                ))
-        else:
-            lines.append(Text("  状態: なし", style="dim"))
-
-        lines.append(Text(""))
-        lines.append(Text("■ 自動プロファイル", style="bold cyan"))
-        auto = entry.get("auto") if isinstance(entry.get("auto"), dict) else None
-        if auto:
-            ok = bool(entry.get("auto_ok"))
-            meta = []
-            if auto.get("mode"):
-                meta.append(f"mode={auto['mode']}")
-            if auto.get("measured_at"):
-                meta.append("計測 " + str(auto["measured_at"]))
-            afp = str(auto.get("hardware_fingerprint") or "")
-            if afp and hw_fp:
-                meta.append("HW一致" if afp == hw_fp else "HW不一致")
-            aart = str(auto.get("artifact_fingerprint") or "")
-            cart = str(entry.get("artifact_fingerprint") or "")
-            if aart and cart:
-                meta.append("成果物一致" if aart == cart else "成果物不一致")
-            state_txt = "あり" + ("（適用可能）" if ok else "（適用外）")
-            lines.append(Text(
-                "  状態: " + state_txt + (" — " + " · ".join(meta) if meta else ""),
-                style="white" if ok else "yellow",
-            ))
-            lines.extend(self._tuning_metric_lines(auto.get("metrics")))
-            add_json("  設定:", auto.get("config"))
-        else:
-            lines.append(Text("  状態: なし", style="dim"))
-
-        lines.append(Text(""))
-        lines.append(Text("■ 適用設定（基準 + プロファイル）", style="bold #BCA9FF"))
-        cfg = entry.get("config")
-        if isinstance(cfg, dict):
-            add_json("", cfg)
-        else:
-            lines.append(Text("  取得中…", style="dim"))
-        if src != "baseline" and isinstance(entry.get("baseline"), dict):
-            add_json("  基準設定（ポータブル既定）:", entry.get("baseline"), style="dim")
-
-        lines.append(Text(""))
-        lines.append(Text("■ 自動チューニングジョブ", style="bold cyan"))
-        st = self.tuning_status if isinstance(self.tuning_status, dict) and self.tuning_status else {}
-        if not st and isinstance(self.tuning, dict) and isinstance(self.tuning.get("status"), dict):
-            st = self.tuning["status"]
-        job = st.get("job") if isinstance(st.get("job"), dict) else None
-        running = bool(st.get("running")) or bool(
-            isinstance(job, dict) and job.get("state") == "running"
-        )
-        if isinstance(job, dict):
-            self._tuning_job_lines(lines, job, running)
-        else:
-            lines.append(Text("  ジョブなし", style="dim"))
-        last_run = self.tuning.get("last_run") if isinstance(self.tuning, dict) else None
-        if isinstance(last_run, dict):
-            same_job = isinstance(job, dict) and str(last_run.get("id") or "") == str(job.get("id") or "")
-            if not same_job:
-                lines.append(Text(""))
-                lines.append(Text("■ 前回の実行", style="bold cyan"))
-                self._tuning_job_lines(lines, last_run, False)
-
-        warnings: list[str] = []
-        seen: set[str] = set()
-        sources: list[Any] = [
-            entry.get("warnings"),
-            entry.get("manual_errors"),
-            self.tuning.get("store_warnings") if isinstance(self.tuning, dict) else None,
-        ]
-        for src_list in sources:
-            for item in src_list or []:
-                text_w = str(item)
-                if text_w and text_w not in seen:
-                    seen.add(text_w)
-                    warnings.append(text_w)
-        if warnings:
-            lines.append(Text(""))
-            lines.append(Text("■ 警告", style="bold yellow"))
-            for w in warnings:
-                lines.append(Text("  - " + w, style="yellow"))
-        return lines
-
-    def _tuning_detail_lines(self, inner_w: int | None = None) -> list[Text]:
-        width = max(16, int(inner_w or 64))
-        out: list[Text] = []
-        for line in self._tuning_detail_raw_lines():
-            out.extend(_wrap_lines(self.console, line, width))
-        return out
-
-    def _tuning_target_row_lines(self, target: dict, entry: dict, selected: bool,
-                                 inner_w: int) -> tuple[Text, Text]:
-        bg = "on #252D42" if selected else ""
-        title = str(target.get("title") or target.get("key") or "")
-        badges = self._tuning_badges(target, entry)
-        badge_txt = "".join(b[0] for b in badges)
-        marker = "▶ " if selected else "  "
-        avail = max(4, inner_w - cell_len(marker) - cell_len(badge_txt) - 1)
-        row1 = Text(no_wrap=True, style=bg)
-        row1.append(marker, style="bold #BCA9FF" if selected else "dim")
-        row1.append_text(_fit_line(Text(title, style="bold white"), avail))
-        row1.append(" ")
-        for text_b, style_b in badges:
-            row1.append(text_b, style=style_b)
-        row1 = _fit_line(row1, inner_w)
-
-        src = str(entry.get("active_source") or "baseline")
-        src_label = {"manual": "手動", "auto": "自動", "baseline": "基準"}.get(src, src)
-        pieces = [f"適用: {src_label}"]
-        metric = self._fmt_tuning_metrics(entry.get("metrics"))
-        if metric:
-            pieces.append(metric)
-        eff = entry.get("config") if isinstance(entry.get("config"), dict) else None
-        if eff:
-            kv: list[str] = []
-            for k in ("cache_mib", "batch", "ubatch", "threads"):
-                if k in eff:
-                    kv.append(f"{k}={eff[k]}")
-            if kv:
-                pieces.append(" ".join(kv))
-        info = " · ".join(pieces)
-        warn = bool(entry.get("manual_errors") or entry.get("resolve_error"))
-        row2 = Text(no_wrap=True, style=bg)
-        row2.append("   ")
-        if warn:
-            info += " ⚠"
-        row2.append_text(_fit_line(
-            Text(info, style="yellow" if warn else ("white" if selected else "dim")),
-            max(1, inner_w - 3),
-        ))
-        row2 = _fit_line(row2, inner_w)
-        return row1, row2
-
-    def _render_tuning_screen(self, w: int, h: int) -> Layout | Panel:
-        header_h = 5
-        compact_footer = h < 30
-        notice_txt, keys_txt, footer_h = self._footer_parts(w, compact_footer)
-        body_h = h - header_h - footer_h
-        if body_h < 8:
-            return self._too_small_panel(w, h)
-        footer_rect = (0, header_h + body_h, w, footer_h)
-        left_w = max(34, int(w * 0.42))
-        left_w = min(left_w, max(28, w - 34))
-        right_w = w - left_w
-        self._rects = {
-            "header": (0, 0, w, header_h),
-            "tuning_left": (0, header_h, left_w, body_h),
-            "tuning_right": (left_w, header_h, right_w, body_h),
-            "footer": footer_rect,
-        }
-        targets = self._tuning_targets()
-        if targets:
-            try:
-                idx = int(self.tuning_index or 0)
-            except (TypeError, ValueError):
-                idx = 0
-            self.tuning_index = max(0, min(idx, len(targets) - 1))
-        else:
-            self.tuning_index = 0
-        left_inner_w = max(10, left_w - 4)
-        left_inner_h = max(1, body_h - 2)
-        left_lines: list[Text] = []
-        click_rows: list[tuple[int, int, int]] = []
-        if not targets:
-            left_lines.append(Text("チューニング対象がありません", style="dim"))
-        else:
-            per = max(1, left_inner_h // 2)
-            total_t = len(targets)
-            start = max(0, min(self.tuning_index - per // 2, total_t - per)) if total_t > per else 0
-            end = min(total_t, start + per)
-            while per > 1:
-                need = (1 if start > 0 else 0) + per * 2 + (1 if end < total_t else 0)
-                if need <= left_inner_h:
-                    break
-                per -= 1
-                start = max(0, min(self.tuning_index - per // 2, total_t - per))
-                end = min(total_t, start + per)
-            if start > 0:
-                left_lines.append(_fit_line(Text(f"… 上に {start} 件", style="dim"), left_inner_w))
-            for idx in range(start, end):
-                t = targets[idx]
-                entry = self._tuning_entry(t) or {}
-                row1, row2 = self._tuning_target_row_lines(
-                    t, entry, idx == self.tuning_index, left_inner_w,
-                )
-                first = len(left_lines)
-                left_lines.append(row1)
-                left_lines.append(row2)
-                click_rows.append((idx, first, first + 1))
-            if end < total_t:
-                left_lines.append(_fit_line(Text(f"… 下に {total_t - end} 件", style="dim"), left_inner_w))
-        left_lines = left_lines[:left_inner_h]
-        content_y = header_h + 1
-        for idx, first, last in click_rows:
-            if first >= len(left_lines):
-                continue
-            last = min(last, len(left_lines) - 1)
-            self._add_click(1, content_y + first, left_w - 2, content_y + last,
-                            "select_tuning_target", idx)
-        left_title = f"TUNING TARGETS ({self.tuning_index + 1}/{max(1, len(targets))})"
-        if cell_len(left_title) > left_w - 4:
-            left_title = "TUNING TARGETS"
-        left_panel = Panel(
-            Text("\n").join(left_lines) if left_lines else Text("—", style="dim"),
-            title=left_title, border_style="grey37", padding=(0, 1),
-        )
-
-        right_inner_w = max(10, right_w - 4)
-        right_inner_h = max(1, body_h - 2)
-        detail = self._tuning_detail_lines(right_inner_w)
-        total = len(detail)
-        max_scroll = max(0, total - right_inner_h)
-        scroll = max(0, min(int(self.tuning_detail_scroll or 0), max_scroll))
-        self.tuning_detail_scroll = scroll
-        self._tuning_detail_max_scroll = max_scroll
-        self._tuning_detail_page = max(1, right_inner_h - 1)
-        visible = detail[scroll:scroll + right_inner_h]
-        right_title = "TUNING DETAIL"
-        if total > right_inner_h:
-            right_title += f" [{scroll + 1}-{scroll + len(visible)}/{total}行]"
-        if cell_len(right_title) > right_w - 4:
-            right_title = "TUNING DETAIL"
-        right_panel = Panel(
-            Text("\n").join(visible) if visible else Text("—", style="dim"),
-            title=right_title, border_style="grey37", padding=(0, 1),
-        )
-
-        layout = Layout()
-        layout.split_column(
-            Layout(name="header", size=header_h),
-            Layout(name="body"),
-            Layout(name="footer", size=footer_h),
-        )
-        layout["body"].split_row(
-            Layout(name="targets", size=left_w),
-            Layout(name="detail"),
-        )
-        layout["header"].update(self._header_panel())
-        layout["targets"].update(left_panel)
-        layout["detail"].update(right_panel)
-        layout["footer"].update(self._footer_panel(w, compact_footer, notice_txt, keys_txt))
-        self._register_footer_clicks(
-            footer_rect, compact_footer, notice_txt, keys_txt,
-            self._footer_inner_width(w, compact_footer),
-        )
-        return layout
-
-    def _tuning_edit_title(self, width: int, line_no: int, total_lines: int) -> str:
-        edit = self.tuning_edit_target if isinstance(self.tuning_edit_target, dict) else {}
-        ttl = str(edit.get("title") or edit.get("key") or "")
-        candidates = [
-            f"TUNING JSON 編集中 — {ttl} ({line_no + 1}/{total_lines}行) [Ctrl+S 保存 / Esc キャンセル]",
-            f"TUNING JSON ({line_no + 1}/{total_lines}行) [Ctrl+S保存 / Esc取消]",
-            "TUNING JSON 編集中",
-        ]
-        limit = max(10, width - 4)
-        for cand in candidates:
-            if cell_len(cand) <= limit:
-                return cand
-        return "TUNING JSON"
-
-    def _tuning_edit_body(self, inner_w: int, inner_h: int) -> Text:
-        self._tuning_edit_inner_w = max(8, inner_w)
-        self._tuning_edit_inner_h = max(1, inner_h)
-        lines = self._tuning_edit_lines()
-        cursor_line, cursor_col = self._tuning_edit_cursor_line(lines)
-        scroll = max(0, int(self.tuning_edit_scroll or 0))
-        if not getattr(self, "tuning_edit_scroll_override", False):
-            if cursor_line < scroll:
-                scroll = cursor_line
-            if cursor_line >= scroll + self._tuning_edit_inner_h:
-                scroll = cursor_line - self._tuning_edit_inner_h + 1
-        scroll = max(0, min(scroll, max(0, len(lines) - self._tuning_edit_inner_h)))
-        self.tuning_edit_scroll = scroll
-        visible = lines[scroll:scroll + self._tuning_edit_inner_h]
-        out = Text()
-        for i, (raw, _start, _end) in enumerate(visible):
-            line_no = scroll + i
-            if i:
-                out.append("\n")
-            if line_no != cursor_line:
-                out.append(raw, style="bold white")
-                continue
-            col = max(0, min(cursor_col, len(raw)))
-            before, rest = raw[:col], raw[col:]
-            out.append(before, style="bold white")
-            if rest:
-                out.append(rest[0], style="bold white on #BCA9FF")
-                out.append(rest[1:], style="bold white")
-            else:
-                out.append("▌", style="bold #BCA9FF")
-        return out
-
-    def _render_tuning_edit_screen(self, w: int, h: int) -> Layout | Panel:
-        header_h = 5
-        compact_footer = h < 30
-        notice_txt, keys_txt, footer_h = self._footer_parts(w, compact_footer)
-        body_h = h - header_h - footer_h
-        if body_h < 8:
-            return self._too_small_panel(w, h)
-        footer_rect = (0, header_h + body_h, w, footer_h)
-        self._rects = {
-            "header": (0, 0, w, header_h),
-            "tuning_edit": (0, header_h, w, body_h),
-            "footer": footer_rect,
-        }
-        inner_w = max(10, w - 4)
-        inner_h = max(1, body_h - 2)
-        body = self._tuning_edit_body(inner_w, inner_h)
-        lines = self._tuning_edit_lines()
-        line_no, _col = self._tuning_edit_cursor_line(lines)
-        title = self._tuning_edit_title(w, line_no, len(lines))
-        body_panel = Panel(body, title=title, border_style="magenta", padding=(0, 1))
-        layout = Layout()
-        layout.split_column(
-            Layout(name="header", size=header_h),
-            Layout(name="body"),
-            Layout(name="footer", size=footer_h),
-        )
-        layout["header"].update(self._header_panel())
-        layout["body"].update(body_panel)
-        layout["footer"].update(self._footer_panel(w, compact_footer, notice_txt, keys_txt))
-        self._register_footer_clicks(
-            footer_rect, compact_footer, notice_txt, keys_txt,
-            self._footer_inner_width(w, compact_footer),
-        )
-        return layout
 
     def _render_current_view(self, w: int, h: int) -> Any:
         if self.view == "models":
@@ -4677,10 +3890,6 @@ class TuiApp:
             return self._render_settings_screen(w, h)
         if self.view == "api":
             return self._render_api_screen(w, h)
-        if self.view == "tuning":
-            return self._render_tuning_screen(w, h)
-        if self.view == "tuning_edit":
-            return self._render_tuning_edit_screen(w, h)
         return self._render_main()
 
     def _render_modal(self, w: int, h: int) -> Any:

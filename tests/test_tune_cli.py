@@ -706,6 +706,61 @@ def test_cli_start_via_api_confirmation_paths(monkeypatch, capsys):
     assert "cancelled" in capsys.readouterr().out
 
 
+def test_cli_start_search_variants_and_levels(monkeypatch, capsys):
+    monkeypatch.setattr(tune, "_port_healthy", lambda port: False)
+    calls = []
+
+    def fake_start(target, mode, **kwargs):
+        calls.append((target, mode, kwargs))
+        return {"ok": True, "job": {"id": "job-v"}}
+
+    monkeypatch.setattr(tune.tuner, "start_tuning", fake_start)
+    job = {
+        "state": "done",
+        "mode": "light",
+        "saved": True,
+        "search_variants": True,
+        "best": {"index": 1, "metrics": {"decode_tok_s_avg": 61.0},
+                 "config": {"batch": 1024}},
+        "best_key": "qwen4-35b-a3b|IQ1_S|loop1|vision-on|ctx65536",
+        "best_target": {"quant": "IQ1_S", "ctx": 65536,
+                        "key": "qwen4-35b-a3b|IQ1_S|loop1|vision-on|ctx65536"},
+    }
+    monkeypatch.setattr(tune, "_watch_job", lambda fetch, cancel: job)
+    assert tune.main(["start", "--preset", "1", "--mode", "light",
+                      "--search-variants"]) == 0
+    out = capsys.readouterr().out
+    assert calls[0][1] == "light"
+    assert calls[0][2] == {
+        "max_candidates": None, "finalists": None, "search_variants": True,
+    }
+    assert "best target: IQ1_S / ctx65536" in out
+    assert "best      : #1 61.00 tok/s" in out
+
+    # Default mode is medium; --find-ctx-quant is an alias for --search-variants.
+    posts = []
+    gets = []
+
+    def fake_post(url, json=None, timeout=None):
+        posts.append((url, dict(json or {})))
+        return _Resp({"ok": True, "job": {"id": "job-api"}})
+
+    def fake_get(url, timeout=None):
+        gets.append(url)
+        return _Resp({"running": False, "job": dict(job)})
+
+    monkeypatch.setattr(tune.requests, "post", fake_post)
+    monkeypatch.setattr(tune.requests, "get", fake_get)
+    assert tune.main(["start", "--preset", "1", "--find-ctx-quant",
+                      "--api", "http://127.0.0.1:8770"]) == 0
+    out = capsys.readouterr().out
+    body = posts[0][1]
+    assert body["mode"] == "medium"
+    assert body["search_variants"] is True
+    assert "tuning started: job-api (medium)" in out
+    assert "best target: IQ1_S / ctx65536" in out
+
+
 def test_watch_job_progress_dedupe_and_ctrl_c(monkeypatch, capsys):
     statuses = [
         {"running": True, "job": {"state": "running", "stage": "screening",

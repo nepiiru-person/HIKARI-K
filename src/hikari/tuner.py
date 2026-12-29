@@ -45,7 +45,14 @@ BENCH_PROMPT = (
 )
 BENCH_MAX_TOKENS = 128
 CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-_STAGE_FINALISTS = {"quick": 3, "full": 4}
+_STAGE_FINALISTS = {"light": 2, "medium": 3, "quick": 3, "full": 4}
+_MODE_LIMITS = {
+    "light": {"qwen4": 4, "standard": 4},
+    "medium": {"qwen4": 8, "standard": 8},
+    "quick": {"qwen4": 8, "standard": 8},
+    "full": {"qwen4": 36, "standard": 28},
+}
+_VARIANT_CTX_LIMITS = {"light": 2, "medium": 3, "quick": 3, "full": 4}
 
 _JOB_LOCK = threading.RLock()
 _JOB: dict[str, Any] | None = None
@@ -397,6 +404,101 @@ def prepare_target(target: dict[str, Any] | None = None, *,
         "active_source": resolved.get("tuning_source"),
         "warnings": list(resolved.get("tuning_warnings") or []),
     }
+
+
+def _profile_ctx_max(target: dict[str, Any]) -> int:
+    model_id = str(target.get("model_id") or "")
+    ctx0 = int(target.get("ctx") or 0)
+    try:
+        doc = model_registry.load_doc()
+        model = model_registry.find_model(doc, model_id)
+    except Exception:  # noqa: BLE001
+        model = None
+    if model is not None:
+        try:
+            return int(model.get("ctx_max") or model.get("ctx") or ctx0 or 0)
+        except (TypeError, ValueError):
+            pass
+    if model_id:
+        try:
+            profiles_mod.reload()
+            prof = profiles_mod.get_profile(model_id)
+            return int(getattr(prof, "ctx", ctx0) or ctx0)
+        except Exception:  # noqa: BLE001
+            pass
+    return ctx0
+
+
+def _variant_quant_options(target: dict[str, Any]) -> list[str]:
+    quant0 = str(target.get("quant") or "")
+    opts: list[str] = []
+    try:
+        doc = model_registry.load_doc()
+        model = model_registry.find_model(doc, str(target.get("model_id") or ""))
+    except Exception:  # noqa: BLE001
+        model = None
+    if model is not None:
+        opts = [
+            str(q.get("quant") or "")
+            for q in model.get("quantizations") or []
+            if q.get("quant")
+        ]
+    if quant0:
+        if quant0 in opts:
+            opts.remove(quant0)
+        opts.insert(0, quant0)
+    return opts or [quant0 or "default"]
+
+
+def _variant_ctx_options(target: dict[str, Any], mode: str) -> list[int]:
+    ctx0 = int(target.get("ctx") or 0)
+    max_ctx = _profile_ctx_max(target)
+    pool: list[int] = []
+    for val in (max_ctx, 131072, 65536, 32768):
+        if val >= 256 and (max_ctx <= 0 or val <= max_ctx) and val not in pool:
+            pool.append(val)
+    ordered: list[int] = []
+    if ctx0:
+        ordered.append(ctx0)
+    for val in pool:
+        if val not in ordered:
+            ordered.append(val)
+    limit = _VARIANT_CTX_LIMITS.get(str(mode or "quick").strip().lower(), 3)
+    return ordered[:max(1, limit)]
+
+
+def _variant_targets(target: dict[str, Any], mode: str) -> list[dict[str, Any]]:
+    """Build ctx x quant targets for variant search (current target first)."""
+    quants = _variant_quant_options(target)
+    ctxs = _variant_ctx_options(target, mode)
+    targets: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for quant in quants:
+        for ctx in ctxs:
+            raw = {
+                "model_id": target.get("model_id"),
+                "quant": quant,
+                "loop": target.get("loop"),
+                "vision": target.get("vision"),
+                "ctx": ctx,
+            }
+            try:
+                vt = resolve_target(raw)
+            except ValueError:
+                continue
+            key = str(vt.get("key") or "")
+            if not key or key in seen:
+                continue
+            seen.add(key)
+            targets.append(vt)
+    base_key = str(target.get("key") or "")
+    if base_key:
+        match = next((i for i, vt in enumerate(targets) if vt.get("key") == base_key), -1)
+        if match > 0:
+            targets.insert(0, targets.pop(match))
+        elif match < 0:
+            targets.insert(0, deepcopy(target))
+    return targets
 
 
 def logs_root() -> Path:
@@ -954,16 +1056,27 @@ def _write_summary(job: dict[str, Any], run_dir: Path) -> None:
         pass
 
 
-def _execute_job(job: dict[str, Any], prepared: dict[str, Any],
-                 candidates: list[dict[str, Any]], mode: str,
+def _annotate_result(result: dict[str, Any], prepared: dict[str, Any]) -> dict[str, Any]:
+    target = deepcopy(prepared.get("target") or {})
+    result["target_key"] = str(prepared.get("key") or target.get("key") or "")
+    result["target"] = target
+    for field in ("quant", "ctx", "loop", "vision"):
+        if field in target:
+            result[field] = target[field]
+    return result
+
+
+def _execute_job(job: dict[str, Any], variants: list[dict[str, Any]],
+                 entries: list[tuple[int, dict[str, Any]]], mode: str,
                  finalist_count: int) -> None:
     run_dir = Path(job["log_dir"])
     run_dir.mkdir(parents=True, exist_ok=True)
     cancel: threading.Event = job["_cancel"]
     runner: Callable[..., dict[str, Any]] = job["_runner"]
     results: list[dict[str, Any]] = []
+    entry_variants = [int(vi) for vi, _cfg in entries]
     try:
-        total_screen = len(candidates)
+        total_screen = len(entries)
         total_finalists = min(finalist_count, total_screen)
         _update_job(
             job, stage="screening",
@@ -979,13 +1092,16 @@ def _execute_job(job: dict[str, Any], prepared: dict[str, Any],
                 job["current"] = cur
                 job["updated_at"] = tuning.now_iso()
 
-        for i, cfg in enumerate(candidates):
+        for i, (vi, cfg) in enumerate(entries):
             _check_cancel(cancel)
+            prep = variants[vi]
+            tgt = prep.get("target") or {}
+            tag = f" {tgt.get('quant')} ctx{tgt.get('ctx')}" if len(variants) > 1 else ""
             _update_job(job, current={"index": i, "stage": "screening",
-                                      "detail": "starting", "label": f"candidate {i + 1}/{total_screen}"})
+                                      "detail": "starting", "label": f"candidate {i + 1}/{total_screen}{tag}"})
             try:
                 raw = runner(
-                    prepared, deepcopy(cfg), 1,
+                    prep, deepcopy(cfg), 1,
                     run_dir=run_dir, index=i, stage="screening",
                     cancel=cancel, progress=progress_cb,
                 )
@@ -994,6 +1110,7 @@ def _execute_job(job: dict[str, Any], prepared: dict[str, Any],
             except Exception as exc:  # noqa: BLE001
                 raw = {"ok": False, "skipped": True, "error": str(exc)}
             result = _normalize_result(raw, cfg, i, "screening")
+            _annotate_result(result, prep)
             results.append(result)
             with _JOB_LOCK:
                 job["completed_screen"] = i + 1
@@ -1020,13 +1137,15 @@ def _execute_job(job: dict[str, Any], prepared: dict[str, Any],
         for done, idx in enumerate(finalist_indices):
             _check_cancel(cancel)
             prior = results[idx]
+            vi = entry_variants[idx]
+            prep = variants[vi]
             _update_job(job, current={
                 "index": idx, "stage": "finalists",
                 "detail": "starting", "label": f"finalist {done + 1}/{total_finalists}",
             })
             try:
                 raw = runner(
-                    prepared, deepcopy(prior["config"]), 2,
+                    prep, deepcopy(prior["config"]), 2,
                     run_dir=run_dir, index=idx, stage="finalist",
                     cancel=cancel, progress=progress_cb,
                 )
@@ -1036,6 +1155,7 @@ def _execute_job(job: dict[str, Any], prepared: dict[str, Any],
                 raw = {"ok": False, "skipped": True, "error": str(exc)}
             if isinstance(raw, dict) and raw.get("ok") and not raw.get("skipped"):
                 final = _normalize_result(raw, prior["config"], idx, "finalist")
+                _annotate_result(final, prep)
                 final["screen_metrics"] = deepcopy(prior.get("metrics") or {})
                 results[idx] = final
             else:
@@ -1060,19 +1180,25 @@ def _execute_job(job: dict[str, Any], prepared: dict[str, Any],
         if not final_success:
             raise RuntimeError("all finalist candidates failed")
         best = sorted(final_success, key=_rank_key)[0]
+        best_prep = variants[entry_variants[best["index"]]]
+        best_target = deepcopy(best_prep.get("target") or job.get("target") or {})
+        best_key = str(best_prep.get("key") or job.get("key") or "")
         best_metrics = _metrics_for_save(best, mode)
         _update_job(job, stage="saving", message="saving auto profile", best={
             "index": best["index"],
             "config": deepcopy(best["config"]),
             "metrics": deepcopy(best_metrics),
-        })
+        }, best_key=best_key, best_target=best_target)
         saved = tuning.save_auto_profile(
-            prepared["key"], prepared["target"], best["config"], best_metrics,
-            prepared["hardware"], prepared["artifacts"], mode=mode,
+            best_key, best_target, best["config"], best_metrics,
+            best_prep.get("hardware") or job.get("hardware") or {},
+            best_prep.get("artifacts") or job.get("artifacts") or {},
+            mode=mode,
         )
         if saved:
+            label = f" ({best_key})" if len(variants) > 1 else ""
             message = (
-                f"saved auto profile: {best_metrics.get('decode_tok_s_avg', 0):.2f} tok/s "
+                f"saved auto profile{label}: {best_metrics.get('decode_tok_s_avg', 0):.2f} tok/s "
                 f"(min {best_metrics.get('decode_tok_s_min', 0):.2f})"
             )
         else:
@@ -1085,9 +1211,13 @@ def _execute_job(job: dict[str, Any], prepared: dict[str, Any],
                 "index": best["index"],
                 "config": deepcopy(best["config"]),
                 "metrics": deepcopy(best_metrics),
+                "target_key": best_key,
+                "target": deepcopy(best_target),
             },
             best_config=deepcopy(best["config"]),
             best_metrics=deepcopy(best_metrics),
+            best_key=best_key,
+            best_target=best_target,
             error="",
         )
     except _Cancelled:
@@ -1147,6 +1277,7 @@ def start_tuning(
     *,
     max_candidates: int | None = None,
     finalists: int | None = None,
+    search_variants: bool = False,
     prepare: Callable[..., dict[str, Any]] | None = None,
     runner: Callable[..., dict[str, Any]] | None = None,
     store_path: str | os.PathLike[str] | None = None,
@@ -1155,8 +1286,8 @@ def start_tuning(
     """Validate preflight and start a single background tuning job."""
     global _JOB
     mode_s = str(mode or "quick").strip().lower()
-    if mode_s not in ("quick", "full"):
-        return {"ok": False, "error": "mode must be 'quick' or 'full'"}
+    if mode_s not in ("light", "medium", "quick", "full"):
+        return {"ok": False, "error": "mode must be 'light', 'medium', 'quick', or 'full'"}
     if is_running():
         return {"ok": False, "error": "a tuning job is already running"}
     try:
@@ -1165,51 +1296,116 @@ def start_tuning(
         return {"ok": False, "error": str(exc)}
     if not allow_unscoped and not is_scoped_target(normalized):
         return {"ok": False, "error": "target is outside the auto-tuning scope; select it explicitly"}
-    try:
-        prep_fn = prepare or prepare_target
+    prep_fn = prepare or prepare_target
+
+    def run_prepare(tgt: dict[str, Any]) -> dict[str, Any]:
         try:
-            prepared = prep_fn(normalized, store_path=store_path)
+            return prep_fn(tgt, store_path=store_path)
         except TypeError:
-            prepared = prep_fn(normalized)
-        if not isinstance(prepared, dict) or not prepared.get("baseline"):
-            raise ValueError("target preparation returned no baseline")
-        if "target" not in prepared or "key" not in prepared:
-            raise ValueError("target preparation returned incomplete metadata")
-    except Exception as exc:  # noqa: BLE001
-        return {"ok": False, "error": f"preflight failed: {exc}"}
+            return prep_fn(tgt)
+
+    warnings_extra: list[str] = []
+    variants: list[dict[str, Any]] = []
+    if search_variants:
+        for vt in _variant_targets(normalized, mode_s):
+            try:
+                prepared_v = run_prepare(vt)
+                if not isinstance(prepared_v, dict) or not prepared_v.get("baseline"):
+                    raise ValueError("target preparation returned no baseline")
+                if "target" not in prepared_v or "key" not in prepared_v:
+                    raise ValueError("target preparation returned incomplete metadata")
+            except Exception as exc:  # noqa: BLE001
+                warnings_extra.append(f"{vt.get('key') or vt.get('model_id')}: {exc}")
+                continue
+            variants.append(prepared_v)
+        if not variants:
+            err = warnings_extra[-1] if warnings_extra else "no available variants"
+            return {"ok": False, "error": f"preflight failed: {err}"}
+    else:
+        try:
+            prepared_v = run_prepare(normalized)
+            if not isinstance(prepared_v, dict) or not prepared_v.get("baseline"):
+                raise ValueError("target preparation returned no baseline")
+            if "target" not in prepared_v or "key" not in prepared_v:
+                raise ValueError("target preparation returned incomplete metadata")
+        except Exception as exc:  # noqa: BLE001
+            return {"ok": False, "error": f"preflight failed: {exc}"}
+        variants = [prepared_v]
+
+    prepared = variants[0]
     hw = prepared.get("hardware") or tuning.detect_hardware(force=True)
-    baseline = deepcopy(prepared["baseline"])
-    # Enforce the fixed trim/warmup policy on every generated candidate.
-    if prepared.get("kind") == "qwen4":
-        fixed_trim = prepared.get("fixed_trim") or baseline.get("trim")
-        fixed_warmup = prepared.get("fixed_warmup") or baseline.get("warmup")
-        if isinstance(fixed_trim, dict):
-            baseline["trim"] = deepcopy(fixed_trim)
-        if isinstance(fixed_warmup, dict):
-            baseline["warmup"] = deepcopy(fixed_warmup)
-    try:
-        candidates = tuning.generate_candidates(
-            prepared["target"], hw, baseline, mode_s,
-            max_candidates=max_candidates,
-        )
-    except Exception as exc:  # noqa: BLE001
-        return {"ok": False, "error": f"candidate generation failed: {exc}"}
-    if not candidates:
-        return {"ok": False, "error": "no candidates were generated"}
-    if prepared.get("kind") == "qwen4":
-        fixed_trim = prepared.get("fixed_trim")
-        fixed_warmup = prepared.get("fixed_warmup")
-        for cfg in candidates:
+    entries: list[tuple[int, dict[str, Any]]] = []
+    if not search_variants:
+        baseline = deepcopy(prepared["baseline"])
+        # Enforce the fixed trim/warmup policy on every generated candidate.
+        if prepared.get("kind") == "qwen4":
+            fixed_trim = prepared.get("fixed_trim") or baseline.get("trim")
+            fixed_warmup = prepared.get("fixed_warmup") or baseline.get("warmup")
             if isinstance(fixed_trim, dict):
-                cfg["trim"] = deepcopy(fixed_trim)
+                baseline["trim"] = deepcopy(fixed_trim)
             if isinstance(fixed_warmup, dict):
-                cfg["warmup"] = deepcopy(fixed_warmup)
-    limit = 8 if mode_s == "quick" else 36
-    if prepared.get("kind") != "qwen4":
-        limit = 8 if mode_s == "quick" else 28
-    candidates = candidates[:limit]
+                baseline["warmup"] = deepcopy(fixed_warmup)
+        try:
+            candidates = tuning.generate_candidates(
+                prepared["target"], hw, baseline, mode_s,
+                max_candidates=max_candidates,
+            )
+        except Exception as exc:  # noqa: BLE001
+            return {"ok": False, "error": f"candidate generation failed: {exc}"}
+        if not candidates:
+            return {"ok": False, "error": "no candidates were generated"}
+        if prepared.get("kind") == "qwen4":
+            fixed_trim = prepared.get("fixed_trim")
+            fixed_warmup = prepared.get("fixed_warmup")
+            for cfg in candidates:
+                if isinstance(fixed_trim, dict):
+                    cfg["trim"] = deepcopy(fixed_trim)
+                if isinstance(fixed_warmup, dict):
+                    cfg["warmup"] = deepcopy(fixed_warmup)
+        kind_key = "qwen4" if prepared.get("kind") == "qwen4" else "standard"
+        limit = _MODE_LIMITS[mode_s][kind_key]
+        candidates = candidates[:limit]
+        entries = [(0, cfg) for cfg in candidates]
+    else:
+        per_variant: list[list[dict[str, Any]]] = []
+        for prep in variants:
+            base_v = deepcopy(prep["baseline"])
+            if prep.get("kind") == "qwen4":
+                fixed_trim = prep.get("fixed_trim") or base_v.get("trim")
+                fixed_warmup = prep.get("fixed_warmup") or base_v.get("warmup")
+                if isinstance(fixed_trim, dict):
+                    base_v["trim"] = deepcopy(fixed_trim)
+                if isinstance(fixed_warmup, dict):
+                    base_v["warmup"] = deepcopy(fixed_warmup)
+            try:
+                cands = tuning.generate_candidates(prep["target"], hw, base_v, "light")
+            except Exception as exc:  # noqa: BLE001
+                return {"ok": False, "error": f"candidate generation failed: {exc}"}
+            if prep.get("kind") == "qwen4":
+                fixed_trim = prep.get("fixed_trim")
+                fixed_warmup = prep.get("fixed_warmup")
+                for cfg in cands:
+                    if isinstance(fixed_trim, dict):
+                        cfg["trim"] = deepcopy(fixed_trim)
+                    if isinstance(fixed_warmup, dict):
+                        cfg["warmup"] = deepcopy(fixed_warmup)
+            per_variant.append(cands)
+        # Round-robin across ctx/quant variants so small levels still cover
+        # every variant at least once before deepening the config search.
+        for ci in range(max((len(c) for c in per_variant), default=0)):
+            for vi, cands in enumerate(per_variant):
+                if ci < len(cands):
+                    entries.append((vi, cands[ci]))
+        if not entries:
+            return {"ok": False, "error": "no candidates were generated"}
+        kind_key = "qwen4" if prepared.get("kind") == "qwen4" else "standard"
+        limit = _MODE_LIMITS[mode_s][kind_key]
+        if isinstance(max_candidates, int) and not isinstance(max_candidates, bool) and max_candidates > 0:
+            limit = min(limit, max_candidates)
+        entries = entries[:limit]
+
     finalist_count = finalists if isinstance(finalists, int) and finalists > 0 else _STAGE_FINALISTS[mode_s]
-    finalist_count = min(finalist_count, len(candidates))
+    finalist_count = min(finalist_count, len(entries))
 
     job_id = time.strftime("%Y%m%d-%H%M%S") + "-" + uuid.uuid4().hex[:6]
     run_dir = logs_root() / job_id
@@ -1235,20 +1431,34 @@ def start_tuning(
         "best": None,
         "best_config": None,
         "best_metrics": None,
+        "best_key": None,
+        "best_target": None,
         "saved": False,
         "log_dir": str(run_dir),
-        "total_screen": len(candidates),
+        "total_screen": len(entries),
         "completed_screen": 0,
         "total_finalists": finalist_count,
         "completed_finalists": 0,
         "finalists": [],
+        "search_variants": bool(search_variants),
+        "variants": [
+            {
+                "key": v.get("key"),
+                "title": v.get("title") or (v.get("target") or {}).get("title") or v.get("key"),
+                "quant": (v.get("target") or {}).get("quant"),
+                "ctx": (v.get("target") or {}).get("ctx"),
+                "loop": (v.get("target") or {}).get("loop"),
+                "vision": (v.get("target") or {}).get("vision"),
+            }
+            for v in variants
+        ],
         "existing_auto": None,
-        "warnings": list(prepared.get("warnings") or []),
+        "warnings": list(prepared.get("warnings") or []) + warnings_extra,
         "cancel_requested": False,
         "_cancel": threading.Event(),
         "_runner": runner or run_candidate,
-        "_prepared": prepared,
-        "_candidates": candidates,
+        "_variants": variants,
+        "_candidates": entries,
     }
     try:
         store_path_val = store_path
@@ -1263,7 +1473,7 @@ def start_tuning(
 
     th = threading.Thread(
         target=_thread_main,
-        args=(job, prepared, candidates, mode_s, finalist_count),
+        args=(job, variants, entries, mode_s, finalist_count),
         name=f"hikari-tuner-{job_id}", daemon=True,
     )
     job["_thread"] = th
@@ -1275,10 +1485,10 @@ def start_tuning(
     return {"ok": True, "job": _public_job(job)}
 
 
-def _thread_main(job: dict[str, Any], prepared: dict[str, Any],
-                 candidates: list[dict[str, Any]], mode: str,
+def _thread_main(job: dict[str, Any], variants: list[dict[str, Any]],
+                 entries: list[tuple[int, dict[str, Any]]], mode: str,
                  finalist_count: int) -> None:
-    _execute_job(job, prepared, candidates, mode, finalist_count)
+    _execute_job(job, variants, entries, mode, finalist_count)
     _update_job(job, updated_at=tuning.now_iso())
 
 

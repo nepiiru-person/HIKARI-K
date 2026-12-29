@@ -103,8 +103,8 @@
 3. Qwen4 IQ1_S loop3 text-only (ctx131072)
 4. Qwen3.5 4B Q4_K_M ctx262144
 
-これ以外のモデル/設定は、TUI で現在選択中のモデル設定がプリセットと一致しない場合に
-「明示選択（`[明示]` / `explicit: true`）」として1件追加されるだけで、自動探索は明示操作からしか始まらない。
+これ以外のモデル/設定も、TUI の Main で選択中のモデルを `n` から直接チューニングできる
+（対象は選択中の量子化・loop・Vision・ctx）。自動探索は明示操作からしか始まらない。
 
 ### フロー
 
@@ -122,37 +122,61 @@
 8. 回帰防止付きで auto プロファイルを保存し、結果を `logs/tuning/` 配下と
    `logs/tuning/last_run.json` に残す。各候補の stdout/stderr ログも保存する。
 
-### モード
+### モード（light / medium / full）
 
 | モード | 候補上限 | ファイナリスト | 備考 |
 |---|---:|---:|---|
-| quick | 8（基準値含む） | 3 | 既定。短時間で妥当な改善を探す |
+| light | 4 | 2 | 最短。まず基準値と有力候補だけ比較 |
+| medium | 8 | 3 | 既定。短時間で妥当な改善を探す |
 | full | Qwen4 36 / 標準 28 | 4 | 各ノブを広く探索 |
+| quick | 8 | 3 | 旧名の後方互換エイリアス（medium と同じ） |
+
+### ctx・量子化も探索（`search_variants`）
+
+選択中のモデルについて、現在の量子化・ctx に加えて候補を比較するオプション。
+TUI の `n` ダイアログで `ctx・量子化も探索` をオンにすると有効になる。
+
+- 量子化: `models.json` の量子化一覧（Qwen4 は IQ2_XXS / IQ1_S）を、現在の量子化を先頭にして候補化。
+- ctx: 現在の ctx を先頭に、モデルの `ctx_max`・131072・65536・32768 からモード別に選択
+  （light 2 / medium 3 / full 4 種類）。
+- loop・Vision は選択中の値を固定する。
+- 候補は「ctx×量子化」の各バリアントの基準設定（必要なら追加設定）をラウンドロビンで
+  合計候補上限までスクリーニングし、全体上位をファイナリスト再計測する。
+- 最良の組み合わせの auto プロファイルだけを保存し、job の `best_key` / `best_target` と
+  完了通知に `最適: <quant> / ctx<N>` を表示する。CLI では `best target:` 行に表示する。
+- **速度優先**の探索である。ctx を小さくすると decode が速くなる傾向があるため、
+  長文コンテキストが必要な場合はオフのまま（選択中の ctx 固定）でチューニングする。
+- 利用できない量子化/ctx のバリアントはプリフライト失敗として警告に残し、残りで続行する。
 
 - 進捗表示とキャンセル（実行中のプロセスを終了し、途中結果を残す）に対応する。
 - 同時実行できるチューニングジョブは1件のみ。実行中は `/api/server/start` を 409 で拒否する。
 - 候補の実行結果が既存の同一ハードウェア・同一成果物の auto より悪い場合、auto は更新されない。
-- 自動探索は明示操作（TUI の `q`/`f`、CLI `start`、`POST /api/tuning/start`）からのみ開始される。
+- 自動探索は明示操作（TUI Main の `n`、CLI `start`、`POST /api/tuning/start`）からのみ開始される。
 
-## 5. 手動チューニング
+## 5. TUI と手動チューニング
 
-### TUI（`4 Tuning`）
+### Main の `n` ダイアログ
 
-- ヘッダーの `4 Tuning` タブ、キー `4`、Main のチューニング行クリックで開く。
-- 左ペイン: 対象一覧（プリセット + 明示選択）。`[手動]` / `[自動]` / `[基準]` / `[明示]` バッジ、
-  適用元、decode 指標、主要設定値。`↑↓` またはクリックで選択。
-- 右ペイン: 対象キー、ハードウェア指紋、ストア/ログ、手動・自動プロファイルの詳細と設定 JSON、
-  適用設定、実行中ジョブ、前回実行、警告。`PgUp/PgDn/Home/End` とホイールでスクロール。
-- キー: `q` クイック開始、`f` フル開始、`e`/Enter 手動 JSON 編集、`x` 中止、
-  `m` 手動プロファイル削除（確認）、`a` 自動プロファイル削除（確認）、`r` 更新、`Esc` 戻る。
-  Tuning 画面内の `q` はアプリ終了ではなくクイック開始。
+- 常設タブは `1 Main` / `2 Models` / `3 API` の3つ。旧 `4 Tuning` タブとキー `4` は廃止した。
+- Main 画面で `n` を押す（または Main の `チューニング [n]: ...` 行 / フッターの `チューニング` をクリック）と、
+  選択中のモデルを対象にした「モデルをチューニング」ダイアログが開く。
+- ダイアログ内容:
+  - 対象モデルのタイトルとチューニングキー
+  - レベル: `light` / `medium` / `full`（既定 `medium`）
+  - チェックボックス: `ctx・量子化も探索（速度優先で最適な組み合わせを探索）`（既定オフ）
+- キー操作: `1`/`2`/`3` で light/medium/full、`←→↑↓` でレベルを循環、`v`/`t`/Space で
+  ctx・量子化探索を切替、`Enter` で開始、`Esc`/`n` でキャンセル。マウスでレベル・チェックボックス・
+  `開始`・`キャンセル` をクリック可能。
+- 開始時にヘッダーが `Tuning…`（レベルと候補進捗、例 `Tuning… light 1/4`）に変わり、
+  完了・中止・失敗はフッターに通知される。実行中に `n` を押すと中止確認ダイアログを表示する。
 - ロード中のモデルがある状態で開始すると確認モーダルを表示し、`y`/Enter で停止して開始する。
   API 側から `needs_confirmation` が返った場合も同じ確認を表示して `confirm_stop=true` で再送する。
-- 手動編集画面: 現在の手動設定（無ければ解決済み設定、基準値、`{}` の順）を JSON で表示。
-  文字入力、`←→↑↓`、Home/End、PgUp/PgDn、Enter 改行、Tab 2スペース、Backspace/Delete、
-  `Ctrl+S` 保存、`Esc` キャンセル。JSON エラーや非オブジェクトは保存せずフッターに表示。
 - ヘッダー状態は 切断 > Tuning実行中 > ロード中 > ロード済み > ロード失敗 > 未ロード の優先順。
   Tuning 実行中はポーラーが約1秒間隔で `/api/tuning` を再取得する。
+- 手動プロファイルの編集・削除は CLI（`scripts/tune.py manual` / `reset`）、HTTP API、または
+  `tuning.json` の直接編集で行う（TUI の手動 JSON エディタは廃止）。
+- Main の `チューニング [n]: [手動]/[自動]/[基準]` 行には、選択中の設定に対応する
+  プロファイルの適用元・decode 指標・主要設定値が表示される。
 
 ### CLI（`scripts/tune.py`）
 
@@ -163,11 +187,15 @@
 .\.venv\Scripts\python.exe scripts\tune.py show --preset 4 --json
 
 # 自動探索（ローカル実行。llama-server が 8766/8765 で稼働中なら拒否）
-.\.venv\Scripts\python.exe scripts\tune.py start --preset 1 --mode quick
+.\.venv\Scripts\python.exe scripts\tune.py start --preset 1 --mode light
+.\.venv\Scripts\python.exe scripts\tune.py start --preset 1 --mode medium
 .\.venv\Scripts\python.exe scripts\tune.py start --preset 1 --mode full
 
+# ctx・量子化も探索（速度優先。--find-ctx-quant は別名）
+.\.venv\Scripts\python.exe scripts\tune.py start --preset 1 --mode medium --search-variants
+
 # 稼働中の TUI サイドカーへ API 経由で依頼（ロード中は --yes か対話確認）
-.\.venv\Scripts\python.exe scripts\tune.py start --preset 1 --api http://127.0.0.1:8770 --yes
+.\.venv\Scripts\python.exe scripts\tune.py start --preset 1 --mode light --api http://127.0.0.1:8770 --yes
 
 # 手動設定（--set はドットパス、--config は @file / - / JSON文字列）
 .\.venv\Scripts\python.exe scripts\tune.py manual --preset 1 --set cache_mib=4608 --set ubatch=2048
@@ -187,6 +215,9 @@
   （無ければ `--from-active` または基準値）へマージする。
 - 同一設定を保存し直した場合のみ既存 metrics を保持し、設定を変更した場合は古い metrics を破棄する。
 - `--json` で機械可読出力。`--api URL` は `status` / `cancel` / `start` を API 経由にする。
+- `start --mode` は `light` / `medium` / `full`（`quick` は medium 互換）。既定は `medium`。
+  `--search-variants`（別名 `--find-ctx-quant`）で ctx・量子化探索を有効にする。
+- 結果表示には `best target: <quant> / ctx<N> (<key>)` 行が追加される（ctx・量子化探索時）。
 - `start --api` は非TTYで `needs_confirmation` の場合 `--yes` を要求する。ローカル `start` は
   `LLAMA_PORT` / `OPENAI_PORT` で正常な llama-server を検出すると拒否する。
 
@@ -195,7 +226,9 @@
 - `GET /api/tuning` — 対象、エントリ（手動/自動/適用元/解決設定/警告）、ハードウェア、ストア警告、
   チューニング状態、前回実行、ログディレクトリ。
 - `GET /api/tuning/status` — `{"ok": true, "running": bool, "job": ...}`。
-- `POST /api/tuning/start` — `{target | key | profile, mode, max_candidates?, finalists?, confirm_stop?}`。
+- `POST /api/tuning/start` — `{target | key | profile, mode, max_candidates?, finalists?,
+  search_variants?, confirm_stop?}`。`mode` は `light` / `medium` / `full`（`quick` は互換）。
+  `search_variants: true`（別名 `find_ctx_quant: true`）で ctx・量子化も探索する。
   ロード中のモデルがあり `confirm_stop` が無い場合は 409 + `needs_confirmation`。
   実行中も 409。その他の失敗は 400。
 - `POST /api/tuning/cancel` — 実行中ジョブへ中止要求。`{"ok": true, "cancelled": bool, ...status}`。
@@ -206,20 +239,21 @@
 
 ## 6. テストと検証（ローカル）
 
-- 実行: `.\.venv\Scripts\python.exe -m pytest -q` → **123 passed**（2026-12-29）。
+- 実行: `.\.venv\Scripts\python.exe -m pytest -q` → **126 passed**（2026-12-29、`n` ダイアログ + レベル/ctx・量子化探索 追加後）。
 - 主なテスト:
   - `tests/test_tuning.py` — ストア/バックアップ復旧、キー、検証、指紋、解決順と警告、回帰防止、
     リセット、候補生成の上限・重複除外。
   - `tests/test_tuner.py` — プリセット/スコープ、プリフライト、計測パース、候補実行、
-    ジョブ全体フロー（スクリーニング→ファイナリスト再実行→保存）、キャンセル、単一ジョブ。
+    ジョブ全体フロー（スクリーニング→ファイナリスト再実行→保存）、キャンセル、単一ジョブ、
+    light/medium/full の候補上限、ctx×量子化バリアント探索の分散・スキップ・勝者保存。
   - `tests/test_gui_qwen4_config.py` — ポータブル基準値、manual によるスナップショット再現、
     `ServerManager.start` の引数/trim/warmup。
   - `tests/test_qwen4_loop_args.py` — `qwen4_loop.py` の解決順（明示フラグ > manual > auto > 基準値）。
   - `tests/test_tune_cli.py` — `scripts/tune.py` の各コマンド、API 確認フロー、進捗監視。
   - `tests/test_gui_tuning.py` — `/api/tuning*`、手動保存/削除、標準モデルの
     manual/auto/別HW/別成果物/不正設定の解決。
-  - `tests/test_tui.py` — Tuning 画面、対象追加・バッジ、スクロール、手動 JSON 編集、
-    開始確認・中止・削除、完了通知、ポーラー（トリガーと実行中ファスト更新）。
+  - `tests/test_tui.py` — Main の `n` ダイアログ（light/medium/full・ctx・量子化トグル・マウス・
+    80x24）、開始確認・中止・エラー、Main サマリー、ヘッダー進捗、完了通知、ポーラー。
 - テスト中に見つけて修正した不具合:
   - `SnapshotPoller` が `threading.Thread._stop` を `Event` で上書きしており、スレッド終了/join 時に
     `TypeError: 'Event' object is not callable` が発生していた → `_stop_event` に改名。
@@ -232,7 +266,8 @@
 ## 7. 未検証・注意
 
 - **実機での自動探索ジョブ通し実行は未実施**。ユーザーの TUI/サイドカーを停止しないため、
-  実モデルをロードした状態での `quick`/`full` 探索は再起動後に確認が必要。
+  実モデルをロードした状態での `light`/`medium`/`full` 探索および ctx・量子化バリアント探索は
+  再起動後に確認が必要。
 - 新しいコード（TUI / サイドカー / `qwen4_loop.py`）を反映するには、稼働中の TUI とサイドカーの再起動が必要。
 - このPCの既存性能は manual プロファイルで維持されることを引数・env・warmup の一致テストで確認済み。
   実際の速度再計測は行っていない（`docs/36` の実測が基準）。

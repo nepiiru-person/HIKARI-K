@@ -176,13 +176,15 @@ $env:HIKARI_BASE_URL = "http://127.0.0.1:8765"
   通常表示もスクロール可能。既定は汎用プロンプトで、HIKARI-K Agent用プロンプトは使用しません。
 - **API画面（`3 API`）**: OpenAI互換APIのURL・稼働状態・ポートを確認し、ポートをテキスト入力で
   即時変更（`POST /api/settings/openai_port`）。モデル管理APIの一覧も表示。
-- **チューニング（`4 Tuning`）**: 自動チューニングの対象・手動/自動プロファイル・指標・適用設定を表示。
-  `q` クイック / `f` フルで明示的に自動探索を開始（ロード中は停止確認あり）、`x` 中止、
-  `e`/Enter で手動 JSON 編集（`Ctrl+S` 保存）、`m`/`a` で手動/自動プロファイル削除、`r` 更新。
-  探索結果と手動設定はローカルの `tuning.json`（gitignored）へ保存され、同じハードウェア・
-  モデル/エンジン成果物・完全一致 ctx のときだけ自動適用されます。PC固有の最適値はコードに
-  ハードコードしません。CLI は `scripts/tune.py`（`list`/`show`/`start`/`manual`/`reset`/`status`/
-  `cancel`/`last`）。詳細は `docs/37_TUNING.md`。
+- **チューニング（Main で `n`）**: 選択中のモデルを `n` キー（または Main のチューニング行クリック）で
+  チューニング。ダイアログで `light` / `medium` / `full` の3段階と、
+  `ctx・量子化も探索（速度優先）` のON/OFFを選択でき、`1`/`2`/`3`・矢印・`v`・Enter・マウスで操作。
+  開始後はヘッダーが `Tuning…`（進捗付き）になり、完了時に最適な量子化/ctxと速度を通知。
+  実行中の `n` は中止確認。旧 `4 Tuning` タブは廃止。探索結果と手動設定はローカルの
+  `tuning.json`（gitignored）へ保存され、同じハードウェア・モデル/エンジン成果物・完全一致
+  ctx のときだけ自動適用されます。PC固有の最適値はコードにハードコードしません。
+  CLI は `scripts/tune.py`（`list`/`show`/`start`/`manual`/`reset`/`status`/`cancel`/`last`）。
+  詳細は `docs/37_TUNING.md`。
 - **マウス操作**: クリック・ホイール・ダブルクリックに対応（WindowsはRaw Console Input、
   POSIXはSGRマウス）。フッターのキー説明もクリックで実行可能。
 - `80x24` 以上の端末にレスポンシブ対応。常設タブ（Main/Models/API/Tuning）と
@@ -198,7 +200,7 @@ $env:HIKARI_BASE_URL = "http://127.0.0.1:8765"
 構成:
 - `models.json` — モデル定義・Hugging Face URL・量子化・お気に入り・コンテキスト/画像設定
 - `src/hikari/model_registry.py` — `models.json` の読み書き、Hugging Face量子化検出、モデルCRUD
-- `src/hikari/tui.py` — TUI本体（rich、モデル管理/設定/API/Tuning画面、ポップアップ、マウス対応）
+- `src/hikari/tui.py` — TUI本体（rich、モデル管理/設定/API画面、チューニングダイアログ、ポップアップ、マウス対応）
 - `src/hikari/gui.py` — TUIが自動起動するローカルAPIサイドカー＋OpenAI互換ゲートウェイ
 - `src/hikari/tuning.py` / `src/hikari/tuner.py` / `src/hikari/launch.py` — ローカルチューニング
   （`tuning.json` 解決、候補生成、隔離実行、共通起動設定）
@@ -212,16 +214,22 @@ $env:HIKARI_BASE_URL = "http://127.0.0.1:8765"
 .\.venv\Scripts\python.exe scripts\tune.py list
 .\.venv\Scripts\python.exe scripts\tune.py show --preset 1
 
-# 自動探索（明示実行のみ。モデルロード中は停止確認）
-.\.venv\Scripts\python.exe scripts\tune.py start --preset 1 --mode quick
+# 自動探索（明示実行のみ。モデルロード中は停止確認。level: light/medium/full）
+.\.venv\Scripts\python.exe scripts\tune.py start --preset 1 --mode light
+.\.venv\Scripts\python.exe scripts\tune.py start --preset 1 --mode medium
 .\.venv\Scripts\python.exe scripts\tune.py start --preset 1 --mode full
+
+# 最適な ctx・量子化も探索（速度優先）
+.\.venv\Scripts\python.exe scripts\tune.py start --preset 1 --mode medium --search-variants
 
 # 手動プロファイル保存/削除
 .\.venv\Scripts\python.exe scripts\tune.py manual --preset 1 --set cache_mib=4608 --set ubatch=2048
 .\.venv\Scripts\python.exe scripts\tune.py reset --preset 1 --which manual
 ```
 
-- 探索は明示操作からのみ開始し、結果はローカル `tuning.json` に保存します。
+- 探索は明示操作（TUI Main の `n` ダイアログ / CLI `start` / `/api/tuning/start`）からのみ開始し、
+  結果はローカル `tuning.json` に保存します。レベルは `light` / `medium` / `full`。
+  `ctx・量子化も探索` を選ぶと量子化と ctx の候補も比較し、最適な組み合わせを通知します。
 - 自動適用はハードウェア指紋・モデル/エンジン成果物指紋・ctx の完全一致が条件です。
 - 手動設定は自動より優先し、別ハードウェアでも警告付きで適用します。
 - ポータブルの基準値はコード内にあり、他PCでも同じ既定で起動できます。
@@ -278,10 +286,16 @@ Qwen3.5-4B の 262k は、260,166 tokens を 374.5秒で prefill（デスクト�
 
 ## 更新履歴
 
+- **2026-12-29**: チューニングUIを刷新。旧 `4 Tuning` タブを廃止し、**Main で `n`** を押すと
+  選択中モデルのダイアログが開くようにした。`light` / `medium` / `full` の3段階と
+  `ctx・量子化も探索（速度優先）` を選択可能。バックエンドに light/medium モードと
+  ctx×量子化バリアント探索（Qwen4 は IQ2_XXS/IQ1_S、ctx 候補をモード別に比較し勝者の auto を保存、
+  job に `best_target` を記録）を追加。CLI `--search-variants`/`--find-ctx-quant`、API
+  `search_variants` 対応。pytest 126 passed。詳細 `docs/37_TUNING.md`。
 - **2026-12-29**: ローカルチューニング（自動探索 + 手動プロファイル）を追加。`tuning.json`
   （gitignored、原子的保存と `.bak`）へ `manual`/`auto` を分離保存し、解決順を
-  `manual → 指紋一致する auto → ポータブル基準値` に統一。自動探索は `4 Tuning` 画面 / `scripts/tune.py` /
-  `/api/tuning*` から明示実行し、ハードウェア対応候補を隔離ポートで計測（quick/full、スクリーニング→
+  `manual → 指紋一致する auto → ポータブル基準値` に統一。自動探索は TUI / `scripts/tune.py` /
+  `/api/tuning*` から明示実行し、ハードウェア対応候補を隔離ポートで計測（light/medium/full、スクリーニング→
   ファイナリスト再計測、OOMスキップ、回帰防止、キャンセル、`logs/tuning/last_run.json`）。
   Qwen4 IQ2_XXS loop1 Vision ON の従来PC固有値はコードからローカル manual プロファイルへ移設し、
   ポータブル基準値は全PC共通の保守値にした。`SnapshotPoller` の `_stop` 衝突と実行中の過剰ポーリングも修正。

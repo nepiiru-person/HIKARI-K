@@ -901,7 +901,7 @@ def test_start_tuning_validation_errors(monkeypatch):
         return _prepared(target)
 
     res = tuner.start_tuning(_q4_target(), "turbo", prepare=prep, runner=lambda *a, **k: {})
-    assert res == {"ok": False, "error": "mode must be 'quick' or 'full'"}
+    assert res == {"ok": False, "error": "mode must be 'light', 'medium', 'quick', or 'full'"}
 
     res = tuner.start_tuning("no-such-model-xyz", prepare=prep)
     assert res["ok"] is False and "unknown model/profile" in res["error"]
@@ -952,3 +952,262 @@ def test_start_tuning_prepare_without_store_path_keyword():
     assert res["ok"] is True
     assert tuner.wait_for_idle(10.0)
     assert tuner.status_payload()["job"]["state"] == "done"
+
+
+# ---------------------------------------------------------------------------
+# tuning levels and ctx/quant variant search
+# ---------------------------------------------------------------------------
+def test_start_tuning_mode_levels_light_medium_full(monkeypatch):
+    calls = []
+    prep_calls = []
+
+    def prep(target, **kw):
+        prep_calls.append(target["key"])
+        return _prepared(target)
+
+    def runner(prep, cfg, passes, *, index, stage, **kw):
+        calls.append((stage, passes))
+        return {"ok": True, "decode_tok_s_avg": 50.0 - index * 0.1, "decode_tok_s_min": 49.0}
+
+    res = tuner.start_tuning(_q4_target(), "light", prepare=prep, runner=runner)
+    assert res["ok"] is True
+    assert res["job"]["mode"] == "light"
+    assert res["job"]["total_screen"] == 4
+    assert res["job"]["total_finalists"] == 2
+    assert tuner.wait_for_idle(10.0)
+    job = tuner.status_payload()["job"]
+    assert job["state"] == "done"
+    assert job["completed_screen"] == 4
+    assert job["completed_finalists"] == 2
+    assert [c for c in calls if c[0] == "screening"] == [("screening", 1)] * 4
+    assert [c for c in calls if c[0] == "finalist"] == [("finalist", 2)] * 2
+    assert tuning.load_store()["profiles"][KEY]["auto"]["mode"] == "light"
+
+    calls.clear()
+    res = tuner.start_tuning(_q4_target(), "medium", prepare=prep, runner=runner)
+    assert res["ok"] is True
+    assert res["job"]["mode"] == "medium"
+    assert res["job"]["total_screen"] == 8
+    assert res["job"]["total_finalists"] == 3
+    assert tuner.wait_for_idle(10.0)
+    job = tuner.status_payload()["job"]
+    assert job["state"] == "done"
+    assert [c for c in calls if c[0] == "screening"] == [("screening", 1)] * 8
+    assert [c for c in calls if c[0] == "finalist"] == [("finalist", 2)] * 3
+
+    # "quick" remains a backward-compatible alias for the medium caps.
+    calls.clear()
+    res = tuner.start_tuning(_q4_target(), "quick", prepare=prep, runner=runner)
+    assert res["job"]["total_screen"] == 8
+    assert res["job"]["total_finalists"] == 3
+    assert tuner.wait_for_idle(10.0)
+
+    # Standard model caps follow the same light/medium ladder.
+    std = _std_target()
+    std_baseline = {"batch": 512, "ubatch": 128, "threads": 4}
+    def prep_std(target, **kw):
+        prep_calls.append(target["key"])
+        return _prepared(
+            target, kind="standard", baseline=deepcopy(std_baseline),
+            baseline_portable=deepcopy(std_baseline), fixed_trim=None, fixed_warmup=None,
+        )
+    calls.clear()
+    res = tuner.start_tuning(std, "light", prepare=prep_std, runner=runner)
+    assert res["ok"] is True
+    assert res["job"]["total_screen"] == 4
+    assert res["job"]["total_finalists"] == 2
+    assert tuner.wait_for_idle(10.0)
+    res = tuner.start_tuning(std, "medium", prepare=prep_std, runner=runner)
+    assert res["ok"] is True
+    assert res["job"]["total_screen"] <= 8 and res["job"]["total_screen"] >= 6
+    assert res["job"]["total_finalists"] == 3
+    assert tuner.wait_for_idle(10.0)
+
+
+def test_variant_targets_helpers():
+    q4 = _q4_target()
+    light = tuner._variant_targets(q4, "light")
+    assert [t["key"] for t in light] == [
+        KEY,
+        "qwen4-35b-a3b|IQ2_XXS|loop1|vision-on|ctx163840",
+        "qwen4-35b-a3b|IQ1_S|loop1|vision-on|ctx131072",
+        "qwen4-35b-a3b|IQ1_S|loop1|vision-on|ctx163840",
+    ]
+    assert light[0]["key"] == q4["key"]
+    medium = tuner._variant_targets(q4, "medium")
+    assert len(medium) == 6
+    assert medium[0]["key"] == KEY
+    assert [t["ctx"] for t in medium[:3]] == [131072, 163840, 65536]
+    full = tuner._variant_targets(q4, "full")
+    assert len(full) == 8
+    assert {t["quant"] for t in full} == {"IQ2_XXS", "IQ1_S"}
+    assert {t["ctx"] for t in full} == {131072, 163840, 65536, 32768}
+    # Loop/vision of the selected target are preserved.
+    assert all(t["loop"] == 1 and t["vision"] is True for t in full)
+
+    std = _std_target()
+    std_light = tuner._variant_targets(std, "light")
+    assert [t["key"] for t in std_light] == [
+        STD_KEY,
+        "qwen3.5-4b|Q4_K_M|loop1|vision-off|ctx131072",
+    ]
+    std_full = tuner._variant_targets(std, "full")
+    assert [t["ctx"] for t in std_full] == [262144, 131072, 65536, 32768]
+    assert all(t["quant"] == "Q4_K_M" for t in std_full)
+
+    # Current quant is ordered first when the selected target uses IQ1_S.
+    other = _q4_target(
+        quant="IQ1_S", key="qwen4-35b-a3b|IQ1_S|loop1|vision-on|ctx131072",
+        title="",
+    )
+    opts = tuner._variant_quant_options(other)
+    assert opts == ["IQ1_S", "IQ2_XXS"]
+    ctxs = tuner._variant_ctx_options(other, "light")
+    assert ctxs[0] == 131072 and len(ctxs) == 2
+    assert tuner._variant_targets(other, "light")[0]["key"] == other["key"]
+
+
+def test_start_tuning_search_variants_light_distribution_and_winner(monkeypatch):
+    prep_calls = []
+    runner_calls = []
+
+    def prep(target, **kw):
+        prep_calls.append(target["key"])
+        prepared = _prepared(target)
+        # Give each target its own artifact fingerprint.
+        prepared["artifacts"] = {"fingerprint": "art-" + target["key"], "files": {}}
+        return prepared
+
+    def runner(prep, cfg, passes, **kw):
+        t = prep["target"]
+        runner_calls.append((t["key"], t["quant"], t["ctx"], passes, deepcopy(cfg)))
+        score = (100.0 if t["quant"] == "IQ1_S" else 50.0) + t["ctx"] / 100000.0
+        if passes == 2:
+            score += 1.0
+        return {"ok": True, "decode_tok_s_avg": score, "decode_tok_s_min": score - 0.2}
+
+    res = tuner.start_tuning(_q4_target(), "light", search_variants=True,
+                             prepare=prep, runner=runner)
+    assert res["ok"] is True, res
+    job0 = res["job"]
+    assert job0["search_variants"] is True
+    assert job0["total_screen"] == 4
+    assert job0["total_finalists"] == 2
+    assert [v["key"] for v in job0["variants"]] == prep_calls
+    assert len(prep_calls) == 4
+    assert job0["warnings"] == []
+    assert tuner.wait_for_idle(10.0)
+    job = tuner.status_payload()["job"]
+    assert job["state"] == "done" and job["saved"] is True
+    screen = [c for c in runner_calls if c[3] == 1]
+    final = [c for c in runner_calls if c[3] == 2]
+    assert len(screen) == 4 and len(final) == 2
+    assert {c[0] for c in screen} == set(prep_calls)
+    # Screening covers every ctx x quant variant once (round-robin).
+    assert len({c[0] for c in screen}) == 4
+    # Fixed trim/warmup policy is applied to every candidate.
+    assert all(c[4]["trim"] == FIXED_TRIM for c in runner_calls)
+    assert all(c[4]["warmup"] == FIXED_WARMUP for c in runner_calls)
+    # IQ1_S / ctx163840 is the fastest by the runner's scoring.
+    best_key = "qwen4-35b-a3b|IQ1_S|loop1|vision-on|ctx163840"
+    assert job["best_key"] == best_key
+    assert job["best_target"]["quant"] == "IQ1_S"
+    assert job["best_target"]["ctx"] == 163840
+    assert job["best"]["target_key"] == best_key
+    assert job["best"]["target"]["quant"] == "IQ1_S"
+    assert job["best_config"] == final[0][4]
+    assert best_key in job["message"] and "saved auto profile" in job["message"]
+    assert job["best_metrics"]["source"] == "auto-tune:light"
+    # Results carry target metadata for ctx/quant identification.
+    by_key = {c["target_key"]: c for c in job["candidates"]}
+    assert set(by_key) == set(prep_calls)
+    assert by_key[KEY]["quant"] == "IQ2_XXS" and by_key[KEY]["ctx"] == 131072
+    assert by_key[best_key]["stage"] == "finalist"
+    # Only the winning target's auto profile is saved.
+    store = tuning.load_store()
+    assert set(store["profiles"]) == {best_key}
+    entry = store["profiles"][best_key]
+    assert entry["auto"]["config"] == job["best_config"]
+    assert entry["auto"]["mode"] == "light"
+    assert entry["auto"]["hardware_fingerprint"] == "hw-job"
+    assert entry["auto"]["artifact_fingerprint"] == "art-" + best_key
+    assert entry["auto"]["metrics"]["decode_tok_s_avg"] == job["best_metrics"]["decode_tok_s_avg"]
+
+
+def test_start_tuning_search_variants_limits_skips_and_all_failed(monkeypatch):
+    def prep(target, **kw):
+        return _prepared(target)
+
+    calls = []
+
+    def runner(prep, cfg, passes, **kw):
+        calls.append((prep["key"], cfg, passes))
+        return {"ok": True, "decode_tok_s_avg": 60.0, "decode_tok_s_min": 59.0}
+
+    # max_candidates limits the total and still starts from the current target.
+    res = tuner.start_tuning(_q4_target(), "medium", search_variants=True,
+                             max_candidates=2, prepare=prep, runner=runner)
+    assert res["ok"] is True
+    assert res["job"]["total_screen"] == 2
+    assert res["job"]["total_finalists"] == 2
+    assert [v["key"] for v in res["job"]["variants"]][:2] == [
+        KEY,
+        "qwen4-35b-a3b|IQ2_XXS|loop1|vision-on|ctx163840",
+    ]
+    assert tuner.wait_for_idle(10.0)
+    screen_keys = [c[0] for c in calls if c[2] == 1]
+    assert set(screen_keys) == {
+        KEY, "qwen4-35b-a3b|IQ2_XXS|loop1|vision-on|ctx163840",
+    }
+    assert len(screen_keys) == 2
+    assert len([c for c in calls if c[2] == 2]) == 2
+
+    # Medium covers 6 Qwen4 variants; deeper config candidates are added only
+    # after every variant has been screened once.
+    calls.clear()
+    res = tuner.start_tuning(_q4_target(), "medium", search_variants=True,
+                             prepare=prep, runner=runner)
+    assert res["ok"] is True
+    assert res["job"]["total_screen"] == 8
+    assert len(res["job"]["variants"]) == 6
+    assert tuner.wait_for_idle(10.0)
+    screen_keys = [c[0] for c in calls if c[2] == 1]
+    # First 6 screening calls cover all variants once, then 2 extra configs.
+    assert len(set(screen_keys[:6])) == 6
+    assert screen_keys[:6] == [v["key"] for v in res["job"]["variants"]]
+
+    # Unavailable variants are skipped with warnings; the rest still run.
+    def prep_skip(target, **kw):
+        if target["quant"] == "IQ1_S" and target["ctx"] == 163840:
+            raise ValueError("missing files")
+        return _prepared(target)
+
+    calls.clear()
+    res = tuner.start_tuning(_q4_target(), "light", search_variants=True,
+                             prepare=prep_skip, runner=runner)
+    assert res["ok"] is True
+    assert res["job"]["total_screen"] == 4
+    assert len(res["job"]["variants"]) == 3
+    assert any("IQ1_S|loop1|vision-on|ctx163840" in w and "missing files" in w
+               for w in res["job"]["warnings"])
+    assert tuner.wait_for_idle(10.0)
+    assert tuner.status_payload()["job"]["state"] == "done"
+    assert "missing files" in " ".join(tuner.status_payload()["job"]["warnings"])
+
+    # If every variant fails preflight, start fails cleanly.
+    def prep_fail(target, **kw):
+        raise RuntimeError("no files for " + target["quant"])
+
+    res = tuner.start_tuning(_q4_target(), "light", search_variants=True,
+                             prepare=prep_fail, runner=runner)
+    assert res["ok"] is False
+    assert "preflight failed:" in res["error"]
+    assert "no files for" in res["error"]
+    assert tuner.status_payload()["running"] is False
+
+    # generate_candidates errors surface as candidate generation failures.
+    monkeypatch.setattr(tuning, "generate_candidates", lambda *a, **k: (_ for _ in ()).throw(
+        ValueError("bad gen")))
+    res = tuner.start_tuning(_q4_target(), "light", search_variants=True,
+                             prepare=prep, runner=runner)
+    assert res == {"ok": False, "error": "candidate generation failed: bad gen"}

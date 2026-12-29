@@ -848,3 +848,38 @@ Q4 KV のため、モデルカードの BF16 評価とは数値が異なる。
 - 未検証: 実モデルをロードした状態での自動探索ジョブ通し実行（稼働中の TUI/サイドカーを止めないため）。
   新コードの反映には TUI/サイドカーの再起動が必要。このPCの既存速度は manual プロファイルで維持。
 - 詳細: `docs/37_TUNING.md`。
+
+## 8. Main `n` チューニングダイアログ + light/medium/full + ctx・量子化探索（2026-12-29）
+
+- バックアップ: Gitタグ `backup/pre-n-tuning-20261229`（`4517704`、push済み）。
+- 背景: `4 Tuning` タブは用途が分かりにくいとの要望。Main から `n` で選択中モデルを
+  チューニングする導線へ変更。
+- TUI:
+  - ヘッダーを `1 Main` / `2 Models` / `3 API` の3タブにし、`4 Tuning` タブ・キー `4`・
+    旧 Tuning 2ペイン画面・手動 JSON エディタを削除。
+  - Main で `n`（または Main の `チューニング [n]: ...` 行 / フッターの `チューニング` クリック）で
+    「モデルをチューニング」ダイアログを表示。対象は選択中モデルの現在の quant/loop/Vision/ctx。
+  - ダイアログで `light` / `medium` / `full`（既定 medium）と
+    `ctx・量子化も探索（速度優先で最適な組み合わせを探索）` のON/OFFを選択。
+    `1/2/3`・`←→↑↓`・`v`/`t`/Space・Enter・Esc/`n`、マウスクリック対応。
+  - ロード中モデルは停止確認。実行中に `n` を押すと中止確認。ヘッダーは
+    `Tuning… <level> <done>/<total>` を表示。完了通知は通常の速度に加え、ctx・量子化探索時は
+    `最適: <quant> / ctx<N>` を表示。
+  - 手動プロファイルの編集・削除は CLI / API / `tuning.json` 直接編集のみ（バックエンドは維持）。
+- バックエンド:
+  - `tuner.start_tuning` に mode `light` / `medium` / `quick` / `full`（quick は medium 互換）と
+    `search_variants: bool` を追加。light=4候補/2ファイナリスト、medium/quick=8/3、full=36(Qwen4)/28(標準)/4。
+  - `search_variants=True` では選択中モデルの量子化一覧 × ctx 候補（現在 ctx 先頭、light 2 /
+    medium 3 / full 4 種類。ctx_max/131072/65536/32768 から選択）を生成し、loop/Vision は固定。
+    各バリアントの候補をラウンドロビンで合計上限までスクリーニングし、全体上位を
+    2パスで再計測。勝者の auto プロファイルのみ保存し、job に `best_key` / `best_target` /
+    `variants` / 候補ごとの `target_key` を記録。利用不可バリアントは警告付きでスキップ。
+  - `gui.start_tuning_request` が `search_variants`（別名 `find_ctx_quant`）を転送。
+  - `scripts/tune.py start --mode light|medium|full`、`--search-variants`（別名 `--find-ctx-quant`）、
+    結果に `best target:` 行を追加。
+- テスト: `pytest -q` → **126 passed**。TUI ダイアログ/マウス/80x24/確認/中止/エラー/完了通知、
+  light/medium/full 上限、バリアント探索の分散・スキップ・勝者保存・CLI/API 転送を追加。
+  `tuning.json` の SHA-256 は不変。
+- 注意: ctx・量子化探索は速度優先（小さい ctx が勝ちやすい）。長文が必要ならオフで現 ctx を固定。
+  実モデルでのバリアント探索通し実行は未実施。ローカルソース・テストのみで Web検索は未使用。
+- 詳細: `docs/37_TUNING.md`。

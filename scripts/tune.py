@@ -4,8 +4,10 @@
 Examples:
   .venv\\Scripts\\python.exe scripts\\tune.py list
   .venv\\Scripts\\python.exe scripts\\tune.py show --preset 1
-  .venv\\Scripts\\python.exe scripts\\tune.py start --preset 1 --mode quick
+  .venv\\Scripts\\python.exe scripts\\tune.py start --preset 1 --mode light
+  .venv\\Scripts\\python.exe scripts\\tune.py start --preset 1 --mode medium
   .venv\\Scripts\\python.exe scripts\\tune.py start --preset 1 --mode full
+  .venv\\Scripts\\python.exe scripts\\tune.py start --preset 1 --mode medium --search-variants
   .venv\\Scripts\\python.exe scripts\\tune.py manual --preset 1 --set cache_mib=4608 --set ubatch=2048
   .venv\\Scripts\\python.exe scripts\\tune.py manual --preset 1 --config manual.json
   .venv\\Scripts\\python.exe scripts\\tune.py reset --preset 1 --which manual
@@ -203,6 +205,9 @@ def _print_job_summary(job: dict[str, Any]) -> None:
         print(f"target    : {title}")
     if job.get("key"):
         print(f"key       : {job.get('key')}")
+    if job.get("search_variants") and isinstance(job.get("best_target"), dict):
+        bt = job["best_target"]
+        print(f"best target: {bt.get('quant') or '-'} / ctx{bt.get('ctx') or '-'} ({job.get('best_key') or bt.get('key') or '-'})")
     if job.get("message"):
         print(f"message   : {job.get('message')}")
     best = job.get("best") if isinstance(job.get("best"), dict) else None
@@ -395,6 +400,8 @@ def _start_via_api(args: argparse.Namespace, target: dict[str, Any]) -> int:
         body["max_candidates"] = int(args.max_candidates)
     if args.finalists:
         body["finalists"] = int(args.finalists)
+    if getattr(args, "search_variants", False):
+        body["search_variants"] = True
     if args.yes:
         body["confirm_stop"] = True
     try:
@@ -452,11 +459,13 @@ def cmd_start(args: argparse.Namespace) -> int:
                 file=sys.stderr,
             )
             return 2
-    res = tuner.start_tuning(
-        target, args.mode,
-        max_candidates=args.max_candidates,
-        finalists=args.finalists,
-    )
+    kwargs: dict[str, Any] = {
+        "max_candidates": args.max_candidates,
+        "finalists": args.finalists,
+    }
+    if getattr(args, "search_variants", False):
+        kwargs["search_variants"] = True
+    res = tuner.start_tuning(target, args.mode, **kwargs)
     if not res.get("ok"):
         print("start failed: " + str(res.get("error") or "unknown error"), file=sys.stderr)
         return 1
@@ -695,9 +704,13 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("start", help="run automatic candidate search and save the best auto profile")
     _selectors(p)
-    p.add_argument("--mode", choices=("quick", "full"), default="quick")
+    p.add_argument("--mode", choices=("light", "medium", "quick", "full"), default="medium",
+                   help="light=4 candidates, medium/quick=8, full=36 (Qwen4) / 28 (standard)")
     p.add_argument("--max-candidates", type=int, default=None)
     p.add_argument("--finalists", type=int, default=None)
+    p.add_argument("--search-variants", "--find-ctx-quant", dest="search_variants",
+                   action="store_true",
+                   help="also search context length and quantization variants (speed-first)")
     p.add_argument("--yes", action="store_true", help="with --api: confirm stopping a loaded model")
     _add_api_arg(p)
     p.set_defaults(func=cmd_start)

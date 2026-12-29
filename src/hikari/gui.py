@@ -1657,6 +1657,9 @@ def start_tuning_request(body: dict) -> dict:
         kwargs["max_candidates"] = max(1, int(body["max_candidates"]))
     if isinstance(body.get("finalists"), int) and not isinstance(body.get("finalists"), bool):
         kwargs["finalists"] = max(1, int(body["finalists"]))
+    raw_search = body.get("search_variants", body.get("find_ctx_quant"))
+    if raw_search:
+        kwargs["search_variants"] = True
     res = tuner_mod.start_tuning(
         target, str(body.get("mode") or "quick"), **kwargs,
     )

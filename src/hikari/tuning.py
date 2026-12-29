@@ -985,10 +985,12 @@ def generate_candidates(
     """Generate ordered, deduplicated candidate configs for a target."""
     kind = str(target.get("kind") or "qwen4")
     base = deepcopy(baseline or {})
+    mode_l = str(mode or "quick").strip().lower()
+    gen_mode = "full" if mode_l == "full" else "quick"
     if kind == "qwen4":
-        cands = _qwen4_candidates(target, hardware, base, mode)
+        cands = _qwen4_candidates(target, hardware, base, gen_mode)
     else:
-        cands = _standard_candidates(target, hardware, base, mode)
+        cands = _standard_candidates(target, hardware, base, gen_mode)
     if max_candidates:
         cands = cands[:max(1, int(max_candidates))]
     return cands

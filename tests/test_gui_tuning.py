@@ -345,6 +345,30 @@ def test_start_tuning_request_validation_running_and_unloaded(monkeypatch):
     assert res["ok"] is True
     assert starts[-1][0] is None
 
+    # Light/medium/full levels and ctx/quant variant search are forwarded.
+    res = gui.start_tuning_request({
+        "key": KEY1, "mode": "light", "search_variants": True,
+    })
+    assert res["ok"] is True
+    target, mode, kwargs = starts[-1]
+    assert target["key"] == KEY1
+    assert mode == "light"
+    assert kwargs == {"search_variants": True}
+
+    res = gui.start_tuning_request({
+        "key": KEY1, "mode": "medium", "find_ctx_quant": True,
+    })
+    assert res["ok"] is True
+    assert starts[-1][1] == "medium"
+    assert starts[-1][2] == {"search_variants": True}
+
+    res = gui.start_tuning_request({
+        "key": KEY1, "mode": "full", "search_variants": False,
+    })
+    assert res["ok"] is True
+    assert starts[-1][1] == "full"
+    assert starts[-1][2] == {}
+
 
 def test_start_tuning_request_loaded_managed_and_external(monkeypatch):
     starts = []

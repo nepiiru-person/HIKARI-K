@@ -948,3 +948,26 @@ Q4 KV のため、モデルカードの BF16 評価とは数値が異なる。
   `models.json`・`tuning.json` は不変（ハッシュ確認済み）。
 - 注意: 実モデルでの通し実行は未実施。ローカルソース・テストのみで Web検索は未使用。
 - 詳細: `docs/37_TUNING.md`。
+
+## 12. Qwen4 IQ2_XXS Vision 131k 省メモリ（システムRAM 8GB以下, 2026-12-31）
+
+- 目的: Qwen4 35B-A3B IQ2_XXS loop1 ctx131072 Vision ON で Windows システムRAM使用量を8GB以下に。
+  高速decodeプロファイルは残し、両方をモデルロード時の名前付きチューニングから選択可能にする。
+- 名前付きチューニング（ローカル `tuning.json`、gitignoredに2件保存。manualは維持）:
+  - **高速decode**: 既存の高速設定（cache4608、GPU1 mmproj、layer-major env、after_load trim7500、
+    warmup14×64）。v1再計測 decode平均63.75 (57.65–67.04)、load 51.2s、システムRAMピーク約15.66GB。
+  - **省メモリ8GB**: 高速設定 + `LLAMA_MOE_CACHE_MATERIALIZE=0` / `LLAMA_MOE_CACHE_DEVICE=0`、
+    `trim.mode=continuous` / `above_mb=500`、`warmup.enabled=false`。
+    実測: システムRAMピーク **7.35GB**（ロード中7.02 / テスト中7.35、計測前5.21GB、空き最小9.53GB）、
+    プロセスRSSピーク0.79GB、decode平均32.28（min22.37 / max44.18）、prefill平均32.09、
+    load 12.6s、VRAM 7621/2192MiB。
+- 知見: システムRAM削減の主因は `LLAMA_MOE_CACHE_MATERIALIZE=0` + `LLAMA_MOE_CACHE_DEVICE=0`
+  （ロード後システムused 約14→6.7GB、RSS 8.1→1.5GB、private 19.7→12.5GB）。連続トリム閾値は
+  500/750/1000MBでピーク7.35/7.51/7.78GB、1500MBで約7.96GB、2000MBで8.5GB超。500MBを採用。
+  `--load-mode mmap/dio`、`--no-host`、`--no-repack`、`DIRECT_IO=1`、batch/ubatch縮小、CPU mmproj化は
+  省メモリ化に効果なし/不採用。
+- 実装: `launch.qwen4_server_args` が `tuning_config.extra_args` / `extra_args` を引数末尾に追加。
+  名前付きチューニングは既存の `ServerManager.start(tuning_name=...)` 経由でロード可能
+  （TUIのモデルロード選択に「高速decode」「省メモリ8GB」が並ぶ）。
+- テスト: `pytest -q` → **135 passed**（名前付き省メモリ設定のenv/trim/warmup/VRAM/args、extra_argsを追加）。
+- 詳細: `docs/38_QWEN4_MEMORY_EFFICIENT_8GB.md`。ローカル実測のみ、Web検索は未使用。

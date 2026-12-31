@@ -293,6 +293,12 @@ Qwen3.5-4B の 262k は、260,166 tokens を 374.5秒で prefill（デスクト�
 
 ## 更新履歴
 
+- **2026-12-31**: Qwen4 35B-A3B IQ2_XXS loop1 Vision 131k の**省メモリプロファイル**を追加。
+  `LLAMA_MOE_CACHE_MATERIALIZE=0` + `LLAMA_MOE_CACHE_DEVICE=0` + 500MB連続Working Setトリム +
+  ウォームアップ無効で、システムRAMピーク **7.35GB**（8GB以下）、decode平均32.28 tok/s、load 12.6s。
+  既存の高速decode設定は名前付きチューニング「高速decode」、省メモリ版は「省メモリ8GB」として
+  ローカル `tuning.json` に保存し、モデルロード時に選択可能。`launch.qwen4_server_args` は
+  `extra_args` に対応。pytest 135 passed。詳細 `docs/38_QWEN4_MEMORY_EFFICIENT_8GB.md`。
 - **2026-12-29**: チューニングを「新規作成はチューニング開始・選択はモデルロード時」に整理。
   Main の `n` で名前入力 → 実行オプション（light/medium/full + ctx・量子化探索）→ チューニング開始。
   完了結果は `tuning.json` の `named_tunings` に名前付き保存し、モデルロード時に

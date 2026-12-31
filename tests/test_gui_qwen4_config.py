@@ -402,3 +402,69 @@ def test_qwen4_server_start_applies_named_tuning_override(tmp_path, monkeypatch)
             if f:
                 f.close()
         manager.proc = None
+
+
+def test_qwen4_server_start_applies_named_memory_profile(tmp_path, monkeypatch):
+    captured, trim_calls = _patch_server_start(monkeypatch, tmp_path)
+    target = {
+        "key": MANUAL_KEY, "model_id": "qwen4-35b-a3b", "quant": "IQ2_XXS",
+        "loop": 1, "vision": True, "ctx": 131072, "kind": "qwen4", "title": "Memory",
+    }
+    mem_cfg = dict(
+        MANUAL_CONFIG,
+        env={
+            **MANUAL_CONFIG["env"],
+            "LLAMA_MOE_CACHE_MATERIALIZE": "0",
+            "LLAMA_MOE_CACHE_DEVICE": "0",
+        },
+        trim={
+            "mode": "continuous", "above_mb": 500.0,
+            "emergency_mb": 10000.0, "emergency_interval_s": 2.0,
+            "emergency_cooldown_s": 30.0,
+        },
+        warmup={"enabled": False, "max_tokens": 64},
+    )
+    tuning.save_named_tuning(
+        "省メモリ8GB", target, mem_cfg,
+        {"decode_tok_s_avg": 32.28}, mode="memory", job_id="mem",
+        hardware={"fingerprint": "test-hw"},
+    )
+    manager = gui.ServerManager(8765)
+    try:
+        res = manager.start(
+            gui.QWEN4_FAMILY_NAME, 131072, quant="IQ2_XXS", vision=True, loop=1,
+            tuning_name="省メモリ8GB",
+        )
+        assert res["ok"], res
+        assert res["tuning_source"] == "named"
+        assert res["tuning_name"] == "省メモリ8GB"
+        assert res["cache_mib"] == 4608 and res["batch"] == 4096 and res["ubatch"] == 2048
+        assert res["threads"] == 8 and res["device"] == "CUDA0,CUDA1"
+        assert res["mmproj_device"] == "CUDA1"
+        assert res["trim_mode"] == "continuous"
+        assert res["trim_above_mb"] == 500.0
+        assert res["trim_after_load"] is False
+        assert res["warmup"] is False
+        assert captured["env"]["LLAMA_MOE_CACHE_MATERIALIZE"] == "0"
+        assert captured["env"]["LLAMA_MOE_CACHE_DEVICE"] == "0"
+        assert captured["env"]["LLAMA_LM_HOST_FAST"] == "1"
+        assert "warmup" not in captured
+        assert trim_calls == [(4321, 500.0, {})]
+        assert "--mmproj-offload" in captured["args"]
+        assert "--mmproj-device" in captured["args"]
+    finally:
+        for f in (manager.log_out, manager.log_err):
+            if f:
+                f.close()
+        manager.proc = None
+
+
+def test_qwen4_config_extra_args_are_appended():
+    cfg = gui.resolve_qwen4_config("IQ2_XXS", 131072, True, 1)
+    cfg["tuning_config"] = {**cfg["tuning_config"], "extra_args": ["--no-host", "--no-repack"]}
+    args = gui.qwen4_server_args(8765, cfg)
+    assert args[-2:] == ["--no-host", "--no-repack"]
+    # Direct top-level extra_args (used by some callers/tests) also works.
+    cfg2 = gui.resolve_qwen4_config("IQ2_XXS", 131072, True, 1)
+    cfg2["extra_args"] = ["--foo"]
+    assert gui.qwen4_server_args(8765, cfg2)[-1] == "--foo"

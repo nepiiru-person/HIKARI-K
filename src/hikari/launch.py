@@ -397,6 +397,12 @@ def qwen4_server_args(
         args += ["--loop-file", str(loop_p), "--loop", str(loop), "--loop-cd", "0"]
     else:
         args += ["--loop", "1"]
+    extra_args = cfg.get("extra_args")
+    if not isinstance(extra_args, list):
+        tuning_cfg = cfg.get("tuning_config")
+        extra_args = tuning_cfg.get("extra_args") if isinstance(tuning_cfg, dict) else None
+    if isinstance(extra_args, list):
+        args += [str(x) for x in extra_args if isinstance(x, str) and x]
     return args
 
 

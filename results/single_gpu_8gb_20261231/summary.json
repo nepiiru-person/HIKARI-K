@@ -1,0 +1,801 @@
+{
+  "name": "single_gpu_8gb_vram_20261231",
+  "date": "2026-12-31",
+  "environment": {
+    "gpu": "NVIDIA GeForce RTX 2080 SUPER 8192 MiB (GPU0, display attached; WDDM baseline ~800 MiB)",
+    "gtx1650": "not visible to nvidia-smi; not used (CUDA_VISIBLE_DEVICES=0, --device CUDA0 only)",
+    "cpu": "Intel Core i3-12100F",
+    "ram_total_gb": 16.88,
+    "os": "Windows 10 Pro 22H2",
+    "llama_server": "vendor/llama-qwen4-loop/llama-server.exe (native looped Qwen4)",
+    "quant": "IQ2_XXS",
+    "loop": 1,
+    "vision": true
+  },
+  "groups": {
+    "8GBVRAM_64k_高速": {
+      "meta": {
+        "ctx": 65536,
+        "ram_mode": "unrestricted",
+        "role": "high_speed_decode",
+        "runs": [
+          "s1b_64k_c4096",
+          "final_64k_u_cpu_r2",
+          "final_64k_u_cpu_r3"
+        ]
+      },
+      "runs": [
+        "s1b_64k_c4096",
+        "final_64k_u_cpu_r2",
+        "final_64k_u_cpu_r3"
+      ],
+      "n": 3,
+      "decode_avg_per_run": [
+        65.59,
+        65.94,
+        66.06
+      ],
+      "decode_avg_mean": 65.86,
+      "decode_avg_median": 65.94,
+      "decode_avg_min": 65.59,
+      "decode_avg_max": 66.06,
+      "per_prompt_decode_min": 61.11,
+      "per_prompt_decode_max": 69.21,
+      "prefill_avg_per_run": [
+        106.11,
+        102.73,
+        107.61
+      ],
+      "load_s_per_run": [
+        20.15,
+        20.52,
+        19.73
+      ],
+      "load_s_mean": 20.13,
+      "gpu0_peak_mib_per_run": [
+        7819,
+        7723,
+        7723
+      ],
+      "gpu0_peak_mib_max": 7819,
+      "gpu0_baseline_mib_per_run": [
+        898,
+        802,
+        802
+      ],
+      "sys_ram_peak_gb_per_run": [
+        15.76,
+        16.08,
+        15.87
+      ],
+      "sys_ram_peak_gb_max": 16.08,
+      "rss_peak_gb_per_run": [
+        11.28,
+        11.37,
+        11.4
+      ],
+      "rss_peak_gb_max": 11.4,
+      "total_test_s_per_run": [
+        41.0,
+        40.54,
+        40.29
+      ],
+      "config": {
+        "cache_mib": 4096,
+        "batch": 4096,
+        "ubatch": 2048,
+        "threads": 8,
+        "device": "CUDA0",
+        "mmproj_device": "CPU",
+        "layer_major": true,
+        "kv_resident": 8192,
+        "env": {
+          "CUDA_VISIBLE_DEVICES": "0",
+          "LLAMA_QSA_COMPACT_INDEXER": "1",
+          "GGML_CUDA_KV_RESIDENT_GATHER": "1",
+          "LLAMA_LM_HOST_FAST": "1",
+          "GGML_CUDA_HC_PROMPT_FUSE": "1"
+        },
+        "trim": {
+          "mode": "off",
+          "above_mb": 0,
+          "emergency_mb": 10000,
+          "emergency_interval_s": 2.0,
+          "emergency_cooldown_s": 30.0
+        },
+        "warmup": {
+          "enabled": false,
+          "max_tokens": 64
+        }
+      },
+      "text_decode_per_run": [
+        65.39,
+        65.55,
+        65.84
+      ],
+      "image_decode_per_run": [
+        65.89,
+        66.52,
+        66.38
+      ]
+    },
+    "8GBVRAM_64k_省メモリ8GB": {
+      "meta": {
+        "ctx": 65536,
+        "ram_mode": "le_8gb",
+        "role": "memory_efficient",
+        "runs": [
+          "s2a_64k_gpu0_t500",
+          "final_64k_ram_gpu0_r2",
+          "final_64k_ram_gpu0_r3"
+        ]
+      },
+      "runs": [
+        "s2a_64k_gpu0_t500",
+        "final_64k_ram_gpu0_r2",
+        "final_64k_ram_gpu0_r3"
+      ],
+      "n": 3,
+      "decode_avg_per_run": [
+        33.31,
+        25.88,
+        33.77
+      ],
+      "decode_avg_mean": 30.99,
+      "decode_avg_median": 33.31,
+      "decode_avg_min": 25.88,
+      "decode_avg_max": 33.77,
+      "per_prompt_decode_min": 14.97,
+      "per_prompt_decode_max": 39.37,
+      "prefill_avg_per_run": [
+        82.6,
+        71.6,
+        85.38
+      ],
+      "load_s_per_run": [
+        6.68,
+        8.91,
+        7.96
+      ],
+      "load_s_mean": 7.85,
+      "gpu0_peak_mib_per_run": [
+        7617,
+        7621,
+        7621
+      ],
+      "gpu0_peak_mib_max": 7621,
+      "gpu0_baseline_mib_per_run": [
+        798,
+        802,
+        802
+      ],
+      "sys_ram_peak_gb_per_run": [
+        5.72,
+        5.84,
+        5.8
+      ],
+      "sys_ram_peak_gb_max": 5.84,
+      "rss_peak_gb_per_run": [
+        0.95,
+        0.92,
+        1.05
+      ],
+      "rss_peak_gb_max": 1.05,
+      "total_test_s_per_run": [
+        26.55,
+        40.83,
+        25.17
+      ],
+      "config": {
+        "cache_mib": 2816,
+        "batch": 4096,
+        "ubatch": 2048,
+        "threads": 8,
+        "device": "CUDA0",
+        "mmproj_device": "CUDA0",
+        "layer_major": true,
+        "kv_resident": 8192,
+        "env": {
+          "CUDA_VISIBLE_DEVICES": "0",
+          "LLAMA_QSA_COMPACT_INDEXER": "1",
+          "GGML_CUDA_KV_RESIDENT_GATHER": "1",
+          "LLAMA_LM_HOST_FAST": "1",
+          "GGML_CUDA_HC_PROMPT_FUSE": "1",
+          "LLAMA_MOE_CACHE_MATERIALIZE": "0",
+          "LLAMA_MOE_CACHE_DEVICE": "0"
+        },
+        "trim": {
+          "mode": "continuous",
+          "above_mb": 500.0,
+          "emergency_mb": 10000.0,
+          "emergency_interval_s": 2.0,
+          "emergency_cooldown_s": 30.0
+        },
+        "warmup": {
+          "enabled": false,
+          "max_tokens": 64
+        }
+      },
+      "text_decode_per_run": [
+        31.68,
+        19.43,
+        32.39
+      ],
+      "image_decode_per_run": [
+        35.75,
+        35.55,
+        35.84
+      ]
+    },
+    "8GBVRAM_131k_高速": {
+      "meta": {
+        "ctx": 131072,
+        "ram_mode": "unrestricted",
+        "role": "high_speed_decode",
+        "runs": [
+          "s1b_131k_c4096",
+          "final_131k_u_cpu_r2",
+          "final_131k_u_cpu_r3"
+        ]
+      },
+      "runs": [
+        "s1b_131k_c4096",
+        "final_131k_u_cpu_r2",
+        "final_131k_u_cpu_r3"
+      ],
+      "n": 3,
+      "decode_avg_per_run": [
+        64.75,
+        64.35,
+        64.83
+      ],
+      "decode_avg_mean": 64.64,
+      "decode_avg_median": 64.75,
+      "decode_avg_min": 64.35,
+      "decode_avg_max": 64.83,
+      "per_prompt_decode_min": 59.84,
+      "per_prompt_decode_max": 67.83,
+      "prefill_avg_per_run": [
+        101.0,
+        100.72,
+        101.08
+      ],
+      "load_s_per_run": [
+        20.21,
+        19.37,
+        19.78
+      ],
+      "load_s_mean": 19.79,
+      "gpu0_peak_mib_per_run": [
+        7901,
+        7907,
+        7907
+      ],
+      "gpu0_peak_mib_max": 7907,
+      "gpu0_baseline_mib_per_run": [
+        803,
+        802,
+        802
+      ],
+      "sys_ram_peak_gb_per_run": [
+        15.98,
+        16.19,
+        15.85
+      ],
+      "sys_ram_peak_gb_max": 16.19,
+      "rss_peak_gb_per_run": [
+        11.34,
+        11.37,
+        11.39
+      ],
+      "rss_peak_gb_max": 11.39,
+      "total_test_s_per_run": [
+        40.75,
+        40.83,
+        40.6
+      ],
+      "config": {
+        "cache_mib": 4096,
+        "batch": 4096,
+        "ubatch": 2048,
+        "threads": 8,
+        "device": "CUDA0",
+        "mmproj_device": "CPU",
+        "layer_major": true,
+        "kv_resident": 8192,
+        "env": {
+          "CUDA_VISIBLE_DEVICES": "0",
+          "LLAMA_QSA_COMPACT_INDEXER": "1",
+          "GGML_CUDA_KV_RESIDENT_GATHER": "1",
+          "LLAMA_LM_HOST_FAST": "1",
+          "GGML_CUDA_HC_PROMPT_FUSE": "1"
+        },
+        "trim": {
+          "mode": "off",
+          "above_mb": 0,
+          "emergency_mb": 10000,
+          "emergency_interval_s": 2.0,
+          "emergency_cooldown_s": 30.0
+        },
+        "warmup": {
+          "enabled": false,
+          "max_tokens": 64
+        }
+      },
+      "text_decode_per_run": [
+        64.21,
+        63.95,
+        64.2
+      ],
+      "image_decode_per_run": [
+        65.56,
+        64.95,
+        65.77
+      ]
+    },
+    "8GBVRAM_131k_省メモリ8GB": {
+      "meta": {
+        "ctx": 131072,
+        "ram_mode": "le_8gb",
+        "role": "memory_efficient",
+        "runs": [
+          "s2a_131k_gpu0_t500",
+          "final_131k_ram_gpu0_r2",
+          "final_131k_ram_gpu0_r3"
+        ]
+      },
+      "runs": [
+        "s2a_131k_gpu0_t500",
+        "final_131k_ram_gpu0_r2",
+        "final_131k_ram_gpu0_r3"
+      ],
+      "n": 3,
+      "decode_avg_per_run": [
+        30.1,
+        25.08,
+        32.54
+      ],
+      "decode_avg_mean": 29.24,
+      "decode_avg_median": 30.1,
+      "decode_avg_min": 25.08,
+      "decode_avg_max": 32.54,
+      "per_prompt_decode_min": 14.94,
+      "per_prompt_decode_max": 38.48,
+      "prefill_avg_per_run": [
+        70.86,
+        67.04,
+        78.67
+      ],
+      "load_s_per_run": [
+        10.46,
+        9.07,
+        9.0
+      ],
+      "load_s_mean": 9.51,
+      "gpu0_peak_mib_per_run": [
+        7805,
+        7815,
+        7815
+      ],
+      "gpu0_peak_mib_max": 7815,
+      "gpu0_baseline_mib_per_run": [
+        798,
+        808,
+        808
+      ],
+      "sys_ram_peak_gb_per_run": [
+        6.22,
+        6.17,
+        5.98
+      ],
+      "sys_ram_peak_gb_max": 6.22,
+      "rss_peak_gb_per_run": [
+        0.96,
+        1.05,
+        0.9
+      ],
+      "rss_peak_gb_max": 1.05,
+      "total_test_s_per_run": [
+        33.11,
+        42.58,
+        27.39
+      ],
+      "config": {
+        "cache_mib": 2816,
+        "batch": 4096,
+        "ubatch": 2048,
+        "threads": 8,
+        "device": "CUDA0",
+        "mmproj_device": "CUDA0",
+        "layer_major": true,
+        "kv_resident": 8192,
+        "env": {
+          "CUDA_VISIBLE_DEVICES": "0",
+          "LLAMA_QSA_COMPACT_INDEXER": "1",
+          "GGML_CUDA_KV_RESIDENT_GATHER": "1",
+          "LLAMA_LM_HOST_FAST": "1",
+          "GGML_CUDA_HC_PROMPT_FUSE": "1",
+          "LLAMA_MOE_CACHE_MATERIALIZE": "0",
+          "LLAMA_MOE_CACHE_DEVICE": "0"
+        },
+        "trim": {
+          "mode": "continuous",
+          "above_mb": 500.0,
+          "emergency_mb": 10000.0,
+          "emergency_interval_s": 2.0,
+          "emergency_cooldown_s": 30.0
+        },
+        "warmup": {
+          "enabled": false,
+          "max_tokens": 64
+        }
+      },
+      "text_decode_per_run": [
+        27.3,
+        18.55,
+        30.69
+      ],
+      "image_decode_per_run": [
+        34.29,
+        34.87,
+        35.3
+      ]
+    },
+    "alternative_64k_u_gpu0": {
+      "meta": {
+        "ctx": 65536,
+        "ram_mode": "unrestricted",
+        "role": "gpu0_mmproj_image_fast",
+        "runs": [
+          "s1_64k_gpu0_c2816",
+          "final_64k_u_gpu0_r2"
+        ]
+      },
+      "runs": [
+        "s1_64k_gpu0_c2816",
+        "final_64k_u_gpu0_r2"
+      ],
+      "n": 2,
+      "decode_avg_per_run": [
+        61.72,
+        61.58
+      ],
+      "decode_avg_mean": 61.65,
+      "decode_avg_median": 61.65,
+      "decode_avg_min": 61.58,
+      "decode_avg_max": 61.72,
+      "per_prompt_decode_min": 56.9,
+      "per_prompt_decode_max": 65.49,
+      "prefill_avg_per_run": [
+        279.05,
+        279.91
+      ],
+      "load_s_per_run": [
+        20.26,
+        20.63
+      ],
+      "load_s_mean": 20.45,
+      "gpu0_peak_mib_per_run": [
+        7717,
+        7621
+      ],
+      "gpu0_peak_mib_max": 7717,
+      "gpu0_baseline_mib_per_run": [
+        898,
+        802
+      ],
+      "sys_ram_peak_gb_per_run": [
+        14.67,
+        14.77
+      ],
+      "sys_ram_peak_gb_max": 14.77,
+      "rss_peak_gb_per_run": [
+        10.33,
+        10.43
+      ],
+      "rss_peak_gb_max": 10.43,
+      "total_test_s_per_run": [
+        10.32,
+        10.3
+      ],
+      "config": {
+        "cache_mib": 2816,
+        "batch": 4096,
+        "ubatch": 2048,
+        "threads": 8,
+        "device": "CUDA0",
+        "mmproj_device": "CUDA0",
+        "layer_major": true,
+        "kv_resident": 8192,
+        "env": {
+          "CUDA_VISIBLE_DEVICES": "0",
+          "LLAMA_QSA_COMPACT_INDEXER": "1",
+          "GGML_CUDA_KV_RESIDENT_GATHER": "1",
+          "LLAMA_LM_HOST_FAST": "1",
+          "GGML_CUDA_HC_PROMPT_FUSE": "1"
+        },
+        "trim": {
+          "mode": "off",
+          "above_mb": 0,
+          "emergency_mb": 10000,
+          "emergency_interval_s": 2.0,
+          "emergency_cooldown_s": 30.0
+        },
+        "warmup": {
+          "enabled": false,
+          "max_tokens": 64
+        }
+      },
+      "text_decode_per_run": [
+        62.24,
+        62.02
+      ],
+      "image_decode_per_run": [
+        60.95,
+        60.91
+      ]
+    },
+    "alternative_131k_u_gpu0": {
+      "meta": {
+        "ctx": 131072,
+        "ram_mode": "unrestricted",
+        "role": "gpu0_mmproj_image_fast",
+        "runs": [
+          "s1_131k_gpu0_c2816",
+          "final_131k_u_gpu0_r2"
+        ]
+      },
+      "runs": [
+        "s1_131k_gpu0_c2816",
+        "final_131k_u_gpu0_r2"
+      ],
+      "n": 2,
+      "decode_avg_per_run": [
+        60.25,
+        60.58
+      ],
+      "decode_avg_mean": 60.41,
+      "decode_avg_median": 60.41,
+      "decode_avg_min": 60.25,
+      "decode_avg_max": 60.58,
+      "per_prompt_decode_min": 55.71,
+      "per_prompt_decode_max": 64.39,
+      "prefill_avg_per_run": [
+        270.09,
+        270.41
+      ],
+      "load_s_per_run": [
+        20.73,
+        20.69
+      ],
+      "load_s_mean": 20.71,
+      "gpu0_peak_mib_per_run": [
+        7901,
+        7811
+      ],
+      "gpu0_peak_mib_max": 7901,
+      "gpu0_baseline_mib_per_run": [
+        898,
+        802
+      ],
+      "sys_ram_peak_gb_per_run": [
+        14.9,
+        14.88
+      ],
+      "sys_ram_peak_gb_max": 14.9,
+      "rss_peak_gb_per_run": [
+        10.25,
+        10.46
+      ],
+      "rss_peak_gb_max": 10.46,
+      "total_test_s_per_run": [
+        10.63,
+        10.59
+      ],
+      "config": {
+        "cache_mib": 2816,
+        "batch": 4096,
+        "ubatch": 2048,
+        "threads": 8,
+        "device": "CUDA0",
+        "mmproj_device": "CUDA0",
+        "layer_major": true,
+        "kv_resident": 8192,
+        "env": {
+          "CUDA_VISIBLE_DEVICES": "0",
+          "LLAMA_QSA_COMPACT_INDEXER": "1",
+          "GGML_CUDA_KV_RESIDENT_GATHER": "1",
+          "LLAMA_LM_HOST_FAST": "1",
+          "GGML_CUDA_HC_PROMPT_FUSE": "1"
+        },
+        "trim": {
+          "mode": "off",
+          "above_mb": 0,
+          "emergency_mb": 10000,
+          "emergency_interval_s": 2.0,
+          "emergency_cooldown_s": 30.0
+        },
+        "warmup": {
+          "enabled": false,
+          "max_tokens": 64
+        }
+      },
+      "text_decode_per_run": [
+        60.48,
+        60.73
+      ],
+      "image_decode_per_run": [
+        59.9,
+        60.36
+      ]
+    },
+    "warmup_64k_ram_gpu0": {
+      "meta": {
+        "ctx": 65536,
+        "ram_mode": "le_8gb",
+        "role": "memory_efficient_warmup_on",
+        "runs": [
+          "s2c_64k_gpu0_warm"
+        ]
+      },
+      "runs": [
+        "s2c_64k_gpu0_warm"
+      ],
+      "n": 1,
+      "decode_avg_per_run": [
+        38.27
+      ],
+      "decode_avg_mean": 38.27,
+      "decode_avg_median": 38.27,
+      "decode_avg_min": 38.27,
+      "decode_avg_max": 38.27,
+      "per_prompt_decode_min": 30.35,
+      "per_prompt_decode_max": 43.53,
+      "prefill_avg_per_run": [
+        112.26
+      ],
+      "load_s_per_run": [
+        56.11
+      ],
+      "load_s_mean": 56.11,
+      "gpu0_peak_mib_per_run": [
+        7641
+      ],
+      "gpu0_peak_mib_max": 7641,
+      "gpu0_baseline_mib_per_run": [
+        808
+      ],
+      "sys_ram_peak_gb_per_run": [
+        5.97
+      ],
+      "sys_ram_peak_gb_max": 5.97,
+      "rss_peak_gb_per_run": [
+        1.03
+      ],
+      "rss_peak_gb_max": 1.03,
+      "total_test_s_per_run": [
+        20.3
+      ],
+      "config": {
+        "cache_mib": 2816,
+        "batch": 4096,
+        "ubatch": 2048,
+        "threads": 8,
+        "device": "CUDA0",
+        "mmproj_device": "CUDA0",
+        "layer_major": true,
+        "kv_resident": 8192,
+        "env": {
+          "CUDA_VISIBLE_DEVICES": "0",
+          "LLAMA_QSA_COMPACT_INDEXER": "1",
+          "GGML_CUDA_KV_RESIDENT_GATHER": "1",
+          "LLAMA_LM_HOST_FAST": "1",
+          "GGML_CUDA_HC_PROMPT_FUSE": "1",
+          "LLAMA_MOE_CACHE_MATERIALIZE": "0",
+          "LLAMA_MOE_CACHE_DEVICE": "0"
+        },
+        "trim": {
+          "mode": "continuous",
+          "above_mb": 500.0,
+          "emergency_mb": 10000.0,
+          "emergency_interval_s": 2.0,
+          "emergency_cooldown_s": 30.0
+        },
+        "warmup": {
+          "enabled": true,
+          "max_tokens": 64
+        }
+      },
+      "text_decode_per_run": [
+        38.7
+      ],
+      "image_decode_per_run": [
+        37.62
+      ]
+    },
+    "warmup_131k_ram_gpu0": {
+      "meta": {
+        "ctx": 131072,
+        "ram_mode": "le_8gb",
+        "role": "memory_efficient_warmup_on",
+        "runs": [
+          "s2c_131k_gpu0_warm"
+        ]
+      },
+      "runs": [
+        "s2c_131k_gpu0_warm"
+      ],
+      "n": 1,
+      "decode_avg_per_run": [
+        35.54
+      ],
+      "decode_avg_mean": 35.54,
+      "decode_avg_median": 35.54,
+      "decode_avg_min": 35.54,
+      "decode_avg_max": 35.54,
+      "per_prompt_decode_min": 28.19,
+      "per_prompt_decode_max": 41.39,
+      "prefill_avg_per_run": [
+        96.97
+      ],
+      "load_s_per_run": [
+        67.81
+      ],
+      "load_s_mean": 67.81,
+      "gpu0_peak_mib_per_run": [
+        7829
+      ],
+      "gpu0_peak_mib_max": 7829,
+      "gpu0_baseline_mib_per_run": [
+        808
+      ],
+      "sys_ram_peak_gb_per_run": [
+        6.64
+      ],
+      "sys_ram_peak_gb_max": 6.64,
+      "rss_peak_gb_per_run": [
+        1.04
+      ],
+      "rss_peak_gb_max": 1.04,
+      "total_test_s_per_run": [
+        22.72
+      ],
+      "config": {
+        "cache_mib": 2816,
+        "batch": 4096,
+        "ubatch": 2048,
+        "threads": 8,
+        "device": "CUDA0",
+        "mmproj_device": "CUDA0",
+        "layer_major": true,
+        "kv_resident": 8192,
+        "env": {
+          "CUDA_VISIBLE_DEVICES": "0",
+          "LLAMA_QSA_COMPACT_INDEXER": "1",
+          "GGML_CUDA_KV_RESIDENT_GATHER": "1",
+          "LLAMA_LM_HOST_FAST": "1",
+          "GGML_CUDA_HC_PROMPT_FUSE": "1",
+          "LLAMA_MOE_CACHE_MATERIALIZE": "0",
+          "LLAMA_MOE_CACHE_DEVICE": "0"
+        },
+        "trim": {
+          "mode": "continuous",
+          "above_mb": 500.0,
+          "emergency_mb": 10000.0,
+          "emergency_interval_s": 2.0,
+          "emergency_cooldown_s": 30.0
+        },
+        "warmup": {
+          "enabled": true,
+          "max_tokens": 64
+        }
+      },
+      "text_decode_per_run": [
+        36.36
+      ],
+      "image_decode_per_run": [
+        34.3
+      ]
+    }
+  }
+}

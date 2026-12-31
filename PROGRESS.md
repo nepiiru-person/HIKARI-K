@@ -971,3 +971,45 @@ Q4 KV のため、モデルカードの BF16 評価とは数値が異なる。
   （TUIのモデルロード選択に「高速decode」「省メモリ8GB」が並ぶ）。
 - テスト: `pytest -q` → **135 passed**（名前付き省メモリ設定のenv/trim/warmup/VRAM/args、extra_argsを追加）。
 - 詳細: `docs/38_QWEN4_MEMORY_EFFICIENT_8GB.md`。ローカル実測のみ、Web検索は未使用。
+
+## 13. Qwen4 単一GPU 8GB VRAM 検証（64k / 128k、System RAM 無制限 / 8GB以下, 2026-12-31）
+
+- 目的: GTX 1650 を使わず RTX 2080 SUPER 8GB（GPU0、display込み）だけで、Qwen4 35B-A3B
+  IQ2_XXS loop1 Vision ON の ctx65536 / ctx131072 を **GPU0 ピーク ≤8,192 MiB** で動かし、
+  System RAM 無制限 / ≤8.00GB の2条件で速度とメモリを計測する。
+- 環境: `nvidia-smi -L` は RTX 2080 SUPER のみ（GTX 1650 は非表示・未使用）、display が GPU0 に接続し
+  ベースライン約800MiB、RAM 16.88GB、i3-12100F、Windows 10 Pro 22H2。全構成で
+  `CUDA_VISIBLE_DEVICES=0` / `device=CUDA0` / mmproj は CPU または CUDA0。
+- 最終4プロファイル（3回反復、計測は `scripts/single_gpu_bench.py`、5プロンプト）:
+  - **8GBVRAM_64k_高速**（無制限）: CPU mmproj, cache4096, b4096/u2048, t8, layer_major + fast env,
+    trim off, warmup off。decode 平均 **65.86**（中央値65.94、3回65.59–66.06、プロンプト別61.11–69.21）、
+    load 20.13s、GPU0 ピーク **7,819 MiB**、System RAM ピーク16.08GB、RSS 11.40GB。
+  - **8GBVRAM_64k_省メモリ8GB**（≤8GB）: CUDA0 mmproj, cache2816, b4096/u2048, t8, layer_major + fast env +
+    `LLAMA_MOE_CACHE_MATERIALIZE=0` / `LLAMA_MOE_CACHE_DEVICE=0`, continuous trim 500MB, warmup off。
+    decode 平均 **30.99**（中央値33.31、3回25.88–33.77）、load 7.85s、GPU0 **7,621 MiB**、
+    System RAM **5.84GB**、RSS 1.05GB。
+  - **8GBVRAM_131k_高速**（無制限）: 64k高速と同じ設定で ctx131072。
+    decode 平均 **64.64**（中央値64.75、3回64.35–64.83、プロンプト別59.84–67.83）、
+    load 19.79s、GPU0 **7,907 MiB**（余裕285MiB）、System RAM 16.19GB、RSS 11.39GB。
+  - **8GBVRAM_131k_省メモリ8GB**（≤8GB）: 64k省メモリと同じ設定で ctx131072。
+    decode 平均 **29.24**（中央値30.10、3回25.08–32.54）、load 9.51s、GPU0 **7,815 MiB**、
+    System RAM **6.22GB**、RSS 1.05GB。
+- 知見:
+  - baseline（ubatch4096）は decode 42.70/43.49 と遅く、`ubatch=2048` + layer_major/fast env で
+    64–65 tok/s に向上。CPU mmproj の cache4096 が8GB VRAM内の decode 上限
+    （cache4352は VRAM内だが 64k で decode 53.66 に低下）。threads4 は画像 prefill が遅い。
+  - GPU0 mmproj（cache2816）は RAM無制限では decode 61.65/60.41 とやや低いが、
+    prefill 約280/270 tok/s・5プロンプト合計約10.3/10.6秒（CPU mmproj は約40.6/40.7秒）と
+    画像処理が大幅に速い。decode 最大化を優先し、最終「高速」は CPU mmproj を採用。
+  - System RAM ≤8GB は memory env 2種 + continuous trim 500MB が有効。閾値500/750/1000MBの
+    System RAM ピークは 64k 5.72/6.25/6.34GB、131k 6.22/6.68/6.91GB で500MBを採用。
+    GPU0 mmproj + trim500 は CPU mmproj より低RAM・短時間。warmup ON は decode 38.27/35.54 に
+    上がるが load 56.11/67.81s となり、最終は warmup OFF。
+  - warmup OFF の RAM 節約モードは初回プロンプトがコールドリードで遅い回があり、64k 25.88、
+    131k 25.08 の低い実行を含む（2回目以降は32–34 tok/s台）。初回から安定させたい場合は
+    warmup ON が選べる（RAM ピーク 5.97/6.64GB、GPU0 7,641/7,829MiB）。
+- 保存: ローカル `tuning.json` に上記4件を `named_tunings` へ追加（既存 manual・高速decode・
+  省メモリ8GBは維持。既存2件は GTX1650 前提のため現環境では新4件を選ぶ）。
+  保存後 SHA-256 `A8B4B7DE4D92601EFDFF0EBABD1EF810030EB77251881A6D1127B1379086A134`。
+- 成果物: `docs/39_QWEN4_SINGLE_GPU_8GB_VRAM.md`、`results/single_gpu_8gb_20261231/summary.json`、
+  同 `raw/` 46件、`scripts/single_gpu_bench.py`。ローカル実測のみ、Web検索は未使用。

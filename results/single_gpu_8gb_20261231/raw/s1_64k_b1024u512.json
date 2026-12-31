@@ -1,0 +1,257 @@
+{
+  "id": "s1_64k_b1024u512",
+  "ctx": 65536,
+  "vision": true,
+  "quant": "IQ2_XXS",
+  "loop": 1,
+  "note": "CPU mmproj cache3584 batch1024 ubatch512",
+  "config": {
+    "cache_mib": 3584,
+    "batch": 1024,
+    "ubatch": 512,
+    "threads": 8,
+    "device": "CUDA0",
+    "mmproj_device": "CPU",
+    "layer_major": false,
+    "kv_resident": 8192,
+    "env": {
+      "CUDA_VISIBLE_DEVICES": "0",
+      "LLAMA_QSA_COMPACT_INDEXER": "1",
+      "GGML_CUDA_KV_RESIDENT_GATHER": "1"
+    },
+    "trim": {
+      "mode": "off",
+      "above_mb": 0,
+      "emergency_mb": 10000,
+      "emergency_interval_s": 2.0,
+      "emergency_cooldown_s": 30.0
+    },
+    "warmup": {
+      "enabled": false,
+      "max_tokens": 64
+    }
+  },
+  "started_at": "2026-12-31 17:56:05",
+  "status": "ok",
+  "error": "",
+  "before": {
+    "timestamp": 1798707365.3335755,
+    "gpus": [
+      {
+        "index": 0,
+        "name": "NVIDIA GeForce RTX 2080 SUPER",
+        "used_mib": 898,
+        "total_mib": 8192,
+        "util_pct": 1.0,
+        "temp_c": 42.0
+      }
+    ],
+    "ram": {
+      "total_gb": 16.88,
+      "used_gb": 4.36,
+      "available_gb": 12.51,
+      "pct": 25.9
+    }
+  },
+  "after_load": {
+    "timestamp": 1798707385.1761508,
+    "gpus": [
+      {
+        "index": 0,
+        "name": "NVIDIA GeForce RTX 2080 SUPER",
+        "used_mib": 6883,
+        "total_mib": 8192,
+        "util_pct": 13.0,
+        "temp_c": 42.0
+      }
+    ],
+    "ram": {
+      "total_gb": 16.88,
+      "used_gb": 15.56,
+      "available_gb": 1.32,
+      "pct": 92.2
+    },
+    "process_rss_gb": 10.91,
+    "warmup": null
+  },
+  "after_test": {
+    "timestamp": 1798707427.3285956,
+    "gpus": [
+      {
+        "index": 0,
+        "name": "NVIDIA GeForce RTX 2080 SUPER",
+        "used_mib": 6981,
+        "total_mib": 8192,
+        "util_pct": 90.0,
+        "temp_c": 50.0
+      }
+    ],
+    "ram": {
+      "total_gb": 16.88,
+      "used_gb": 16.09,
+      "available_gb": 0.79,
+      "pct": 95.3
+    }
+  },
+  "load_s": 19.34,
+  "server_start": {
+    "ok": true,
+    "error": null,
+    "pid": 20428,
+    "profile": "qwen4-35b-a3b",
+    "ctx": 65536,
+    "quant": "IQ2_XXS",
+    "vision": true,
+    "loop": 1,
+    "cache_mib": 3584,
+    "batch": 1024,
+    "ubatch": 512,
+    "threads": 8,
+    "device": "CUDA0",
+    "mmproj_device": "CPU",
+    "trim_mode": "off",
+    "trim_above_mb": 0.0,
+    "warmup": false,
+    "tuning_source": "named",
+    "tuning_name": "probe"
+  },
+  "ram_sampler": {
+    "load_sys_used_gb_max": 15.59,
+    "test_sys_used_gb_max": 16.16,
+    "load_rss_gb_max": 10.91,
+    "test_rss_gb_max": 11.42,
+    "sys_used_gb_max": 16.16,
+    "min_avail_gb": 0.72,
+    "rss_gb_max": 11.42,
+    "samples": 840
+  },
+  "gpu_sampler": {
+    "samples": 397,
+    "gpus": [
+      {
+        "name": "NVIDIA GeForce RTX 2080 SUPER",
+        "total_mib": 8192,
+        "used_mib_max": 7041,
+        "load_used_mib_max": 6883,
+        "test_used_mib_max": 7041,
+        "util_pct_max": 97.0,
+        "index": 0
+      }
+    ]
+  },
+  "requests": [
+    {
+      "status": 200,
+      "elapsed_s": 2.087,
+      "error": "",
+      "prompt_tokens": 42,
+      "completion_tokens": 96,
+      "finish_reason": "length",
+      "prefill_tok_s": 71.24,
+      "decode_tok_s": 65.03,
+      "prompt_ms": 589.5,
+      "predicted_ms": 1460.8,
+      "response_preview": "- **Privacy and data security**: All prompts, outputs, and model weights stay on your own hardware, eliminating the risk of sensitive information being transmitted to or stored by third-party servers.\n\n- **Cost control and reliability**: Af",
+      "reasoning_preview": "",
+      "has_reasoning_content": false,
+      "overall_tok_s": 46.0,
+      "kind": "text",
+      "id": "text_en",
+      "prompt": "Describe the three main advantages of running LLMs locally. Answer in three concise bullet points."
+    },
+    {
+      "status": 200,
+      "elapsed_s": 1.735,
+      "error": "",
+      "prompt_tokens": 51,
+      "completion_tokens": 96,
+      "finish_reason": "length",
+      "prefill_tok_s": 171.56,
+      "decode_tok_s": 67.33,
+      "prompt_ms": 297.3,
+      "predicted_ms": 1410.9,
+      "response_preview": "# 8GB GPUでローカルLLMを動かす際の注意点\n\n1. **モデルサイズと量子化の選択**\n   8GB VRAMに収まるのは概ね7Bパラメータモデルまで。GGUF形式の4bit量子化（Q4_K_Mなど）を使うことで、7Bモデルを約4GB前後に圧縮し動作させられるが、精度はフル精度より低下する点に注意。\n\n2",
+      "reasoning_preview": "",
+      "has_reasoning_content": false,
+      "overall_tok_s": 55.35,
+      "kind": "text",
+      "id": "text_jp",
+      "prompt": "ローカルLLMを8GBのGPUで動かす際の注意点を3つ、簡潔に箇条書きで説明してください。"
+    },
+    {
+      "status": 200,
+      "elapsed_s": 1.396,
+      "error": "",
+      "prompt_tokens": 46,
+      "completion_tokens": 63,
+      "finish_reason": "stop",
+      "prefill_tok_s": 136.01,
+      "decode_tok_s": 59.99,
+      "prompt_ms": 338.2,
+      "predicted_ms": 1033.6,
+      "response_preview": "```python\ndef fib(n):\n    if n < 0:\n        raise ValueError(\"n must be non-negative\")\n    a, b = 0, 1\n    for _ in range(n):\n        a, b = b, a + b\n    return a\n```",
+      "reasoning_preview": "",
+      "has_reasoning_content": false,
+      "overall_tok_s": 45.14,
+      "kind": "text",
+      "id": "text_code",
+      "prompt": "Write a Python function `fib(n)` that returns the n-th Fibonacci number iteratively. Output only the code."
+    },
+    {
+      "status": 200,
+      "elapsed_s": 5.087,
+      "error": "",
+      "prompt_tokens": 297,
+      "completion_tokens": 59,
+      "finish_reason": "stop",
+      "prefill_tok_s": 71.33,
+      "decode_tok_s": 63.53,
+      "prompt_ms": 4164.0,
+      "predicted_ms": 913.0,
+      "response_preview": "Based on the image, here are the visible elements:\n\n*   **Colors:** Blue, red, green, black, and white.\n*   **Shapes:** A square, a circle, and a triangle.\n*   **Text:** \"HIKARI 42\"",
+      "reasoning_preview": "",
+      "has_reasoning_content": false,
+      "overall_tok_s": 11.6,
+      "kind": "image",
+      "id": "image_shapes",
+      "prompt": "What colors, shapes, and text are visible in this image? Be concise.",
+      "image": "tests\\tui_test_image.png"
+    },
+    {
+      "status": 200,
+      "elapsed_s": 30.786,
+      "error": "",
+      "prompt_tokens": 1396,
+      "completion_tokens": 64,
+      "finish_reason": "length",
+      "prefill_tok_s": 46.94,
+      "decode_tok_s": 63.81,
+      "prompt_ms": 29742.8,
+      "predicted_ms": 987.2,
+      "response_preview": "This screenshot shows the user interface of a local AI model management and chat application, likely named \"HIKARI-K\". The interface is in Japanese and is used to run and interact with large language models locally.\n\nHere is a breakdown of ",
+      "reasoning_preview": "",
+      "has_reasoning_content": false,
+      "overall_tok_s": 2.08,
+      "kind": "image",
+      "id": "image_screenshot",
+      "prompt": "Briefly describe what this screenshot shows.",
+      "image": "docs\\gui.png"
+    }
+  ],
+  "text_total_s": 5.22,
+  "image_total_s": 35.87,
+  "total_test_s": 41.09,
+  "text_decode_tok_s_avg": 64.12,
+  "image_decode_tok_s_avg": 63.67,
+  "text_prefill_tok_s_avg": 126.27,
+  "image_prefill_tok_s_avg": 59.13,
+  "decode_tok_s_avg": 63.94,
+  "decode_tok_s_min": 59.99,
+  "decode_tok_s_max": 67.33,
+  "prefill_tok_s_avg": 99.42,
+  "vram0_peak_total_mib": 7041,
+  "vram0_baseline_mib": 898,
+  "vram0_model_delta_mib": 6143,
+  "sys_ram_peak_gb": 16.16,
+  "rss_peak_gb": 11.42
+}

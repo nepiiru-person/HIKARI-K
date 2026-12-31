@@ -293,6 +293,12 @@ Qwen3.5-4B の 262k は、260,166 tokens を 374.5秒で prefill（デスクト�
 
 ## 更新履歴
 
+- **2026-12-31**: GTX 1650 を使わない単一GPU（RTX 2080 SUPER 8GB、display込み）で Qwen4 35B-A3B
+  IQ2_XXS loop1 Vision ON の ctx64k / 128k を検証。GPU0 ピーク ≤8,192 MiB と
+  System RAM 無制限 / ≤8.00GB の4プロファイルを名前付きチューニングに追加：
+  `8GBVRAM_64k_高速`（65.86 tok/s, 7,819 MiB）、`8GBVRAM_64k_省メモリ8GB`（中央値33.31 tok/s, 5.84GB, 7,621 MiB）、
+  `8GBVRAM_131k_高速`（64.64 tok/s, 7,907 MiB）、`8GBVRAM_131k_省メモリ8GB`（中央値30.10 tok/s, 6.22GB, 7,815 MiB）。
+  GPU1 不使用、既存の manual / `高速decode` / `省メモリ8GB` は維持。詳細 `docs/39_QWEN4_SINGLE_GPU_8GB_VRAM.md`。
 - **2026-12-31**: Qwen4 35B-A3B IQ2_XXS loop1 Vision 131k の**省メモリプロファイル**を追加。
   `LLAMA_MOE_CACHE_MATERIALIZE=0` + `LLAMA_MOE_CACHE_DEVICE=0` + 500MB連続Working Setトリム +
   ウォームアップ無効で、システムRAMピーク **7.35GB**（8GB以下）、decode平均32.28 tok/s、load 12.6s。

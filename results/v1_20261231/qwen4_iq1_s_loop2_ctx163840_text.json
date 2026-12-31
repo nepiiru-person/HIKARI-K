@@ -1,0 +1,318 @@
+{
+  "id": "qwen4_iq1_s_loop2_ctx163840_text",
+  "group": "Qwen4",
+  "label": "Qwen4 IQ1_S loop2 163840(152k?) Vision OFF",
+  "model_id": "qwen4-35b-a3b",
+  "title": "Qwen4 35B-A3B",
+  "family": "qwen4",
+  "quant": "IQ1_S",
+  "loop": 2,
+  "ctx": 163840,
+  "vision": false,
+  "load_payload": {
+    "profile": "qwen4-35b-a3b",
+    "ctx": 163840,
+    "quant": "IQ1_S",
+    "vision": false,
+    "loop": 2
+  },
+  "started_at": "2026-12-31 14:31:18",
+  "status": "ok",
+  "error": "",
+  "skipped_reason": "",
+  "before": {
+    "timestamp": 1798695079.1392634,
+    "gpus": [
+      {
+        "index": 0,
+        "name": "NVIDIA GeForce RTX 2080 SUPER",
+        "used_mib": 0,
+        "total_mib": 8192,
+        "util_pct": 0.0,
+        "temp_c": 46.0,
+        "vram_pct": 0.0
+      },
+      {
+        "index": 1,
+        "name": "NVIDIA GeForce GTX 1650",
+        "used_mib": 960,
+        "total_mib": 4096,
+        "util_pct": 8.0,
+        "temp_c": 35.0,
+        "vram_pct": 23.4
+      }
+    ],
+    "ram": {
+      "total_gb": 16.88,
+      "used_gb": 4.87,
+      "available_gb": 12.0,
+      "pct": 28.9
+    },
+    "cpu_pct": 3.8,
+    "disk": {
+      "P:\\": {
+        "total_gb": 259.69,
+        "used_gb": 194.04,
+        "free_gb": 65.65,
+        "pct": 74.7
+      },
+      "C:\\": {
+        "total_gb": 465.02,
+        "used_gb": 375.56,
+        "free_gb": 89.45,
+        "pct": 80.8
+      }
+    }
+  },
+  "after_load": {
+    "timestamp": 1798695094.0938945,
+    "gpus": [
+      {
+        "index": 0,
+        "name": "NVIDIA GeForce RTX 2080 SUPER",
+        "used_mib": 7113,
+        "total_mib": 8192,
+        "util_pct": 23.0,
+        "temp_c": 47.0,
+        "vram_pct": 86.8
+      },
+      {
+        "index": 1,
+        "name": "NVIDIA GeForce GTX 1650",
+        "used_mib": 960,
+        "total_mib": 4096,
+        "util_pct": 8.0,
+        "temp_c": 35.0,
+        "vram_pct": 23.4
+      }
+    ],
+    "ram": {
+      "total_gb": 16.88,
+      "used_gb": 9.44,
+      "available_gb": 7.44,
+      "pct": 55.9
+    },
+    "cpu_pct": 11.3,
+    "disk": {
+      "P:\\": {
+        "total_gb": 259.69,
+        "used_gb": 194.04,
+        "free_gb": 65.65,
+        "pct": 74.7
+      },
+      "C:\\": {
+        "total_gb": 465.02,
+        "used_gb": 375.56,
+        "free_gb": 89.45,
+        "pct": 80.8
+      }
+    },
+    "load_s": 10.53,
+    "server_info": {
+      "profile": "qwen4-35b-a3b",
+      "ctx": 163840,
+      "quant": "IQ1_S",
+      "vision": false,
+      "loop": 2
+    }
+  },
+  "after_test": {
+    "timestamp": 1798695113.5135589,
+    "gpus": [
+      {
+        "index": 0,
+        "name": "NVIDIA GeForce RTX 2080 SUPER",
+        "used_mib": 7217,
+        "total_mib": 8192,
+        "util_pct": 40.0,
+        "temp_c": 49.0,
+        "vram_pct": 88.1
+      },
+      {
+        "index": 1,
+        "name": "NVIDIA GeForce GTX 1650",
+        "used_mib": 960,
+        "total_mib": 4096,
+        "util_pct": 8.0,
+        "temp_c": 35.0,
+        "vram_pct": 23.4
+      }
+    ],
+    "ram": {
+      "total_gb": 16.88,
+      "used_gb": 12.07,
+      "available_gb": 4.8,
+      "pct": 71.5
+    },
+    "cpu_pct": 7.7,
+    "disk": {
+      "P:\\": {
+        "total_gb": 259.69,
+        "used_gb": 194.04,
+        "free_gb": 65.65,
+        "pct": 74.7
+      },
+      "C:\\": {
+        "total_gb": 465.02,
+        "used_gb": 375.56,
+        "free_gb": 89.45,
+        "pct": 80.8
+      }
+    }
+  },
+  "server_status": {
+    "running": true,
+    "starting": false,
+    "profile": "qwen4-35b-a3b",
+    "ctx": 163840,
+    "options": {
+      "quant": "IQ1_S",
+      "vision": false,
+      "loop": 2,
+      "mode": "text",
+      "cache_mib": 3584,
+      "batch": 4096,
+      "ubatch": 4096,
+      "threads": 4,
+      "device": "CUDA0",
+      "mmproj_device": "",
+      "gpu1_mmproj": false,
+      "trim_mode": "continuous",
+      "trim_above_mb": 5000.0,
+      "trim_after_load": false,
+      "warmup": false,
+      "tuning_source": "baseline",
+      "tuning_key": "qwen4-35b-a3b|IQ1_S|loop2|vision-off|ctx163840",
+      "tuning_warnings": []
+    },
+    "warmup": null
+  },
+  "load_s": 10.53,
+  "load_sampler": {
+    "samples": 35,
+    "duration_s": 10.07,
+    "cpu_pct_avg": 20.5,
+    "cpu_pct_max": 46.0,
+    "ram_used_gb_avg": 6.82,
+    "ram_used_gb_max": 9.4,
+    "ram_pct_avg": 40.4,
+    "ram_pct_max": 55.7,
+    "gpus": [
+      {
+        "index": 0,
+        "vram_used_mib_avg": 3357.0,
+        "vram_used_mib_max": 7113,
+        "vram_pct_max": 86.8,
+        "util_pct_avg": 8.7,
+        "util_pct_max": 35.0,
+        "temp_c_max": 47.0
+      },
+      {
+        "index": 1,
+        "vram_used_mib_avg": 960.0,
+        "vram_used_mib_max": 960,
+        "vram_pct_max": 23.4,
+        "util_pct_avg": 7.9,
+        "util_pct_max": 8.0,
+        "temp_c_max": 35.0
+      }
+    ]
+  },
+  "test_sampler": {
+    "samples": 62,
+    "duration_s": 18.73,
+    "cpu_pct_avg": 18.6,
+    "cpu_pct_max": 42.5,
+    "ram_used_gb_avg": 10.6,
+    "ram_used_gb_max": 12.06,
+    "ram_pct_avg": 62.8,
+    "ram_pct_max": 71.5,
+    "gpus": [
+      {
+        "index": 0,
+        "vram_used_mib_avg": 7202.0,
+        "vram_used_mib_max": 7217,
+        "vram_pct_max": 88.1,
+        "util_pct_avg": 33.0,
+        "util_pct_max": 63.0,
+        "temp_c_max": 51.0
+      },
+      {
+        "index": 1,
+        "vram_used_mib_avg": 960.0,
+        "vram_used_mib_max": 960,
+        "vram_pct_max": 23.4,
+        "util_pct_avg": 7.9,
+        "util_pct_max": 8.0,
+        "temp_c_max": 35.0
+      }
+    ]
+  },
+  "requests": [
+    {
+      "status": 200,
+      "elapsed_s": 10.86,
+      "error": "",
+      "prompt_tokens": 184,
+      "completion_tokens": 96,
+      "finish_reason": "length",
+      "prefill_tok_s": 22.81,
+      "decode_tok_s": 34.14,
+      "prompt_ms": 8067.5,
+      "predicted_ms": 2782.3,
+      "response_preview": "# 🖥️ LLMをローカルで実行する3つの主な利点\n\n1. **プライバシーとデータ管理 🔒**\n   データが外部サーバーに送信されることなく、自分のデバイス上で処理されます。機密情報や個人情報を扱う際に安心です。\n\n2. **オフラインでの利用 📡**\n   インターネット接続が不要のため、ネットワーク環境が限られた場所でもLLMを活用できます。\n\n3. **",
+      "has_reasoning_content": false,
+      "overall_tok_s": 8.84,
+      "kind": "text",
+      "id": "text_en",
+      "prompt": "Describe the three main advantages of running LLMs locally. Answer in three concise bullet points."
+    },
+    {
+      "status": 200,
+      "elapsed_s": 3.677,
+      "error": "",
+      "prompt_tokens": 193,
+      "completion_tokens": 96,
+      "finish_reason": "length",
+      "prefill_tok_s": 213.95,
+      "decode_tok_s": 34.93,
+      "prompt_ms": 902.1,
+      "predicted_ms": 2719.7,
+      "response_preview": "# ローカルLLMを8GB GPUで動かす際の注意点3点 😊\n\n---\n\n## 1. 📦 モデルサイズと量子化の選択\n\n8GB VRAMでは、**フル精度（FP16）の7Bモデルは収まりません**（約14GB必要）。\n\n- **4bit量子化（GGUF Q4_K_M等）** を使用すると、7Bモデルで約4GB前後に",
+      "has_reasoning_content": false,
+      "overall_tok_s": 26.11,
+      "kind": "text",
+      "id": "text_jp",
+      "prompt": "ローカルLLMを8GBのGPUで動かす際の注意点を3つ、簡潔に箇条書きで説明してください。"
+    },
+    {
+      "status": 200,
+      "elapsed_s": 3.948,
+      "error": "",
+      "prompt_tokens": 188,
+      "completion_tokens": 44,
+      "finish_reason": "stop",
+      "prefill_tok_s": 100.02,
+      "decode_tok_s": 20.88,
+      "prompt_ms": 1879.6,
+      "predicted_ms": 2059.3,
+      "response_preview": "```python\ndef fib(n):\n    a, b = 0, 1\n    for _ in range(n):\n        a, b = b, a + b\n    return a\n```",
+      "has_reasoning_content": false,
+      "overall_tok_s": 11.14,
+      "kind": "text",
+      "id": "text_code",
+      "prompt": "Write a Python function `fib(n)` that returns the n-th Fibonacci number iteratively. Output only the code."
+    }
+  ],
+  "text_total_s": 18.48,
+  "image_total_s": 0,
+  "total_test_s": 18.48,
+  "text_decode_tok_s_avg": 29.98,
+  "image_decode_tok_s_avg": null,
+  "text_prefill_tok_s_avg": 112.26,
+  "image_prefill_tok_s_avg": null,
+  "decode_tok_s_avg": 29.98,
+  "decode_tok_s_min": 20.88,
+  "decode_tok_s_max": 34.93,
+  "prefill_tok_s_avg": 112.26
+}

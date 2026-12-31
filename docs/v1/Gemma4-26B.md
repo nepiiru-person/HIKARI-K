@@ -1,6 +1,6 @@
 # Gemma4-26B v1 再計測
 
-生成: 2026-12-29 22:04:39
+生成: 2026-12-31 14:36:58
 
 環境: RTX 2080 SUPER 8GB / GTX 1650 4GB / i3-12100F / RAM 16.88GB、Windows native。計測はローカル実測とローカルソースのみで、**Web検索は使用していない**。
 
@@ -11,13 +11,14 @@
 - `152k(?)` は Qwen4 / Ornith の最大 ctx **163,840** として計測（プロンプトは長文詰め込みではなく、上記5種の短文）。
 - 極端に遅い場合（最初の応答 decode < 2.0 tok/s、またはタイムアウト）は残りをスキップ。
 - 単位は decode/prefill tok/s。Qwen4 の IQ2_XXS は loop1、IQ1_S は loop2。
-- **Qwen4 は CPU MoE + システムRAMキャッシュ依存のため、他アプリのメモリ使用量に敏感**。各構成の「計測前システムRAM」を併記した。`docs/36` の 62〜64 tok/s は計測前 RAM 使用 5.84GB 時。今回の再計測は実行中に他アプリが動作しており（計測前 6.3〜9.6GB 使用）、エンジンの mmap/materialize 挙動が変わり低速化した構成があるため、単純比較には注意。
+- **Qwen4 は CPU MoE + システムRAMキャッシュ依存のため、他アプリのメモリ使用量に敏感**。各構成の「計測前システムRAM」を併記した。`docs/36` の平均62〜64 tok/s は別日の実測であり、実行環境・ページキャッシュ状態で変動するため単純比較には注意。
+- Qwen4 の IQ2_XXS 131k Vision ON はローカル `tuning.json` の手動プロファイル（GPU1 mmproj/cache4608 等）が適用される。他構成はポータブル基準値。
 
 ## 結果一覧
 
 | 構成 | loop | ctx | Vision | text decode avg | image decode avg | 全体 decode avg (min–max) | load s | VRAM peak | status | 備考 |
 |---|---:|---:|---|---:|---:|---|---:|---|---|---|
-| [Gemma4 26B-A4B QAT Q4_0](../../results/v1_20261229/gemma4_26b_a4b_ctx131072_text.json) | — | 131,072 | OFF | 29.07 | — | 29.07 (min 27.22, max 31.87) | 39.49 | GPU0 6,139 MiB / GPU1 1,065 MiB | ok |  |
+| [Gemma4 26B-A4B QAT Q4_0](../../results/v1_20261231/gemma4_26b_a4b_ctx131072_text.json) | — | 131,072 | OFF | 32.80 | — | 32.80 (min 31.71, max 33.62) | 34.59 | GPU0 6,139 MiB / GPU1 960 MiB | ok |  |
 
 ## 詳細
 
@@ -29,19 +30,19 @@
 | 量子化 | Q4_0 |
 | ctx | 131,072 |
 | Vision | OFF |
-| ロード | 39.49 s |
+| ロード | 34.59 s |
 | 解決設定 | source=baseline, batch=256, ubatch=64, threads=4 |
-| VRAMピーク | GPU0 6,139 MiB / GPU1 1,065 MiB |
-| システムRAMピーク | 16.87 GB |
-| テスト合計時間 | 19.35 s |
-| 計測前システムRAM | used 8.86 / 16.88 GB（空き 8.01 GB） |
+| VRAMピーク | GPU0 6,139 MiB / GPU1 960 MiB |
+| システムRAMピーク | 15.85 GB |
+| テスト合計時間 | 13.10 s |
+| 計測前システムRAM | used 5.06 / 16.88 GB（空き 11.82 GB） |
 
-- decode: 全体平均 **29.07 tok/s** (min 27.22, max 31.87) / テキスト平均 29.07 / 画像平均 —
-- prefill: 全体平均 76.52 tok/s / テキスト平均 76.52 / 画像平均 —
-- 生データ: `results/v1_20261229/gemma4_26b_a4b_ctx131072_text.json`
+- decode: 全体平均 **32.80 tok/s** (min 31.71, max 33.62) / テキスト平均 32.80 / 画像平均 —
+- prefill: 全体平均 112.68 tok/s / テキスト平均 112.68 / 画像平均 —
+- 生データ: `results/v1_20261231/gemma4_26b_a4b_ctx131072_text.json`
 
 | 種別 | ID | status | prompt tok | 生成 tok | prefill tok/s | decode tok/s | 時間 s |
 |---|---|---:|---:|---:|---:|---:|---:|
-| text | text_en | 200 | 172 | 96 | 27.42 | 28.12 | 9.80 |
-| text | text_jp | 200 | 182 | 96 | 112.98 | 31.87 | 4.63 |
-| text | text_code | 200 | 178 | 79 | 89.16 | 27.22 | 4.91 |
+| text | text_en | 200 | 172 | 96 | 88.98 | 31.71 | 4.97 |
+| text | text_jp | 200 | 182 | 96 | 130.75 | 33.06 | 4.30 |
+| text | text_code | 200 | 178 | 79 | 118.31 | 33.62 | 3.83 |

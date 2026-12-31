@@ -1,0 +1,356 @@
+{
+  "id": "qwen4_iq2_xxs_loop1_ctx163840_vision",
+  "group": "Qwen4",
+  "label": "Qwen4 IQ2_XXS loop1 163840(152k?) Vision ON",
+  "model_id": "qwen4-35b-a3b",
+  "title": "Qwen4 35B-A3B",
+  "family": "qwen4",
+  "quant": "IQ2_XXS",
+  "loop": 1,
+  "ctx": 163840,
+  "vision": true,
+  "load_payload": {
+    "profile": "qwen4-35b-a3b",
+    "ctx": 163840,
+    "quant": "IQ2_XXS",
+    "vision": true,
+    "loop": 1
+  },
+  "started_at": "2026-12-31 14:27:55",
+  "status": "ok",
+  "error": "",
+  "skipped_reason": "",
+  "before": {
+    "timestamp": 1798694875.3132792,
+    "gpus": [
+      {
+        "index": 0,
+        "name": "NVIDIA GeForce RTX 2080 SUPER",
+        "used_mib": 0,
+        "total_mib": 8192,
+        "util_pct": 0.0,
+        "temp_c": 45.0,
+        "vram_pct": 0.0
+      },
+      {
+        "index": 1,
+        "name": "NVIDIA GeForce GTX 1650",
+        "used_mib": 969,
+        "total_mib": 4096,
+        "util_pct": 8.0,
+        "temp_c": 36.0,
+        "vram_pct": 23.7
+      }
+    ],
+    "ram": {
+      "total_gb": 16.88,
+      "used_gb": 4.75,
+      "available_gb": 12.12,
+      "pct": 28.2
+    },
+    "cpu_pct": 2.2,
+    "disk": {
+      "P:\\": {
+        "total_gb": 259.69,
+        "used_gb": 194.04,
+        "free_gb": 65.65,
+        "pct": 74.7
+      },
+      "C:\\": {
+        "total_gb": 465.02,
+        "used_gb": 374.29,
+        "free_gb": 90.73,
+        "pct": 80.5
+      }
+    }
+  },
+  "after_load": {
+    "timestamp": 1798694899.0188475,
+    "gpus": [
+      {
+        "index": 0,
+        "name": "NVIDIA GeForce RTX 2080 SUPER",
+        "used_mib": 6959,
+        "total_mib": 8192,
+        "util_pct": 26.0,
+        "temp_c": 43.0,
+        "vram_pct": 84.9
+      },
+      {
+        "index": 1,
+        "name": "NVIDIA GeForce GTX 1650",
+        "used_mib": 969,
+        "total_mib": 4096,
+        "util_pct": 8.0,
+        "temp_c": 36.0,
+        "vram_pct": 23.7
+      }
+    ],
+    "ram": {
+      "total_gb": 16.88,
+      "used_gb": 14.05,
+      "available_gb": 2.83,
+      "pct": 83.2
+    },
+    "cpu_pct": 15.8,
+    "disk": {
+      "P:\\": {
+        "total_gb": 259.69,
+        "used_gb": 194.04,
+        "free_gb": 65.65,
+        "pct": 74.7
+      },
+      "C:\\": {
+        "total_gb": 465.02,
+        "used_gb": 374.29,
+        "free_gb": 90.73,
+        "pct": 80.5
+      }
+    },
+    "load_s": 19.21,
+    "server_info": {
+      "profile": "qwen4-35b-a3b",
+      "ctx": 163840,
+      "quant": "IQ2_XXS",
+      "vision": true,
+      "loop": 1
+    }
+  },
+  "after_test": {
+    "timestamp": 1798694960.6270916,
+    "gpus": [
+      {
+        "index": 0,
+        "name": "NVIDIA GeForce RTX 2080 SUPER",
+        "used_mib": 7053,
+        "total_mib": 8192,
+        "util_pct": 53.0,
+        "temp_c": 46.0,
+        "vram_pct": 86.1
+      },
+      {
+        "index": 1,
+        "name": "NVIDIA GeForce GTX 1650",
+        "used_mib": 969,
+        "total_mib": 4096,
+        "util_pct": 8.0,
+        "temp_c": 35.0,
+        "vram_pct": 23.7
+      }
+    ],
+    "ram": {
+      "total_gb": 16.88,
+      "used_gb": 15.02,
+      "available_gb": 1.86,
+      "pct": 89.0
+    },
+    "cpu_pct": 17.8,
+    "disk": {
+      "P:\\": {
+        "total_gb": 259.69,
+        "used_gb": 194.04,
+        "free_gb": 65.65,
+        "pct": 74.7
+      },
+      "C:\\": {
+        "total_gb": 465.02,
+        "used_gb": 375.19,
+        "free_gb": 89.83,
+        "pct": 80.7
+      }
+    }
+  },
+  "server_status": {
+    "running": true,
+    "starting": false,
+    "profile": "qwen4-35b-a3b",
+    "ctx": 163840,
+    "options": {
+      "quant": "IQ2_XXS",
+      "vision": true,
+      "loop": 1,
+      "mode": "vision_long",
+      "cache_mib": 3584,
+      "batch": 4096,
+      "ubatch": 4096,
+      "threads": 8,
+      "device": "CUDA0",
+      "mmproj_device": "CPU",
+      "gpu1_mmproj": false,
+      "trim_mode": "continuous",
+      "trim_above_mb": 5000.0,
+      "trim_after_load": false,
+      "warmup": false,
+      "tuning_source": "baseline",
+      "tuning_key": "qwen4-35b-a3b|IQ2_XXS|loop1|vision-on|ctx163840",
+      "tuning_warnings": []
+    },
+    "warmup": null
+  },
+  "load_s": 19.21,
+  "load_sampler": {
+    "samples": 63,
+    "duration_s": 18.86,
+    "cpu_pct_avg": 21.4,
+    "cpu_pct_max": 40.4,
+    "ram_used_gb_avg": 9.39,
+    "ram_used_gb_max": 14.07,
+    "ram_pct_avg": 55.6,
+    "ram_pct_max": 83.4,
+    "gpus": [
+      {
+        "index": 0,
+        "vram_used_mib_avg": 4581.0,
+        "vram_used_mib_max": 6959,
+        "vram_pct_max": 84.9,
+        "util_pct_avg": 6.4,
+        "util_pct_max": 40.0,
+        "temp_c_max": 46.0
+      },
+      {
+        "index": 1,
+        "vram_used_mib_avg": 969.0,
+        "vram_used_mib_max": 969,
+        "vram_pct_max": 23.7,
+        "util_pct_avg": 8.0,
+        "util_pct_max": 8.0,
+        "temp_c_max": 36.0
+      }
+    ]
+  },
+  "test_sampler": {
+    "samples": 164,
+    "duration_s": 60.93,
+    "cpu_pct_avg": 61.7,
+    "cpu_pct_max": 100.0,
+    "ram_used_gb_avg": 14.56,
+    "ram_used_gb_max": 15.63,
+    "ram_pct_avg": 86.3,
+    "ram_pct_max": 92.6,
+    "gpus": [
+      {
+        "index": 0,
+        "vram_used_mib_avg": 7051.0,
+        "vram_used_mib_max": 7053,
+        "vram_pct_max": 86.1,
+        "util_pct_avg": 16.9,
+        "util_pct_max": 72.0,
+        "temp_c_max": 51.0
+      },
+      {
+        "index": 1,
+        "vram_used_mib_avg": 969.0,
+        "vram_used_mib_max": 969,
+        "vram_pct_max": 23.7,
+        "util_pct_avg": 6.8,
+        "util_pct_max": 8.0,
+        "temp_c_max": 36.0
+      }
+    ]
+  },
+  "requests": [
+    {
+      "status": 200,
+      "elapsed_s": 8.976,
+      "error": "",
+      "prompt_tokens": 184,
+      "completion_tokens": 96,
+      "finish_reason": "length",
+      "prefill_tok_s": 42.49,
+      "decode_tok_s": 21.51,
+      "prompt_ms": 4330.3,
+      "predicted_ms": 4415.7,
+      "response_preview": "# 3 Main Advantages of Running LLMs Locally 🚀\n\n- **Privacy & Data Security** 🔒 — Your data never leaves your device, eliminating risks of data breaches, unauthorized access, or misuse by third-party providers.\n\n- **No Internet Required** 📶 ",
+      "has_reasoning_content": false,
+      "overall_tok_s": 10.7,
+      "kind": "text",
+      "id": "text_en",
+      "prompt": "Describe the three main advantages of running LLMs locally. Answer in three concise bullet points."
+    },
+    {
+      "status": 200,
+      "elapsed_s": 4.261,
+      "error": "",
+      "prompt_tokens": 193,
+      "completion_tokens": 96,
+      "finish_reason": "length",
+      "prefill_tok_s": 108.27,
+      "decode_tok_s": 39.97,
+      "prompt_ms": 1782.6,
+      "predicted_ms": 2376.6,
+      "response_preview": "# ローカルLLMを8GB GPUで動かす際の注意点3選 🖥️\n\n1. **モデルサイズと量子化の選択** 📏\n   - 8GB VRAMでは、フル精度（FP16）の7Bモデルは収まりません（約14GB必要）。**4bit量子化（GGUF形式など）** を使用し、7Bモデル程度までが現実的な上限です。量子化により",
+      "has_reasoning_content": false,
+      "overall_tok_s": 22.53,
+      "kind": "text",
+      "id": "text_jp",
+      "prompt": "ローカルLLMを8GBのGPUで動かす際の注意点を3つ、簡潔に箇条書きで説明してください。"
+    },
+    {
+      "status": 200,
+      "elapsed_s": 3.7,
+      "error": "",
+      "prompt_tokens": 188,
+      "completion_tokens": 63,
+      "finish_reason": "stop",
+      "prefill_tok_s": 144.65,
+      "decode_tok_s": 26.22,
+      "prompt_ms": 1299.6,
+      "predicted_ms": 2364.3,
+      "response_preview": "```python\ndef fib(n):\n    if n < 0:\n        raise ValueError(\"n must be non-negative\")\n    a, b = 0, 1\n    for _ in range(n):\n        a, b = b, a + b\n    return a\n```",
+      "has_reasoning_content": false,
+      "overall_tok_s": 17.03,
+      "kind": "text",
+      "id": "text_code",
+      "prompt": "Write a Python function `fib(n)` that returns the n-th Fibonacci number iteratively. Output only the code."
+    },
+    {
+      "status": 200,
+      "elapsed_s": 8.488,
+      "error": "",
+      "prompt_tokens": 439,
+      "completion_tokens": 64,
+      "finish_reason": "length",
+      "prefill_tok_s": 60.32,
+      "decode_tok_s": 53.99,
+      "prompt_ms": 7278.4,
+      "predicted_ms": 1166.9,
+      "response_preview": "この画像には、以下の要素が写っています。\n\n**色 (Colors):**\n*   青 (Blue)\n*   赤 (Red)\n*   緑 (Green)\n*   黒 (Black) - 文字と数字の色\n*   白 (White) - ",
+      "has_reasoning_content": false,
+      "overall_tok_s": 7.54,
+      "kind": "image",
+      "id": "image_shapes",
+      "prompt": "What colors, shapes, and text are visible in this image? Be concise.",
+      "image": "tests\\tui_test_image.png"
+    },
+    {
+      "status": 200,
+      "elapsed_s": 34.859,
+      "error": "",
+      "prompt_tokens": 1538,
+      "completion_tokens": 64,
+      "finish_reason": "length",
+      "prefill_tok_s": 46.37,
+      "decode_tok_s": 39.8,
+      "prompt_ms": 33165.1,
+      "predicted_ms": 1583.0,
+      "response_preview": "このスクリーンショットは、ローカル環境でAIモデルを動作させるためのGUI（グラフィカルユーザーインターフェース）画面を示しています。具体的には、以下のような情報が確認できます：\n\n1. **タイトルバー**: 「HIKARI-K — Qwen4 35B-A3B · IQ2",
+      "has_reasoning_content": false,
+      "overall_tok_s": 1.84,
+      "kind": "image",
+      "id": "image_screenshot",
+      "prompt": "Briefly describe what this screenshot shows.",
+      "image": "docs\\gui.png"
+    }
+  ],
+  "text_total_s": 16.94,
+  "image_total_s": 43.35,
+  "total_test_s": 60.29,
+  "text_decode_tok_s_avg": 29.23,
+  "image_decode_tok_s_avg": 46.89,
+  "text_prefill_tok_s_avg": 98.47,
+  "image_prefill_tok_s_avg": 53.34,
+  "decode_tok_s_avg": 36.3,
+  "decode_tok_s_min": 21.51,
+  "decode_tok_s_max": 53.99,
+  "prefill_tok_s_avg": 80.42
+}

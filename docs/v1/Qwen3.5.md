@@ -1,6 +1,6 @@
 # Qwen3.5 v1 再計測
 
-生成: 2026-12-29 22:04:39
+生成: 2026-12-31 14:36:58
 
 環境: RTX 2080 SUPER 8GB / GTX 1650 4GB / i3-12100F / RAM 16.88GB、Windows native。計測はローカル実測とローカルソースのみで、**Web検索は使用していない**。
 
@@ -11,13 +11,14 @@
 - `152k(?)` は Qwen4 / Ornith の最大 ctx **163,840** として計測（プロンプトは長文詰め込みではなく、上記5種の短文）。
 - 極端に遅い場合（最初の応答 decode < 2.0 tok/s、またはタイムアウト）は残りをスキップ。
 - 単位は decode/prefill tok/s。Qwen4 の IQ2_XXS は loop1、IQ1_S は loop2。
-- **Qwen4 は CPU MoE + システムRAMキャッシュ依存のため、他アプリのメモリ使用量に敏感**。各構成の「計測前システムRAM」を併記した。`docs/36` の 62〜64 tok/s は計測前 RAM 使用 5.84GB 時。今回の再計測は実行中に他アプリが動作しており（計測前 6.3〜9.6GB 使用）、エンジンの mmap/materialize 挙動が変わり低速化した構成があるため、単純比較には注意。
+- **Qwen4 は CPU MoE + システムRAMキャッシュ依存のため、他アプリのメモリ使用量に敏感**。各構成の「計測前システムRAM」を併記した。`docs/36` の平均62〜64 tok/s は別日の実測であり、実行環境・ページキャッシュ状態で変動するため単純比較には注意。
+- Qwen4 の IQ2_XXS 131k Vision ON はローカル `tuning.json` の手動プロファイル（GPU1 mmproj/cache4608 等）が適用される。他構成はポータブル基準値。
 
 ## 結果一覧
 
 | 構成 | loop | ctx | Vision | text decode avg | image decode avg | 全体 decode avg (min–max) | load s | VRAM peak | status | 備考 |
 |---|---:|---:|---|---:|---:|---|---:|---|---|---|
-| [Qwen3.5 4B Q4_K_M](../../results/v1_20261229/qwen35_4b_ctx262144_text.json) | — | 262,144 | OFF | 108.29 | — | 108.29 (min 98.04, max 113.48) | 10.12 | GPU0 6,203 MiB / GPU1 1,100 MiB | ok |  |
+| [Qwen3.5 4B Q4_K_M](../../results/v1_20261231/qwen35_4b_ctx262144_text.json) | — | 262,144 | OFF | 112.45 | — | 112.45 (min 106.05, max 115.66) | 8.67 | GPU0 6,203 MiB / GPU1 960 MiB | ok |  |
 
 ## 詳細
 
@@ -29,19 +30,19 @@
 | 量子化 | Q4_K_M |
 | ctx | 262,144 |
 | Vision | OFF |
-| ロード | 10.12 s |
+| ロード | 8.67 s |
 | 解決設定 | source=baseline, batch=512, ubatch=128, threads=4 |
-| VRAMピーク | GPU0 6,203 MiB / GPU1 1,100 MiB |
-| システムRAMピーク | 10.81 GB |
-| テスト合計時間 | 3.52 s |
-| 計測前システムRAM | used 9.59 / 16.88 GB（空き 7.29 GB） |
+| VRAMピーク | GPU0 6,203 MiB / GPU1 960 MiB |
+| システムRAMピーク | 6.51 GB |
+| テスト合計時間 | 3.17 s |
+| 計測前システムRAM | used 5.07 / 16.88 GB（空き 11.80 GB） |
 
-- decode: 全体平均 **108.29 tok/s** (min 98.04, max 113.48) / テキスト平均 108.29 / 画像平均 —
-- prefill: 全体平均 1660.55 tok/s / テキスト平均 1660.55 / 画像平均 —
-- 生データ: `results/v1_20261229/qwen35_4b_ctx262144_text.json`
+- decode: 全体平均 **112.45 tok/s** (min 106.05, max 115.66) / テキスト平均 112.45 / 画像平均 —
+- prefill: 全体平均 1701.27 tok/s / テキスト平均 1701.27 / 画像平均 —
+- 生データ: `results/v1_20261231/qwen35_4b_ctx262144_text.json`
 
 | 種別 | ID | status | prompt tok | 生成 tok | prefill tok/s | decode tok/s | 時間 s |
 |---|---|---:|---:|---:|---:|---:|---:|
-| text | text_en | 200 | 173 | 96 | 285.97 | 98.04 | 1.62 |
-| text | text_jp | 200 | 182 | 96 | 2316.23 | 113.34 | 0.96 |
-| text | text_code | 200 | 177 | 96 | 2379.45 | 113.48 | 0.94 |
+| text | text_en | 200 | 173 | 96 | 392.62 | 106.05 | 1.37 |
+| text | text_jp | 200 | 182 | 96 | 2351.60 | 115.66 | 0.90 |
+| text | text_code | 200 | 177 | 96 | 2359.59 | 115.65 | 0.90 |

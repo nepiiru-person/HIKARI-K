@@ -371,7 +371,7 @@ def model_configs(iq2_loop: int = 3, iq1_loop: int = 2) -> list[dict]:
     ornith = {
         "model_id": "ornith-1.5-9b", "title": "Ornith-1.5 9B", "family": "Ornith",
         "quant": "Q4_K_M", "configurable": None,
-        "contexts": [131072, 65536, 8192], "vision_modes": [False],
+        "contexts": [163840, 131072, 65536, 8192], "vision_modes": [False],
     }
     gemma12 = {
         "model_id": "gemma4-12b", "title": "Gemma 4 12B QAT", "family": "Gemma",

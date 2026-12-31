@@ -8,7 +8,7 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_RESULTS = ROOT / "results" / "v1_20261229"
+DEFAULT_RESULTS = ROOT / "results" / "v1_20261231"
 DEFAULT_OUT = ROOT / "docs" / "v1"
 
 GROUP_FILES = {
@@ -166,7 +166,7 @@ def _summary_lines(run: dict) -> list[str]:
         )
         if run.get("partial_errors"):
             lines.append(f"- 一部エラー: {run.get('partial_errors')}")
-    lines.append(f"- 生データ: `results/v1_20261229/{run.get('id')}.json`")
+    lines.append(f"- 生データ: `results/v1_20261231/{run.get('id')}.json`")
     lines.append("")
     return lines
 
@@ -241,9 +241,10 @@ def render(results_dir: Path, out_dir: Path) -> None:
             "- 極端に遅い場合（最初の応答 decode < 2.0 tok/s、またはタイムアウト）は残りをスキップ。",
             "- 単位は decode/prefill tok/s。Qwen4 の IQ2_XXS は loop1、IQ1_S は loop2。",
             "- **Qwen4 は CPU MoE + システムRAMキャッシュ依存のため、他アプリのメモリ使用量に敏感**。"
-            "各構成の「計測前システムRAM」を併記した。`docs/36` の 62〜64 tok/s は計測前 RAM 使用 5.84GB 時。"
-            "今回の再計測は実行中に他アプリが動作しており（計測前 6.3〜9.6GB 使用）、"
-            "エンジンの mmap/materialize 挙動が変わり低速化した構成があるため、単純比較には注意。",
+            "各構成の「計測前システムRAM」を併記した。`docs/36` の平均62〜64 tok/s は別日の実測であり、"
+            "実行環境・ページキャッシュ状態で変動するため単純比較には注意。",
+            "- Qwen4 の IQ2_XXS 131k Vision ON はローカル `tuning.json` の手動プロファイル"
+            "（GPU1 mmproj/cache4608 等）が適用される。他構成はポータブル基準値。",
             "",
         ]
         if not items:
@@ -256,7 +257,7 @@ def render(results_dir: Path, out_dir: Path) -> None:
                 "|---|---:|---:|---|---:|---:|---|---:|---|---|---|",
             ]
             for run in items:
-                lines.append(_summary_row(run, f"../../results/v1_20261229/{run['id']}.json"))
+                lines.append(_summary_row(run, f"../../results/v1_20261231/{run['id']}.json"))
             lines.append("")
             lines += ["## 詳細", ""]
             for run in items:
@@ -281,9 +282,9 @@ def render(results_dir: Path, out_dir: Path) -> None:
         "- Qwen4 は IQ2_XXS=loop1、IQ1_S=loop2。Vision ON/OFF の両方を計測。",
         "- 極端に遅い場合はスキップ（最初の応答 decode < 2.0 tok/s、またはタイムアウト）。",
         "- 「全体 decode avg」は Vision ON ではテキスト3＋画像2の平均、Vision OFF ではテキスト3の平均。",
-        "- **Qwen4 は CPU MoE + システムRAMキャッシュ依存**。実行時に他アプリが動作しており、"
-        "計測前 RAM 使用量が構成ごとに 5.5〜9.6GB と変動した。Qwen4 の結果は `docs/36` の"
-        "計測前 5.84GB 時の値（平均62〜64 tok/s）より低く出ている構成がある（mmap/materialize の影響）。",
+        "- **Qwen4 は CPU MoE + システムRAMキャッシュ依存**。各構成の計測前 RAM 使用量を併記した。"
+        "`docs/36` の平均62〜64 tok/s は別日の実測であり、実行環境・ページキャッシュ状態で変動する。"
+        "Qwen4 の IQ2_XXS 131k Vision ON のみローカル `tuning.json` の手動プロファイルが適用される。",
         "",
         "## モデル別ドキュメント",
         "",
@@ -318,6 +319,16 @@ def render(results_dir: Path, out_dir: Path) -> None:
             )
     else:
         lines.append("- なし（全構成で計測完了）")
+    ok_runs = [
+        r for r in ordered_runs
+        if r.get("status") == "ok" and isinstance(r.get("decode_tok_s_avg"), (int, float))
+    ]
+    if ok_runs:
+        slowest = min(ok_runs, key=lambda r: float(r.get("decode_tok_s_avg") or 0))
+        lines.append(
+            f"- 最も遅い構成: **{slowest.get('label') or slowest.get('id')}** = "
+            f"{_fmt(slowest.get('decode_tok_s_avg'))} tok/s（完走。スキップ条件には該当せず）"
+        )
     lines += [
         "",
         "## 注意",
@@ -325,7 +336,7 @@ def render(results_dir: Path, out_dir: Path) -> None:
         "- ローカル実測のみ。Web検索は使用していない。",
         "- VRAM/RAM 使用量は他アプリ・ページキャッシュ・Windows の状態で変動する。",
         "- プロンプトは短文（5種）であり、長文詰め込み時の prefill 速度や最大コンテキスト限界の検証ではない。",
-        f"- 生データ: `results/v1_20261229/`（{len(ordered_runs)} ファイル）",
+        f"- 生データ: `results/v1_20261231/`（{len(ordered_runs)} ファイル）",
         "",
     ]
     (out_dir / "all.md").write_text("\n".join(lines).rstrip() + "\n", encoding="utf-8")

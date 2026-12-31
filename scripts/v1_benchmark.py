@@ -5,7 +5,7 @@ Runs the real sidecar on isolated ports, loads each configuration through
 /api/server/start (same path as TUI), and records load time, resource snapshots,
 and the 5-prompt text/image matrix (same prompts as tui_test_matrix.py).
 
-Raw JSON is written to results/v1_20261229/; Markdown docs/v1/*.md can be
+Raw JSON is written to results/v1_20261231/; Markdown docs/v1/*.md can be
 generated afterwards with scripts/v1_render_docs.py.
 """
 from __future__ import annotations
@@ -25,7 +25,7 @@ import requests  # noqa: E402
 import tui_test_matrix as matrix  # noqa: E402
 import hikari.tui as tui  # noqa: E402
 
-OUT_DIR = ROOT / "results" / "v1_20261229"
+OUT_DIR = ROOT / "results" / "v1_20261231"
 
 # (quant, loop, ctx, vision, id, label)
 Q4_QUANTS = [("IQ2_XXS", 1), ("IQ1_S", 2)]

@@ -1,0 +1,33 @@
+{
+  "name": "single_gpu_8gb_vram_80tps_20270101",
+  "date": "2027-01-01",
+  "environment": {
+    "gpu": "NVIDIA GeForce RTX 2080 SUPER 8192 MiB (GPU0, display attached; WDDM baseline ~530-800 MiB observed)",
+    "gtx1650": "not visible to nvidia-smi; not used (CUDA_VISIBLE_DEVICES=0, --device CUDA0 only)",
+    "cpu": "Intel Core i3-12100F",
+    "ram_total_gb": 16.88,
+    "os": "Windows 10 Pro 22H2",
+    "llama_server": "vendor/llama-qwen4-loop/llama-server.exe (llama.cpp b13171 + Unsloth mix ed41b12 + loop patch + qwen4-dflash2-adaptive-skip patch)",
+    "loop": 1,
+    "vision": true,
+    "dflash_draft": "models/qwen4-35b-a3b/mtp/MTP/dflash-Qwen4-35B-A3B-Q4_K_M.gguf (240357440 bytes, sha256 6105d5449d575c797247cd624b72fe8c36f5507d371285ce1036a902edb8b4ca)"
+  },
+  "groups": {
+    "IQ1S_131k_高速安定": {
+      "meta": {"quant": "IQ1_S", "ctx": 131072, "role": "uniform_baseline_no_dflash", "runs": ["iq1_base_r1", "iq1_base_r2", "iq1_base_r3"]},
+      "runs": ["raw/iq1_base_r1.json", "raw/iq1_base_r2.json", "raw/iq1_base_r3.json"]
+    },
+    "IQ1S_131k_DFlash80": {
+      "meta": {"quant": "IQ1_S", "ctx": 131072, "role": "dflash_adaptive_skip", "runs": ["iq1_hyb_r1", "iq1_hyb_r2", "iq1_hyb_r3"]},
+      "runs": ["raw/iq1_hyb_r1.json", "raw/iq1_hyb_r2.json", "raw/iq1_hyb_r3.json"]
+    },
+    "8GBVRAM_131k_DFlash": {
+      "meta": {"quant": "IQ2_XXS", "ctx": 131072, "role": "dflash_hv_nonadaptive", "runs": ["iq2_dfhv_r1", "iq2_dfhv_r2", "iq2_dfhv_r3"]},
+      "runs": ["raw/iq2_dfhv_r1.json", "raw/iq2_dfhv_r2.json", "raw/iq2_dfhv_r3.json"]
+    },
+    "IQ2XXS_131k_baseline": {
+      "meta": {"quant": "IQ2_XXS", "ctx": 131072, "role": "baseline_no_dflash", "runs": ["iq2_base_r1", "iq2_base_r2"]},
+      "runs": ["raw/iq2_base_r1.json", "raw/iq2_base_r2.json"]
+    }
+  }
+}

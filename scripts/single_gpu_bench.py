@@ -36,6 +36,7 @@ import tui_test_matrix as matrix  # noqa: E402
 PORT = 8799
 BASE = f"http://127.0.0.1:{PORT}"
 MODEL_ID = "qwen4-35b-a3b"
+QUANT = "IQ2_XXS"
 
 
 def r2(v, n=2):
@@ -240,6 +241,7 @@ def request_chat(messages: list, max_tokens: int, timeout: float) -> dict:
         "response_preview": content[:240].replace("\r", ""),
         "reasoning_preview": reasoning[:160].replace("\r", ""),
         "has_reasoning_content": bool(reasoning),
+        "timings": timings,
     })
     if out.get("completion_tokens"):
         out["overall_tok_s"] = r2(out["completion_tokens"] / max(elapsed, 1e-6))
@@ -275,10 +277,69 @@ def log_tail(n=30) -> str:
 
 
 def target_for(ctx: int) -> dict:
-    key = f"{MODEL_ID}|IQ2_XXS|loop1|vision-on|ctx{ctx}"
+    key = f"{MODEL_ID}|{QUANT}|loop1|vision-on|ctx{ctx}"
     target = tuning.target_from_key(key, kind="qwen4")
     target["title"] = f"probe {ctx}"
     return target
+
+
+def trim_self() -> None:
+    if os.name != "nt":
+        return
+    try:
+        import ctypes
+        import gc
+        gc.collect()
+        psapi = ctypes.windll.psapi
+        k32 = ctypes.windll.kernel32
+        psapi.EmptyWorkingSet(k32.GetCurrentProcess())
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def free_mem_trim() -> None:
+    if os.name != "nt":
+        return
+    import ctypes
+    k32 = ctypes.windll.kernel32
+    psapi = ctypes.windll.psapi
+    k32.OpenProcess.restype = ctypes.c_void_p
+    psapi.EmptyWorkingSet.argtypes = [ctypes.c_void_p]
+    psapi.EmptyWorkingSet.restype = ctypes.c_int
+    names = {
+        "explorer.exe", "searchapp.exe", "searchindexer.exe",
+        "textinputhost.exe", "startmenuexperiencehost.exe",
+        "shellexperiencehost.exe", "backgroundtaskhost.exe",
+        "node.exe", "opencode.exe", "remoting_network.exe",
+        "remoting_desktop.exe", "msedgewebview2.exe",
+        "backgrounddownload.exe", "msmpeng.exe",
+    }
+    me = os.getpid()
+    for p in psutil.process_iter(["pid", "name"]):
+        try:
+            if p.info["pid"] == me or (p.info["name"] or "").lower() not in names:
+                continue
+            h = k32.OpenProcess(0x1F0FFF, False, p.info["pid"])
+            if h:
+                psapi.EmptyWorkingSet(h)
+                k32.CloseHandle(h)
+        except Exception:  # noqa: BLE001
+            pass
+    trim_self()
+
+
+def prewarm_model(model_file: Path) -> float:
+    t0 = time.perf_counter()
+    total = 0
+    with open(model_file, "rb", buffering=0) as f:
+        while True:
+            b = f.read(8 * 1024 * 1024)
+            if not b:
+                break
+            total += len(b)
+    dt = round(time.perf_counter() - t0, 2)
+    print(f"  prewarm {total/1e9:.2f} GB in {dt}s", flush=True)
+    return dt
 
 
 def run_candidate(cand: dict, out_dir: Path, args) -> dict:
@@ -286,8 +347,17 @@ def run_candidate(cand: dict, out_dir: Path, args) -> dict:
     ctx = int(cand["ctx"])
     cfg = cand["config"]
     path = out_dir / f"{cid}.json"
+    if args.prewarm:
+        prewarm_model(ROOT / "models" / "qwen4-35b-a3b" / "UD-IQ2_XXS" /
+                      "Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf")
+    if args.free_mem:
+        free_mem_trim()
+        time.sleep(0.3)
+    if args.trim_self:
+        trim_self()
+        time.sleep(0.5)
     result = {
-        "id": cid, "ctx": ctx, "vision": True, "quant": "IQ2_XXS", "loop": 1,
+        "id": cid, "ctx": ctx, "vision": True, "quant": QUANT, "loop": 1,
         "note": cand.get("note", ""), "config": cfg,
         "started_at": time.strftime("%Y-%m-%d %H:%M:%S"),
         "status": "error", "error": "",
@@ -327,7 +397,7 @@ def run_candidate(cand: dict, out_dir: Path, args) -> dict:
     try:
         t0 = time.perf_counter()
         res = mgr.start(
-            gui.QWEN4_FAMILY_NAME, ctx, quant="IQ2_XXS", vision=True, loop=1,
+            gui.QWEN4_FAMILY_NAME, ctx, quant=QUANT, vision=True, loop=1,
             tuning_name="probe",
         )
         result["server_start"] = {k: res.get(k) for k in (
@@ -362,10 +432,34 @@ def run_candidate(cand: dict, out_dir: Path, args) -> dict:
 
         ram.set_phase("test")
         gpu.set_phase("test")
-        for prompt in matrix.TEXT_PROMPTS:
+        srv_proc = None
+        if res.get("pid") and psutil.pid_exists(res["pid"]):
+            srv_proc = psutil.Process(res["pid"])
+        run_text = args.prompt_set in ("full", "text")
+        run_images = args.prompt_set in ("full", "images")
+
+        def do_request(messages, max_tokens):
+            c0 = None
+            if srv_proc is not None:
+                try:
+                    t = srv_proc.cpu_times()
+                    c0 = (t.user + t.system, srv_proc.num_threads())
+                except Exception:  # noqa: BLE001
+                    c0 = None
+            r = request_chat(messages, max_tokens, args.request_timeout)
+            if c0 is not None:
+                try:
+                    t = srv_proc.cpu_times()
+                    r["server_cpu_s"] = round(t.user + t.system - c0[0], 2)
+                    r["server_threads"] = c0[1]
+                except Exception:  # noqa: BLE001
+                    pass
+            return r
+
+        for prompt in (matrix.TEXT_PROMPTS if run_text else []):
             time.sleep(0.2)
-            req = request_chat([{"role": "user", "content": prompt["prompt"]}],
-                               prompt["max_tokens"], args.request_timeout)
+            req = do_request([{"role": "user", "content": prompt["prompt"]}],
+                             prompt["max_tokens"])
             req.update({"kind": "text", "id": prompt["id"], "prompt": prompt["prompt"]})
             result["requests"].append(req)
             print(f"  {prompt['id']}: status={req.get('status')} {req.get('elapsed_s')}s "
@@ -380,14 +474,14 @@ def run_candidate(cand: dict, out_dir: Path, args) -> dict:
                 except Exception:  # noqa: BLE001
                     pass
         if not result["error"]:
-            for prompt in matrix.IMAGE_PROMPTS:
+            for prompt in (matrix.IMAGE_PROMPTS if run_images else []):
                 time.sleep(0.2)
                 content = [
                     {"type": "text", "text": prompt["prompt"]},
                     {"type": "image_url", "image_url": {"url": matrix.data_url(prompt["path"])}},
                 ]
-                req = request_chat([{"role": "user", "content": content}],
-                                   prompt["max_tokens"], args.request_timeout)
+                req = do_request([{"role": "user", "content": content}],
+                                 prompt["max_tokens"])
                 req.update({"kind": "image", "id": prompt["id"], "prompt": prompt["prompt"],
                             "image": str(prompt["path"].relative_to(ROOT))})
                 result["requests"].append(req)
@@ -423,6 +517,22 @@ def run_candidate(cand: dict, out_dir: Path, args) -> dict:
             mgr.stop()
         except Exception:  # noqa: BLE001
             pass
+        try:
+            import shutil
+            log_src = ROOT / "logs" / "gui_server.err.log"
+            if log_src.exists():
+                shutil.copyfile(log_src, out_dir / f"{cid}.err.log")
+                txt = log_src.read_text(encoding="utf-8", errors="replace")
+                result["log_flags"] = [
+                    ln.strip() for ln in txt.splitlines()
+                    if any(k in ln.lower() for k in (
+                        "moe cache", "cannot map", "failed to map", "device lookup",
+                        "in-graph", "cpu expert pool", "kv-resident", "moe cache v2",
+                        "layer-major", "offload", "loaded multimodal",
+                    ))
+                ]
+        except Exception:  # noqa: BLE001
+            pass
         # remove temp probe store
         for p in (tuning_path, Path(str(tuning_path) + ".bak")):
             try:
@@ -452,7 +562,19 @@ def run_candidate(cand: dict, out_dir: Path, args) -> dict:
         result["decode_tok_s_max"] = round(max(decs), 2)
     if prefs:
         result["prefill_tok_s_avg"] = round(sum(prefs) / len(prefs), 2)
-    if not result["error"] and len(ok_reqs) == len(matrix.TEXT_PROMPTS) + len(matrix.IMAGE_PROMPTS):
+    hits = sum((r.get("timings") or {}).get("moe_cache_hits") or 0 for r in ok_reqs)
+    misses = sum((r.get("timings") or {}).get("moe_cache_misses") or 0 for r in ok_reqs)
+    result["moe_hits"] = hits
+    result["moe_misses"] = misses
+    result["moe_hit_pct"] = round(100.0 * hits / (hits + misses), 2) if hits + misses else None
+    cpus = [r.get("server_cpu_s") for r in ok_reqs if isinstance(r.get("server_cpu_s"), (int, float))]
+    result["server_cpu_s_avg"] = avg(cpus)
+    draft_n = sum((r.get("timings") or {}).get("draft_n") or 0 for r in ok_reqs)
+    draft_a = sum((r.get("timings") or {}).get("draft_n_accepted") or 0 for r in ok_reqs)
+    result["draft_n"] = draft_n
+    result["draft_accepted"] = draft_a
+    result["draft_accept_pct"] = round(100.0 * draft_a / draft_n, 2) if draft_n else None
+    if not result["error"] and len(ok_reqs) == (len(matrix.TEXT_PROMPTS) if run_text else 0) + (len(matrix.IMAGE_PROMPTS) if run_images else 0):
         result["status"] = "ok"
     elif not result["error"]:
         result["error"] = "not all prompts succeeded"
@@ -478,7 +600,14 @@ def main() -> int:
     ap.add_argument("--load-timeout", type=float, default=300.0)
     ap.add_argument("--request-timeout", type=float, default=300.0)
     ap.add_argument("--cooldown", type=float, default=2.0)
+    ap.add_argument("--prompt-set", choices=("full", "text", "images"), default="full")
+    ap.add_argument("--prewarm", action="store_true")
+    ap.add_argument("--trim-self", action="store_true")
+    ap.add_argument("--free-mem", action="store_true")
+    ap.add_argument("--quant", default="IQ2_XXS")
     args = ap.parse_args()
+    global QUANT
+    QUANT = args.quant
     out_dir = Path(args.out)
     out_dir.mkdir(parents=True, exist_ok=True)
     cands = json.loads(Path(args.candidates).read_text(encoding="utf-8"))

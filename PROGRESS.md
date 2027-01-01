@@ -1013,3 +1013,55 @@ Q4 KV のため、モデルカードの BF16 評価とは数値が異なる。
   保存後 SHA-256 `A8B4B7DE4D92601EFDFF0EBABD1EF810030EB77251881A6D1127B1379086A134`。
 - 成果物: `docs/39_QWEN4_SINGLE_GPU_8GB_VRAM.md`、`results/single_gpu_8gb_20261231/summary.json`、
   同 `raw/` 46件、`scripts/single_gpu_bench.py`。ローカル実測のみ、Web検索は未使用。
+
+## 14. Qwen4 単一GPU 8GB 131k Vision ON 高速decode（平均80/最低70挑戦, 2027-01-01）
+
+- 目的: RTX 2080 SUPER 8GB（GPU0、display込み、GTX 1650 未使用）で Qwen4 35B-A3B loop1
+  Vision ON ctx131072 の5プロンプト decode 平均 80 tok/s（最低70）を目指す。
+- 環境: 前節と同じ。計測は `scripts/single_gpu_bench.py`（1プロセス・1サーバー、5プロンプト、
+  temperature 0、thinking無効、`ServerManager.start(tuning_name=...)`）。ログ・ソースはローカルのみ。
+- 主な結果（3回反復、生データ `results/single_gpu_8gb_20270101/raw/`）:
+  - **IQ1S_131k_DFlash80**（IQ1_S、kv_resident=0, cache3584, b2048/u1024, CPU mmproj,
+    layer_major+fast env, DFlash2 n2 p0.40 nub8 ngl all, draft KV q8_0,
+    `LLAMA_DFLASH2_HEAD_VIEW=1` / `LLAMA_DFLASH2_CONV_FUSE=1` /
+    `LLAMA_DFLASH2_ADAPT_SKIP=1` / `ADAPT_MIN_ACC=1.0` / `ADAPT_DWELL=4`）:
+    decode 平均 **87.24**（中央値87.55、3回86.20–87.96、プロンプト別平均 en68.70 / jp73.02 /
+    code109.04 / shapes101.52 / screenshot83.91）、load 17.95s、GPU0 ピーク **7,952 MiB**
+    （モデル増分7,345MiB）、System RAM 13.87GB、RSS 9.76GB、MoE hit 92.67%、draft受理73.33%。
+  - **IQ1S_131k_高速安定**（IQ1_S、kv_resident=0, cache4352, b4096/u2048, fast env, DFlashなし）:
+    decode 平均 **74.72**（中央値74.43、3回74.16–75.56、プロンプト別 71.07–77.61）、
+    load 17.21s、GPU0 ピーク **7,948 MiB**（増分7,341–7,405MiB）、System RAM 14.37GB、RSS 9.94GB。
+    全プロンプトで70 tok/s超。
+  - **8GBVRAM_131k_DFlash**（IQ2_XXS、cache4096, b4096/u2048, kv_resident=8192, CPU mmproj,
+    DFlash2 n3 p0.30 nub8 ngl all, `HEAD_VIEW=1` / `CONV_FUSE=1`、アダプティブなし）:
+    decode 平均 **70.67**（中央値71.15、3回67.34–73.53、プロンプト別平均 en60.45 / jp58.53 /
+    code88.81 / shapes85.50 / screenshot60.07）、load 21.24s、GPU0 ピーク **7,963 MiB**
+    （増分7,349–7,367MiB）、System RAM 16.66GB、RSS 11.86GB、MoE hit 90.42%、draft受理53.94%。
+    VRAM余裕が小さく実行間の振れが大きい（67–74 tok/s）。
+  - 参考: IQ2_XXS DFlashなし baseline 平均 **61.45**（2回、60.40–62.49）、GPU0 7,685–7,708 MiB。
+- 知見:
+  - `--kv-resident 0` で pinned host KV（約560MiB）を無くすと、IQ1_S は host expert 総量
+    7,056MiB 全40レイヤを CUDA device lookup 用に登録でき、cache3584〜4352 でも収まる。
+    IQ2_XXS は host expert 8,880MiB が pinned 上限（実測約7.2–7.3GB）を超えるため32/40レイヤ止まり。
+  - DFlash2 は `HEAD_VIEW=1` + `CONV_FUSE=1` + draft KV q8_0 でドラフトが大幅に軽くなり、
+    acceptance が高い code / image_shapes / screenshot で大きく伸びる（IQ1_S hybrid で 100超）。
+    文章プロンプトは投機が外れやすく、投機のままだと 55–62 tok/s に落ちる。
+  - エンジンへ `patches/qwen4-dflash2-adaptive-skip.patch` を追加（`common/speculative.cpp`）:
+    `--spec-draft-adaptive` を n_max=2 でも有効化し、直近 dwell ラウンドの平均受理数が
+    `LLAMA_DFLASH2_ADAPT_MIN_ACC` 未満なら `n=0` でドラフト自体を停止する。IQ1_S では文章を
+    baseline 近く（en68.7/jp73.0）へ戻しつつ code/shapes/screenshot の利得を維持し、平均87を達成。
+    IQ2_XXS では本文の loss が残り、アダプティブ版は 67–69 tok/s 台で非アダプティブ版に劣った。
+  - VRAM は 7,950 MiB 前後が崖で、計算バッファのフォールバックにより decode が 26–46 tok/s に
+    落ちることがある（IQ2_XXS DFlash で観測）。IQ1_S hybrid は余裕を増やすため cache3328 でも
+    1回平均 85.01 tok/s（増分7,103MiB、ピーク7,710MiB）を確認。
+  - CUDA 13.5.79 ツールキット（PyPI の nvidia-cuda-nvcc/nvvm/runtime/cccl/cublas/nvml-dev 等）+
+    VS18 で `llama-server.exe` を再ビルド（sm_75、127,770,112 bytes）。再ビルド前後で IQ1_S baseline は
+    72.63→72.61 tok/s と同等。
+- 保存: `tuning.json` に `IQ1S_131k_高速安定`, `IQ1S_131k_DFlash80`, `8GBVRAM_131k_DFlash` を
+  named_tunings へ追加（既存6件維持）。DFlash ドラフトは
+  `models/qwen4-35b-a3b/mtp/MTP/dflash-Qwen4-35B-A3B-Q4_K_M.gguf`（240,357,440 bytes、
+  SHA-256 `6105d5449d575c797247cd624b72fe8c36f5507d371285ce1036a902edb8b4ca`）が必要。
+- 成果物: `docs/40_QWEN4_SINGLE_GPU_80TPS.md`、`patches/qwen4-dflash2-adaptive-skip.patch`、
+  `scripts/build_qwen4_loop.ps1`（追加パッチ適用）、`results/single_gpu_8gb_20270101/summary.json`・
+  `raw/` 11件、再ビルド済み `vendor/llama-qwen4-loop/llama-server.exe`（旧版は
+  `llama-server.exe.before_80tps` と `backups/before_80tps_*` に保存）。ローカル実測のみ、Web検索は未使用。

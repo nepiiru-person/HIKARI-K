@@ -1,0 +1,140 @@
+--- a/common/speculative.cpp
++++ b/common/speculative.cpp
+@@ -2100,13 +2100,18 @@
+     // adapt_dwell rounds and only on a 3% modelled gain, so the verify shape (and its CUDA graph) stays stable.
+     // LLAMA_DFLASH2_ADAPT=0 turns it off even when the flag is set.
+     bool    adapt       = false;
++    bool    adapt_skip  = true;   // LLAMA_DFLASH2_ADAPT_SKIP=0: old score-only adaptive length
+     float   adapt_cost  = 0.12f;
++    float   adapt_min_acc = 1.0f; // LLAMA_DFLASH2_ADAPT_MIN_ACC: mean accepted tokens per round to keep drafting
+     int32_t adapt_dwell = 8;
+     std::vector<float>   adapt_acc;   // decayed accepted draft tokens
+     std::vector<float>   adapt_try;   // decayed draft positions the target looked at
+     std::vector<int32_t> adapt_n;     // current draft length
+     std::vector<int32_t> adapt_last;  // tokens drafted in the last round (0: none)
+     std::vector<int32_t> adapt_age;   // rounds since the length last changed
++    std::vector<int32_t> adapt_rounds;    // rounds in the current measurement window
++    std::vector<int32_t> adapt_win_acc;   // accepted draft tokens in the current window
++    std::vector<int32_t> adapt_win_draft; // drafted tokens in the current window
+ 
+     void adapt_reset(llama_seq_id seq_id) {
+         // optimistic prior (p = 0.9, weight of ~10 positions): every request starts at n_max
+@@ -2115,6 +2120,9 @@
+         adapt_n   [seq_id] = params.n_max;
+         adapt_last[seq_id] = 0;
+         adapt_age [seq_id] = 0;
++        adapt_rounds    [seq_id] = 0;
++        adapt_win_acc   [seq_id] = 0;
++        adapt_win_draft [seq_id] = 0;
+     }
+ 
+     static float adapt_score(float p, int32_t n, float cost) {
+@@ -2133,12 +2141,20 @@
+         dflash2_rng.resize(n_seq);
+         dflash2_seed.assign(n_seq, -1);
+ 
+-        adapt = this->params.adaptive && this->params.n_max > 2;
++        bool enable_adapt = this->params.adaptive;
+         if (const char * env = getenv("LLAMA_DFLASH2_ADAPT")) {
+-            adapt = adapt && atoi(env) != 0;
+-        }
++            enable_adapt = enable_adapt && atoi(env) != 0;
++        }
++        if (const char * env = getenv("LLAMA_DFLASH2_ADAPT_SKIP")) {
++            adapt_skip = atoi(env) != 0;
++        }
++        // the skip policy also works with n_max = 2 (draft or do not draft)
++        adapt = enable_adapt && (this->params.n_max > 2 || (adapt_skip && this->params.n_max >= 2));
+         if (const char * env = getenv("LLAMA_DFLASH2_ADAPT_COST")) {
+             adapt_cost = std::max(0.0f, (float) atof(env));
++        }
++        if (const char * env = getenv("LLAMA_DFLASH2_ADAPT_MIN_ACC")) {
++            adapt_min_acc = std::max(0.0f, (float) atof(env));
+         }
+         if (const char * env = getenv("LLAMA_DFLASH2_ADAPT_DWELL")) {
+             adapt_dwell = std::max(1, atoi(env));
+@@ -2148,12 +2164,16 @@
+         adapt_n.assign(n_seq, 0);
+         adapt_last.assign(n_seq, 0);
+         adapt_age.assign(n_seq, 0);
++        adapt_rounds.assign(n_seq, 0);
++        adapt_win_acc.assign(n_seq, 0);
++        adapt_win_draft.assign(n_seq, 0);
+         for (llama_seq_id s = 0; s < (llama_seq_id) n_seq; ++s) {
+             adapt_reset(s);
+         }
+         if (this->params.adaptive) {
+-            LOG_INF("%s: adaptive draft length %s (n in [2, %d], cost %.3f, dwell %d)\n",
+-                    __func__, adapt ? "on" : "off (LLAMA_DFLASH2_ADAPT=0 or n_max <= 2)", this->params.n_max, adapt_cost, adapt_dwell);
++            LOG_INF("%s: adaptive draft length %s (skip=%d, n_max=%d, cost %.3f, dwell %d, min_acc %.3f)\n",
++                    __func__, adapt ? "on" : "off (LLAMA_DFLASH2_ADAPT=0 or n_max too small)",
++                    (int) adapt_skip, this->params.n_max, adapt_cost, adapt_dwell, adapt_min_acc);
+         }
+ 
+         // DFlash2 reads its selector lattice from h_nextn and never consumes raw logits
+@@ -2203,7 +2223,49 @@
+ 
+             const int32_t n = (int32_t) dp.pos0;
+ 
++            if (adapt) {
++                adapt_rounds[seq_id] += 1;
++                if (adapt_age[seq_id] + 1 >= adapt_dwell) {
++                    const float m_acc = adapt_rounds[seq_id] > 0
++                        ? (float) adapt_win_acc[seq_id] / (float) adapt_rounds[seq_id] : 0.0f;
++                    int32_t next_n = params.n_max;
++                    if (adapt_skip) {
++                        // measured mean accepted tokens per round: keep drafting only where it pays for its cost
++                        next_n = (m_acc >= adapt_min_acc) ? params.n_max : 0;
++                    } else if (params.n_max > 2) {
++                        const float p = std::min(0.999f, adapt_acc[seq_id] / std::max(1e-3f, adapt_try[seq_id]));
++                        const int32_t n_lo = std::min(params.n_max, std::max<int32_t>(2, params.n_min));
++                        const int32_t n_cur = adapt_n[seq_id];
++                        next_n = n_cur;
++                        float s_best = n_cur >= n_lo ? adapt_score(p, n_cur, adapt_cost) : -1.0f;
++                        for (int32_t nn = n_lo; nn <= params.n_max; ++nn) {
++                            const float s = adapt_score(p, nn, adapt_cost);
++                            if (s > s_best) {
++                                next_n = nn;
++                                s_best = s;
++                            }
++                        }
++                    }
++                    if (next_n != adapt_n[seq_id]) {
++                        LOG_DBG("%s: seq %d draft length %d -> %d (m_acc %.3f, p %.3f)\n", __func__, seq_id,
++                                adapt_n[seq_id], next_n, m_acc,
++                                std::min(0.999f, adapt_acc[seq_id] / std::max(1e-3f, adapt_try[seq_id])));
++                    }
++                    adapt_n[seq_id] = next_n;
++                    adapt_age[seq_id] = 0;
++                    adapt_rounds[seq_id] = 0;
++                    adapt_win_acc[seq_id] = 0;
++                    adapt_win_draft[seq_id] = 0;
++                } else {
++                    adapt_age[seq_id] += 1;
++                }
++            }
++
+             const int32_t n_draft = adapt ? adapt_n[seq_id] : params.n_max;
++            if (n_draft <= 0) {
++                adapt_last[seq_id] = 0;
++                continue;
++            }
+             const int32_t n_block_tokens = n_draft + 1;
+             i_block_beg[seq_id] = batch.size();
+             n_block    [seq_id] = n_block_tokens;
+@@ -2324,10 +2386,15 @@
+         }
+         // positions 1..n_accepted were accepted, the next one (if drafted) was rejected
+         const int32_t n_acc = std::min<int32_t>(n_accepted, n_last);
++        adapt_win_acc[seq_id]   += n_acc;
++        adapt_win_draft[seq_id] += n_last;
+         const float decay = 0.95f;
+         adapt_acc[seq_id] = adapt_acc[seq_id] * decay + (float) n_acc;
+         adapt_try[seq_id] = adapt_try[seq_id] * decay + (float) (n_acc + (n_acc < n_last ? 1 : 0));
+ 
++        if (adapt_skip) {
++            return;
++        }
+         if (++adapt_age[seq_id] < adapt_dwell) {
+             return;
+         }

@@ -21,6 +21,7 @@ param(
 $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $PSScriptRoot
 $Patch = Join-Path $Root "patches\qwen4-mix-ed41b12-loop.patch"
+$PatchExtra = Join-Path $Root "patches\qwen4-dflash2-adaptive-skip.patch"
 $BaseCommit = "88405c1afe4557e6e90e078650d94d61a3a568aa"
 if (-not (Test-Path $Patch)) { throw "missing patch: $Patch" }
 if (-not $SourceDir) { $SourceDir = Join-Path $Root ".build\qwen4-loop-src" }
@@ -84,7 +85,19 @@ if (-not $already) {
     & git -C $SourceDir apply --quiet --whitespace=nowarn $Patch
     if ($LASTEXITCODE -ne 0) { throw "git apply failed" }
 }
+if (Test-Path $PatchExtra) {
+    & git -C $SourceDir apply --quiet --reverse --check $PatchExtra
+    $extraAlready = ($LASTEXITCODE -eq 0)
+    if (-not $extraAlready) {
+        Write-Host "applying DFlash2 adaptive-skip patch ..."
+        & git -C $SourceDir apply --quiet --whitespace=nowarn $PatchExtra
+        if ($LASTEXITCODE -ne 0) { throw "git apply (extra) failed" }
+    }
+}
 $patchBytes = (Get-FileHash $Patch -Algorithm SHA256).Hash
+if (Test-Path $PatchExtra) {
+    $patchBytes += ":" + (Get-FileHash $PatchExtra -Algorithm SHA256).Hash
+}
 $stamp = Join-Path $BuildDir "qwen4_loop_patch.sha256"
 $needConfigure = $Reconfigure -or -not (Test-Path (Join-Path $BuildDir "CMakeCache.txt"))
 if (-not $needConfigure -and (Test-Path $stamp)) {

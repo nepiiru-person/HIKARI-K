@@ -20,6 +20,26 @@ Native Windows / Linux source patch used by `scripts/build_qwen4_loop.ps1`.
   ```
 - SHA-256: `790DD8338D472F1A814A77EDF9350F4D02B203B857C510A142EE9304E4E1E3DA`
 
+## `qwen4-dflash2-adaptive-skip.patch`
+
+Additional patch applied by `scripts/build_qwen4_loop.ps1` after the combined
+patch above.
+
+- Content (`common/speculative.cpp`): DFlash2 adaptive draft length can drop
+  to `n = 0` (skip the draft block entirely) when the measured mean accepted
+  tokens per round is below `LLAMA_DFLASH2_ADAPT_MIN_ACC` (default 1.0).
+  - `LLAMA_DFLASH2_ADAPT_SKIP=0` restores the previous score-only adaptive
+    length behavior.
+  - `LLAMA_DFLASH2_ADAPT_DWELL` (default 8) sets the measurement window in
+    rounds; `LLAMA_DFLASH2_ADAPT_MIN_ACC` sets the keep-drafting threshold.
+  - Works with `--spec-draft-n-max 2` (`--spec-draft-adaptive`), so prose can
+    run non-speculative while code / structured image prompts keep DFlash2.
+- Apply (after `qwen4-mix-ed41b12-loop.patch`):
+  ```powershell
+  git -C src apply --quiet --whitespace=nowarn ..\patches\qwen4-dflash2-adaptive-skip.patch
+  ```
+- SHA-256: `3DFB996A26369C0D93AD9A8D20D6FB2A9EA1C5669B6D156D288A9BCC995AE643`
+
 ## `looped-qwen4-upstream.patch`
 
 Reference copy of the upstream Looped-Qwen4 `qwen4exp-loop.patch` (CRLF

@@ -293,6 +293,14 @@ Qwen3.5-4B の 262k は、260,166 tokens を 374.5秒で prefill（デスクト�
 
 ## 更新履歴
 
+- **2027-01-01**: 単一GPU 8GB（RTX 2080 SUPER、display込み）Qwen4 35B-A3B loop1 Vision ON ctx131072 の
+  高速decode検証。`IQ1S_131k_DFlash80`（IQ1_S、kv_resident=0, cache3584, b2048/u1024, DFlash2 n2 p0.40 nub8,
+  HEAD_VIEW/CONV_FUSE/ADAPT_SKIP）+ 再ビルドエンジンで **平均87.24 tok/s**（3回 86.20–87.96、GPU0ピーク7,952 MiB）。
+  `IQ1S_131k_高速安定`（DFlashなし）平均74.72 tok/s（全プロンプト70超）、
+  `8GBVRAM_131k_DFlash`（IQ2_XXS、DFlash2 n3 p0.30 nub8, HEAD_VIEW/CONV_FUSE）平均70.67 tok/s（67.34–73.53,
+  7,963 MiB）。IQ2_XXS DFlashなし平均61.45 tok/s。エンジンに
+  `patches/qwen4-dflash2-adaptive-skip.patch`（受理数が低いリクエストでドラフトを n=0 停止）を追加、
+  `scripts/build_qwen4_loop.ps1` で適用。詳細 `docs/40_QWEN4_SINGLE_GPU_80TPS.md`。
 - **2026-12-31**: GTX 1650 を使わない単一GPU（RTX 2080 SUPER 8GB、display込み）で Qwen4 35B-A3B
   IQ2_XXS loop1 Vision ON の ctx64k / 128k を検証。GPU0 ピーク ≤8,192 MiB と
   System RAM 無制限 / ≤8.00GB の4プロファイルを名前付きチューニングに追加：

@@ -440,10 +440,17 @@ def run_candidate(cand: dict, out_dir: Path, args) -> dict:
 
         def do_request(messages, max_tokens):
             c0 = None
+            io0 = None
+            try:
+                io0 = (psutil.disk_io_counters().read_bytes if psutil.disk_io_counters() else 0,
+                       psutil.Process(os.getpid()).io_counters().read_bytes)
+            except Exception:  # noqa: BLE001
+                io0 = None
             if srv_proc is not None:
                 try:
                     t = srv_proc.cpu_times()
-                    c0 = (t.user + t.system, srv_proc.num_threads())
+                    c0 = (t.user + t.system, srv_proc.num_threads(),
+                          srv_proc.io_counters().read_bytes)
                 except Exception:  # noqa: BLE001
                     c0 = None
             r = request_chat(messages, max_tokens, args.request_timeout)
@@ -452,6 +459,13 @@ def run_candidate(cand: dict, out_dir: Path, args) -> dict:
                     t = srv_proc.cpu_times()
                     r["server_cpu_s"] = round(t.user + t.system - c0[0], 2)
                     r["server_threads"] = c0[1]
+                    r["server_read_mb"] = round((srv_proc.io_counters().read_bytes - c0[2]) / 1048576, 1)
+                except Exception:  # noqa: BLE001
+                    pass
+            if io0 is not None:
+                try:
+                    d1 = psutil.disk_io_counters()
+                    r["disk_read_mb"] = round(((d1.read_bytes if d1 else 0) - io0[0]) / 1048576, 1)
                 except Exception:  # noqa: BLE001
                     pass
             return r

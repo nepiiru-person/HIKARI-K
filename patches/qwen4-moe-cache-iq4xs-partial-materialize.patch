@@ -1,0 +1,335 @@
+diff --git a/src/llama-moe-cache.cpp b/src/llama-moe-cache.cpp
+index c200d9d..d71cc8b 100644
+--- a/src/llama-moe-cache.cpp
++++ b/src/llama-moe-cache.cpp
+@@ -121,8 +121,7 @@ static void llama_moe_cache_release_mapped(const void * data, size_t size) {
+ #endif
+ }
+ 
+-ggml_backend_buffer_t llama_moe_cache_materialize_mapped(ggml_tensor ** tensors, size_t n_tensors) {
+-    ggml_backend_buffer_type_t buft = ggml_backend_cpu_buffer_type();
++static ggml_backend_buffer_t llama_moe_cache_materialize_mapped_buft(ggml_tensor ** tensors, size_t n_tensors, ggml_backend_buffer_type_t buft) {
+     const size_t alignment = ggml_backend_buft_get_alignment(buft);
+ 
+     std::vector<ggml_tensor *> moved;
+@@ -157,6 +156,10 @@ ggml_backend_buffer_t llama_moe_cache_materialize_mapped(ggml_tensor ** tensors,
+     return buf;
+ }
+ 
++ggml_backend_buffer_t llama_moe_cache_materialize_mapped(ggml_tensor ** tensors, size_t n_tensors) {
++    return llama_moe_cache_materialize_mapped_buft(tensors, n_tensors, ggml_backend_cpu_buffer_type());
++}
++
+ static bool llama_moe_cache_read_u64(const std::string & path, uint64_t & res) {
+     std::ifstream f(path);
+     return (bool) (f >> res);
+@@ -437,7 +440,11 @@ struct moe_cache_lru {
+                 return s; // unused slot
+             }
+             const int64_t age   = clock[key_layer(key)] - last_use[key];
+-            const double  score = std::ldexp((double) age, -c); // age/2^class
++            static const bool pure_lru = [] {
++                const char * env = getenv("LLAMA_MOE_CACHE_LRU");
++                return env != nullptr && atoi(env) != 0;
++            }();
++            const double  score = pure_lru ? (double) age : std::ldexp((double) age, -c); // age or age/2^class
+             if (score > res_score) {
+                 res       = s;
+                 res_score = score;
+@@ -1477,6 +1484,22 @@ struct llama_moe_cache::impl {
+     stats stats_copy;
+     stats stats_upload;
+     stats stats_seed;
++
++    // optional timing instrumentation (LLAMA_MOE_CACHE_TIME=1)
++    bool     time_stats      = false;
++    int64_t  t_copy_us       = 0;
++    int64_t  t_sel_us        = 0;
++    int64_t  t_plan_us       = 0;
++    int64_t  t_upload_us     = 0;
++    int64_t  t_copy1_us      = 0;
++    int64_t  t_copyN_us      = 0;
++    uint64_t n_copy_calls    = 0;
++    uint64_t n_copy_calls1   = 0;
++    uint64_t n_copy_callsN   = 0;
++    uint64_t n_copy_fills    = 0;
++    uint64_t n_copy_multi    = 0;
++    uint64_t n_copy_bytes    = 0;
++    uint64_t n_copy_direct   = 0;
+     size_t n_batches        = 0;
+     size_t n_large_ubatches = 0;
+ 
+@@ -1577,6 +1600,10 @@ struct llama_moe_cache::impl {
+             const char * env = getenv("LLAMA_MOE_CACHE_SEED_CHECK");
+             seed_check = env != nullptr && atoi(env) != 0;
+         }
++        {
++            const char * env = getenv("LLAMA_MOE_CACHE_TIME");
++            time_stats = env != nullptr && atoi(env) != 0;
++        }
+ 
+         const bool dedupe = llama_moe_cache_dedupe();
+ 
+@@ -2205,6 +2232,24 @@ struct llama_moe_cache::impl {
+         if (!no_alloc) {
+             const auto mappings = model.get_mappings();
+ 
++            // Host-lookup contexts (LLAMA_MOE_CACHE_DEVICE=0, CPU share, or trace) do not run
++            // init_device_lookup: still materialize the requested share of memory-mapped host
++            // experts so host lookups read RAM instead of direct I/O from the model files.
++            const char * env_partial = getenv("LLAMA_MOE_CACHE_MATERIALIZE_MB");
++            if (env_partial != nullptr && atoll(env_partial) > 0) {
++                for (group & g : groups) {
++                    if (g.n_slots == 0) {
++                        continue;
++                    }
++                    // groups that init_device_lookup handled (device_lookup && g.dev_ok) were
++                    // already materialized there; CPU-share/trace/disabled lookup groups were not
++                    if (device_lookup && g.dev_ok) {
++                        continue;
++                    }
++                    materialize_mapped(model, g, devices[g.id].backend);
++                }
++            }
++
+             // pin the mmap'd host experts that fit in the pin budget so their uploads use fast DMA
+             std::map<ggml_backend_reg_t, std::vector<const ggml_tensor *>> reg_experts;
+             for (const group & g : groups) {
+@@ -2322,6 +2367,13 @@ struct llama_moe_cache::impl {
+         fwrite(ids.data(), sizeof(int32_t), ids.size(), trace);
+     }
+ 
++    // trace record for a prefill seed: layer -1, the seeded layer, count, then the seed expert ids
++    void write_trace_seed(int32_t il, const std::vector<int32_t> & seed_ids) {
++        const int32_t rec[3] = { -1, il, (int32_t) seed_ids.size() };
++        fwrite(rec, sizeof(int32_t), 3, trace);
++        fwrite(seed_ids.data(), sizeof(int32_t), seed_ids.size(), trace);
++    }
++
+     ~impl() {
+         for (group & g : groups) {
+             download(g);
+@@ -2383,6 +2435,122 @@ struct llama_moe_cache::impl {
+         if (avail > 0 && need + margin > avail) {
+             LLAMA_LOG_WARN("%s: %s: %.0f MiB of memory-mapped host experts do not fit in the %.0f MiB of system memory available (less a %.0f MiB margin), not copied\n",
+                 __func__, ggml_backend_name(backend), need/1048576.0, avail/1048576.0, margin/1048576.0);
++            // Optional partial materialization into pageable host memory: keeps a configurable
++            // amount of the hot expert tensors resident without cudaHostRegister, so host
++            // lookups read them from RAM instead of direct I/O from the model files.
++            const char * env_partial = getenv("LLAMA_MOE_CACHE_MATERIALIZE_MB");
++            const int64_t partial_mb = env_partial != nullptr ? atoll(env_partial) : 0;
++            if (partial_mb > 0) {
++                const char * env_res = getenv("LLAMA_MOE_CACHE_MATERIALIZE_RESERVE_MB");
++                const uint64_t reserve_mb = env_res != nullptr ? (uint64_t) std::max(0LL, atoll(env_res)) : 1536;
++                const uint64_t reserve = reserve_mb << 20;
++                uint64_t budget = (uint64_t) partial_mb << 20;
++                if (avail > reserve) {
++                    budget = std::min<uint64_t>(budget, avail - reserve);
++                } else {
++                    budget = 0;
++                }
++                std::vector<int32_t> order;
++                const char * env_order = getenv("LLAMA_MOE_CACHE_MATERIALIZE_ORDER");
++                if (env_order != nullptr && *env_order != '\0') {
++                    std::set<int32_t> seen_layers;
++                    const char * pch = env_order;
++                    while (*pch) {
++                        char * end = nullptr;
++                        long v = strtol(pch, &end, 10);
++                        if (end == pch) {
++                            break;
++                        }
++                        if (v >= 0 && v < (long) layers.size() && seen_layers.insert((int32_t) v).second) {
++                            order.push_back((int32_t) v);
++                        }
++                        pch = end;
++                        while (*pch == ',' || *pch == ' ') {
++                            pch++;
++                        }
++                    }
++                    for (int32_t il : g.layers) {
++                        if (seen_layers.insert(il).second) {
++                            order.push_back(il);
++                        }
++                    }
++                } else {
++                    order = g.layers;
++                }
++                std::vector<ggml_tensor *> sub;
++                std::set<ggml_tensor *> sub_seen;
++                uint64_t got = 0;
++                for (int32_t il : order) {
++                    for (ggml_tensor * t : layers[il].experts) {
++                        if (!llama_moe_cache_is_mapped_file(t->buffer) || !sub_seen.insert(t).second) {
++                            continue;
++                        }
++                        const uint64_t bytes = ggml_nbytes(t);
++                        if (got + bytes <= budget) {
++                            sub.push_back(t);
++                            got += bytes;
++                        }
++                    }
++                }
++                if (!sub.empty()) {
++                    const int64_t tp = ggml_time_us();
++                    const char * env_pin = getenv("LLAMA_MOE_CACHE_MATERIALIZE_PIN_MB");
++                    const int64_t pin_mb = env_pin != nullptr ? atoll(env_pin) : 0;
++                    ggml_backend_buffer_type_t pinned_buft = pin_mb > 0 ? ggml_backend_dev_host_buffer_type(ggml_backend_get_device(backend)) : nullptr;
++                    if (pin_mb > 0 && pinned_buft != nullptr) {
++                        const uint64_t pin_budget = (uint64_t) pin_mb << 20;
++                        std::vector<ggml_tensor *> pin_sub, page_sub;
++                        uint64_t pin_bytes = 0;
++                        for (ggml_tensor * t : sub) {
++                            const uint64_t bytes = ggml_nbytes(t);
++                            if (pin_bytes + bytes <= pin_budget) {
++                                pin_sub.push_back(t);
++                                pin_bytes += bytes;
++                            } else {
++                                page_sub.push_back(t);
++                            }
++                        }
++                        if (!pin_sub.empty()) {
++                            ggml_backend_buffer_t pbuf = llama_moe_cache_materialize_mapped_buft(pin_sub.data(), pin_sub.size(), pinned_buft);
++                            if (pbuf != nullptr) {
++                                model.adopt_buffer(ggml_backend_buffer_ptr(pbuf));
++                                LLAMA_LOG_WARN("%s: %s: partially copied %.0f MiB of %zu host expert tensors into pinned host memory in %.1f s (LLAMA_MOE_CACHE_MATERIALIZE_PIN_MB=%lld)\n",
++                                    __func__, ggml_backend_name(backend), pin_bytes/1048576.0, pin_sub.size(), (ggml_time_us() - tp)/1e6, (long long) pin_mb);
++                            } else {
++                                pin_bytes = 0;
++                                for (ggml_tensor * t : pin_sub) {
++                                    page_sub.insert(page_sub.begin(), t);
++                                }
++                                pin_sub.clear();
++                                LLAMA_LOG_WARN("%s: %s: failed to allocate %.0f MiB of pinned host memory, using pageable memory\n",
++                                    __func__, ggml_backend_name(backend), pin_mb);
++                            }
++                        }
++                        if (!page_sub.empty()) {
++                            ggml_backend_buffer_t buf = llama_moe_cache_materialize_mapped_buft(page_sub.data(), page_sub.size(), ggml_backend_cpu_buffer_type());
++                            if (buf != nullptr) {
++                                model.adopt_buffer(ggml_backend_buffer_ptr(buf));
++                                uint64_t pb = 0; for (ggml_tensor * t : page_sub) pb += ggml_nbytes(t);
++                                LLAMA_LOG_WARN("%s: %s: partially copied %.0f MiB of %zu host expert tensors into pageable host memory in %.1f s (LLAMA_MOE_CACHE_MATERIALIZE_MB=%lld, budget %.0f MiB)\n",
++                                    __func__, ggml_backend_name(backend), pb/1048576.0, page_sub.size(), (ggml_time_us() - tp)/1e6, (long long) partial_mb, budget/1048576.0);
++                            } else {
++                                LLAMA_LOG_WARN("%s: %s: failed to allocate pageable host memory for partial materialization\n", __func__, ggml_backend_name(backend));
++                            }
++                        }
++                    } else {
++                        ggml_backend_buffer_t buf = llama_moe_cache_materialize_mapped(sub.data(), sub.size());
++                        if (buf != nullptr) {
++                            model.adopt_buffer(ggml_backend_buffer_ptr(buf));
++                            LLAMA_LOG_WARN("%s: %s: partially copied %.0f MiB of %zu host expert tensors into pageable host memory in %.1f s (LLAMA_MOE_CACHE_MATERIALIZE_MB=%lld, budget %.0f MiB); host lookups read them through mmap\n",
++                                __func__, ggml_backend_name(backend), got/1048576.0, sub.size(), (ggml_time_us() - tp)/1e6,
++                                (long long) partial_mb, budget/1048576.0);
++                        } else {
++                            LLAMA_LOG_WARN("%s: %s: failed to allocate %.0f MiB of pageable host memory for partial materialization\n",
++                                __func__, ggml_backend_name(backend), got/1048576.0);
++                        }
++                    }
++                }
++            }
+             return false;
+         }
+         const int64_t t_start = ggml_time_us();
+@@ -3161,6 +3329,7 @@ struct llama_moe_cache::impl {
+         if (it == layer_of.end()) {
+             return false;
+         }
++        const int64_t t_copy0 = time_stats ? ggml_time_us() : 0;
+         const int32_t il      = it->second.first;
+         const bool    has_cpu = it->second.second;
+         layer & l = layers[il];
+@@ -3204,6 +3373,7 @@ struct llama_moe_cache::impl {
+         ids.resize(ggml_nelements(sel));
+         ggml_backend_tensor_get_async(backend, sel, ids.data(), 0, ggml_nbytes(sel));
+         ggml_backend_synchronize(backend);
++        const int64_t t_sel = time_stats ? ggml_time_us() : 0;
+ 
+         if (trace != nullptr) {
+             write_trace(il, n_used);
+@@ -3221,6 +3391,7 @@ struct llama_moe_cache::impl {
+         if (!g.lru.plan(l.owner, l.owner == il, ids.data(), ids.size(), n_tokens, n_used, n_zero, n_cpu, fills, cpu, n_hit)) {
+             GGML_ABORT("the MoE cache is too small for the experts selected in layer %d", il);
+         }
++        const int64_t t_plan = time_stats ? ggml_time_us() : 0;
+         g.gen++;
+         if (has_cpu) {
+             int32_t * cpu_map = (int32_t *) l.cpu_map->data;
+@@ -3288,10 +3459,12 @@ struct llama_moe_cache::impl {
+             }
+         }
+ 
++        const size_t direct_before = reader ? reader->bytes : 0;
+         if (!uploads.empty()) {
+             reader->upload(backend, uploads);
+             uploads.clear();
+         }
++        const size_t direct_after = reader ? reader->bytes : 0;
+ 
+         stats & st = ids.size() <= (size_t) 8*n_expert_used ? stats_small : stats_large;
+         st.hits   += n_hit;
+@@ -3302,6 +3475,37 @@ struct llama_moe_cache::impl {
+         // the next copy synchronizes the backend before it changes the slot map again
+         ggml_backend_tensor_set_async(backend, dst, g.lru.slot_map[l.owner], 0, ggml_nbytes(l.slot_map));
+ 
++        if (time_stats) {
++            const int64_t t_end = ggml_time_us();
++            t_copy_us   += t_end - t_copy0;
++            t_sel_us    += t_sel - t_copy0;
++            t_plan_us   += t_plan - t_sel;
++            t_upload_us += t_end - t_plan;
++            n_copy_calls++;
++            if (n_tokens == 1) {
++                n_copy_calls1++;
++                t_copy1_us += t_end - t_copy0;
++            } else {
++                n_copy_callsN++;
++                t_copyN_us += t_end - t_copy0;
++            }
++            n_copy_fills  += fills.size();
++            if (fills.size() > 1) {
++                n_copy_multi++;
++            }
++            n_copy_bytes  += bytes;
++            n_copy_direct += direct_after - direct_before;
++            if (n_copy_calls % 1000 == 0) {
++                LLAMA_LOG_WARN("llama_moe_cache: time@%llu: copy=%.3fs sel=%.3fs plan=%.3fs upload=%.3fs tok1=%.3fs/%llu (%.2f ms) multi=%.3fs/%llu fills=%llu multi_calls=%llu fill=%.1f MiB direct_io=%.1f MiB\n",
++                    (unsigned long long) n_copy_calls,
++                    t_copy_us/1e6, t_sel_us/1e6, t_plan_us/1e6, t_upload_us/1e6,
++                    t_copy1_us/1e6, (unsigned long long) n_copy_calls1, n_copy_calls1 ? (double) t_copy1_us/1e3/n_copy_calls1 : 0.0,
++                    t_copyN_us/1e6, (unsigned long long) n_copy_callsN,
++                    (unsigned long long) n_copy_fills, (unsigned long long) n_copy_multi,
++                    n_copy_bytes/1024.0/1024.0, n_copy_direct/1024.0/1024.0);
++            }
++        }
++
+         return true;
+     }
+ 
+@@ -3445,6 +3649,9 @@ struct llama_moe_cache::impl {
+                 sd.old_use.push_back({ key, lru.crf[key], lru.last_use[key] });
+             }
+ 
++            if (trace != nullptr && !seed_ids.empty()) {
++                write_trace_seed(b.il, seed_ids);
++            }
+             size_t n_hit = 0;
+             const bool ok = seed_plan(lru, b.il, seed_ids, sd.fills, n_hit);
+             GGML_ASSERT(ok);
+@@ -3768,6 +3975,15 @@ struct llama_moe_cache::impl {
+         if (reader) {
+             LLAMA_LOG_INFO("llama_moe_cache: direct I/O: %.2f MiB read%s\n", reader->bytes/1024.0/1024.0, reader->ok ? "" : ", disabled after a failed read");
+         }
++        if (time_stats && n_copy_calls > 0) {
++            LLAMA_LOG_WARN("llama_moe_cache: time: copy=%.3fs sel=%.3fs plan=%.3fs upload=%.3fs calls=%llu (tok1 %.3fs / %llu = %.2f ms/call; multi %.3fs / %llu) fills=%llu multi_calls=%llu fill=%.1f MiB direct_io=%.1f MiB\n",
++                t_copy_us/1e6, t_sel_us/1e6, t_plan_us/1e6, t_upload_us/1e6,
++                (unsigned long long) n_copy_calls,
++                t_copy1_us/1e6, (unsigned long long) n_copy_calls1, n_copy_calls1 ? (double) t_copy1_us/1e3/n_copy_calls1 : 0.0,
++                t_copyN_us/1e6, (unsigned long long) n_copy_callsN,
++                (unsigned long long) n_copy_fills, (unsigned long long) n_copy_multi,
++                n_copy_bytes/1024.0/1024.0, n_copy_direct/1024.0/1024.0);
++        }
+     }
+ };
+ 

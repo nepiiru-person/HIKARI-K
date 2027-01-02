@@ -1,0 +1,285 @@
+{
+  "id": "iq4_pm8192",
+  "ctx": 131072,
+  "vision": true,
+  "quant": "IQ4_XS",
+  "loop": 1,
+  "note": "IQ4 partial materialize 8192 MiB",
+  "config": {
+    "cache_mib": 4224,
+    "batch": 2048,
+    "ubatch": 1024,
+    "threads": 8,
+    "device": "CUDA0",
+    "mmproj_device": "CPU",
+    "layer_major": true,
+    "kv_resident": 8192,
+    "env": {
+      "CUDA_VISIBLE_DEVICES": "0",
+      "LLAMA_QSA_COMPACT_INDEXER": "1",
+      "GGML_CUDA_KV_RESIDENT_GATHER": "1",
+      "LLAMA_LM_HOST_FAST": "1",
+      "GGML_CUDA_HC_PROMPT_FUSE": "1",
+      "LLAMA_MOE_CACHE_MATERIALIZE_MB": "8192"
+    },
+    "trim": {
+      "mode": "off",
+      "above_mb": 0,
+      "emergency_mb": 10000,
+      "emergency_interval_s": 2.0,
+      "emergency_cooldown_s": 30.0
+    },
+    "warmup": {
+      "enabled": false,
+      "max_tokens": 64
+    }
+  },
+  "started_at": "2027-01-01 20:16:27",
+  "status": "ok",
+  "error": "",
+  "before": {
+    "timestamp": 1798802187.6019561,
+    "gpus": [
+      {
+        "index": 0,
+        "name": "NVIDIA GeForce RTX 2080 SUPER",
+        "used_mib": 565,
+        "total_mib": 8192,
+        "util_pct": 6.0,
+        "temp_c": 45.0
+      }
+    ],
+    "ram": {
+      "total_gb": 16.88,
+      "used_gb": 4.51,
+      "available_gb": 12.36,
+      "pct": 26.7
+    }
+  },
+  "after_load": {
+    "timestamp": 1798802207.7714415,
+    "gpus": [
+      {
+        "index": 0,
+        "name": "NVIDIA GeForce RTX 2080 SUPER",
+        "used_mib": 7802,
+        "total_mib": 8192,
+        "util_pct": 44.0,
+        "temp_c": 44.0
+      }
+    ],
+    "ram": {
+      "total_gb": 16.88,
+      "used_gb": 14.99,
+      "available_gb": 1.89,
+      "pct": 88.8
+    },
+    "process_rss_gb": 10.2,
+    "warmup": null
+  },
+  "after_test": {
+    "timestamp": 1798802224.733847,
+    "gpus": [
+      {
+        "index": 0,
+        "name": "NVIDIA GeForce RTX 2080 SUPER",
+        "used_mib": 7896,
+        "total_mib": 8192,
+        "util_pct": 43.0,
+        "temp_c": 50.0
+      }
+    ],
+    "ram": {
+      "total_gb": 16.88,
+      "used_gb": 15.17,
+      "available_gb": 1.7,
+      "pct": 89.9
+    }
+  },
+  "load_s": 19.67,
+  "server_start": {
+    "ok": true,
+    "error": null,
+    "pid": 12716,
+    "profile": "qwen4-35b-a3b",
+    "ctx": 131072,
+    "quant": "IQ4_XS",
+    "vision": true,
+    "loop": 1,
+    "cache_mib": 4224,
+    "batch": 2048,
+    "ubatch": 1024,
+    "threads": 8,
+    "device": "CUDA0",
+    "mmproj_device": "CPU",
+    "trim_mode": "off",
+    "trim_above_mb": 0.0,
+    "warmup": false,
+    "tuning_source": "named",
+    "tuning_name": "probe"
+  },
+  "ram_sampler": {
+    "load_sys_used_gb_max": 15.23,
+    "test_sys_used_gb_max": 15.26,
+    "load_rss_gb_max": 10.2,
+    "test_rss_gb_max": 10.38,
+    "sys_used_gb_max": 15.26,
+    "min_avail_gb": 1.62,
+    "rss_gb_max": 10.38,
+    "samples": 585
+  },
+  "gpu_sampler": {
+    "samples": 335,
+    "gpus": [
+      {
+        "name": "NVIDIA GeForce RTX 2080 SUPER",
+        "total_mib": 8192,
+        "used_mib_max": 7896,
+        "load_used_mib_max": 7802,
+        "test_used_mib_max": 7896,
+        "util_pct_max": 55.0,
+        "index": 0
+      }
+    ]
+  },
+  "requests": [
+    {
+      "status": 200,
+      "elapsed_s": 5.627,
+      "error": "",
+      "prompt_tokens": 42,
+      "completion_tokens": 96,
+      "finish_reason": "length",
+      "prefill_tok_s": 20.84,
+      "decode_tok_s": 26.49,
+      "prompt_ms": 2015.7,
+      "predicted_ms": 3585.6,
+      "response_preview": "- **Privacy & Data Security**: Running LLMs locally ensures that sensitive data never leaves your device, eliminating risks of data interception, unauthorized access, or misuse by third-party providers.\n\n- **Offline Accessibility**: Local m",
+      "reasoning_preview": "",
+      "has_reasoning_content": false,
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 42,
+        "prompt_ms": 2015.74,
+        "prompt_per_token_ms": 47.993809523809524,
+        "prompt_per_second": 20.836020518519252,
+        "predicted_n": 96,
+        "predicted_ms": 3585.614,
+        "predicted_per_token_ms": 37.74330526315789,
+        "predicted_per_second": 26.49476491334538,
+        "moe_cache_hits": 26755,
+        "moe_cache_misses": 3653
+      },
+      "overall_tok_s": 17.06,
+      "server_cpu_s": 3.34,
+      "server_threads": 33,
+      "server_read_mb": 5065.7,
+      "disk_read_mb": 5111.5,
+      "kind": "text",
+      "id": "text_en",
+      "prompt": "Describe the three main advantages of running LLMs locally. Answer in three concise bullet points."
+    },
+    {
+      "status": 200,
+      "elapsed_s": 4.904,
+      "error": "",
+      "prompt_tokens": 51,
+      "completion_tokens": 96,
+      "finish_reason": "length",
+      "prefill_tok_s": 30.76,
+      "decode_tok_s": 29.4,
+      "prompt_ms": 1658.0,
+      "predicted_ms": 3231.0,
+      "response_preview": "# 8GB GPUでローカルLLMを動かす際の注意点\n\n1. **モデルサイズと量子化の選択**\n   8GBのVRAMでは7Bモデルをフル精度（FP16）で動かすと約14GB必要になるため、**4bit量子化（Q4_K_M等）** や**GGUF形式**を使ってモデルサイズを圧縮する。これにより7B〜8Bモデルでも約4〜",
+      "reasoning_preview": "",
+      "has_reasoning_content": false,
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 51,
+        "prompt_ms": 1658.041,
+        "prompt_per_token_ms": 32.51060784313725,
+        "prompt_per_second": 30.7591911177106,
+        "predicted_n": 96,
+        "predicted_ms": 3231.024,
+        "predicted_per_token_ms": 34.01077894736842,
+        "predicted_per_second": 29.402443312089293,
+        "moe_cache_hits": 27381,
+        "moe_cache_misses": 3027
+      },
+      "overall_tok_s": 19.58,
+      "server_cpu_s": 2.89,
+      "server_threads": 33,
+      "server_read_mb": 4670.6,
+      "disk_read_mb": 4686.0,
+      "kind": "text",
+      "id": "text_jp",
+      "prompt": "ローカルLLMを8GBのGPUで動かす際の注意点を3つ、簡潔に箇条書きで説明してください。"
+    },
+    {
+      "status": 200,
+      "elapsed_s": 5.739,
+      "error": "",
+      "prompt_tokens": 46,
+      "completion_tokens": 76,
+      "finish_reason": "stop",
+      "prefill_tok_s": 24.67,
+      "decode_tok_s": 19.42,
+      "prompt_ms": 1865.0,
+      "predicted_ms": 3861.7,
+      "response_preview": "```python\ndef fib(n):\n    if n <= 0:\n        return 0\n    elif n == 1:\n        return 1\n    a, b = 0, 1\n    for _ in range(2, n + 1):\n        a, b = b, a + b\n    return b\n```",
+      "reasoning_preview": "",
+      "has_reasoning_content": false,
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 46,
+        "prompt_ms": 1864.962,
+        "prompt_per_token_ms": 40.54265217391304,
+        "prompt_per_second": 24.665381921990903,
+        "predicted_n": 76,
+        "predicted_ms": 3861.744,
+        "predicted_per_token_ms": 51.489920000000005,
+        "predicted_per_second": 19.421277018880588,
+        "moe_cache_hits": 19722,
+        "moe_cache_misses": 4286
+      },
+      "overall_tok_s": 13.24,
+      "server_cpu_s": 2.81,
+      "server_threads": 33,
+      "server_read_mb": 6533.1,
+      "disk_read_mb": 6544.6,
+      "kind": "text",
+      "id": "text_code",
+      "prompt": "Write a Python function `fib(n)` that returns the n-th Fibonacci number iteratively. Output only the code."
+    }
+  ],
+  "text_total_s": 16.27,
+  "image_total_s": 0,
+  "total_test_s": 16.27,
+  "text_decode_tok_s_avg": 25.1,
+  "image_decode_tok_s_avg": null,
+  "text_prefill_tok_s_avg": 25.42,
+  "image_prefill_tok_s_avg": null,
+  "decode_tok_s_avg": 25.1,
+  "decode_tok_s_min": 19.42,
+  "decode_tok_s_max": 29.4,
+  "prefill_tok_s_avg": 25.42,
+  "vram0_peak_total_mib": 7896,
+  "vram0_baseline_mib": 565,
+  "vram0_model_delta_mib": 7331,
+  "sys_ram_peak_gb": 15.26,
+  "rss_peak_gb": 10.38,
+  "log_flags": [
+    "0.00.140.487 I common_moe_cache_load_mode: MoE cache: 0 MiB of model files, 11503 MiB of system memory available: load with mmap (the device lookup copies the experts it cannot map)",
+    "0.00.140.501 I common_fit_apply_lm_batch: MoE cache: n_batch = 4096 for layer-major prompts (LLAMA_MOE_LAYER_MAJOR_BATCH=0 keeps it)",
+    "0.03.651.205 W ggml_cuda_host_map: failed to map 16640.00 MiB of host memory: out of memory",
+    "0.13.181.760 W init_device_lookup: CUDA0 cannot map the host experts (pageable or memory-mapped), the MoE cache uses host lookups for 40 layers",
+    "0.16.776.918 I srv    load_model: loaded multimodal model, 'P:\\AI Program\\AI\\models\\qwen4-35b-a3b\\mmproj\\mmproj-F16.gguf'"
+  ],
+  "moe_hits": 73858,
+  "moe_misses": 10966,
+  "moe_hit_pct": 87.07,
+  "server_cpu_s_avg": 3.01,
+  "draft_n": 0,
+  "draft_accepted": 0,
+  "draft_accept_pct": null
+}

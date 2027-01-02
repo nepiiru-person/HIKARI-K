@@ -293,6 +293,14 @@ Qwen3.5-4B の 262k は、260,166 tokens を 374.5秒で prefill（デスクト�
 
 ## 更新履歴
 
+- **2027-01-02**: 単一GPU 8GB（RTX 2080 SUPER、display込み）Qwen4 35B-A3B UD-IQ4_XS（131k Vision ON）で
+  5プロンプト平均50 tok/sを目標に検証。`IQ4XS_131k_最適化`（cache 4224, b2048/u1024, materialize 9216MiB
+  中6144MiB pinned, 純LRU, ミス上位レイヤ優先materialize, direct I/O）で **平均26.16 tok/s**
+  （中央値26.44、3回25.53–26.52、テキストのみ30.69、GPU0ピーク7,945 MiB、RAMピーク16.88GB、
+  MoE hit 85.61%）。50 tok/sは未達（アップロード無し下限68.3 tok/s、アップロード約12〜24ms/token、
+  expert 16.64GBがRAM/VRAMに収まらないため）。エンジンに
+  `patches/qwen4-moe-cache-iq4xs-partial-materialize.patch` を追加し `scripts/build_qwen4_loop.ps1` で適用。
+  詳細 `docs/41_QWEN4_SINGLE_GPU_IQ4_XS.md`、集計 `results/single_gpu_8gb_20270102/summary.json`。
 - **2027-01-01**: 単一GPU 8GB（RTX 2080 SUPER、display込み）Qwen4 35B-A3B loop1 Vision ON ctx131072 の
   高速decode検証。`IQ1S_131k_DFlash80`（IQ1_S、kv_resident=0, cache3584, b2048/u1024, DFlash2 n2 p0.40 nub8,
   HEAD_VIEW/CONV_FUSE/ADAPT_SKIP）+ 再ビルドエンジンで **平均87.24 tok/s**（3回 86.20–87.96、GPU0ピーク7,952 MiB）。

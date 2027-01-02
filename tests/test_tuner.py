@@ -1032,15 +1032,17 @@ def test_variant_targets_helpers():
         "qwen4-35b-a3b|IQ2_XXS|loop1|vision-on|ctx163840",
         "qwen4-35b-a3b|IQ1_S|loop1|vision-on|ctx131072",
         "qwen4-35b-a3b|IQ1_S|loop1|vision-on|ctx163840",
+        "qwen4-35b-a3b|IQ4_XS|loop1|vision-on|ctx131072",
+        "qwen4-35b-a3b|IQ4_XS|loop1|vision-on|ctx163840",
     ]
     assert light[0]["key"] == q4["key"]
     medium = tuner._variant_targets(q4, "medium")
-    assert len(medium) == 6
+    assert len(medium) == 9
     assert medium[0]["key"] == KEY
     assert [t["ctx"] for t in medium[:3]] == [131072, 163840, 65536]
     full = tuner._variant_targets(q4, "full")
-    assert len(full) == 8
-    assert {t["quant"] for t in full} == {"IQ2_XXS", "IQ1_S"}
+    assert len(full) == 12
+    assert {t["quant"] for t in full} == {"IQ2_XXS", "IQ1_S", "IQ4_XS"}
     assert {t["ctx"] for t in full} == {131072, 163840, 65536, 32768}
     # Loop/vision of the selected target are preserved.
     assert all(t["loop"] == 1 and t["vision"] is True for t in full)
@@ -1061,7 +1063,7 @@ def test_variant_targets_helpers():
         title="",
     )
     opts = tuner._variant_quant_options(other)
-    assert opts == ["IQ1_S", "IQ2_XXS"]
+    assert opts == ["IQ1_S", "IQ2_XXS", "IQ4_XS"]
     ctxs = tuner._variant_ctx_options(other, "light")
     assert ctxs[0] == 131072 and len(ctxs) == 2
     assert tuner._variant_targets(other, "light")[0]["key"] == other["key"]
@@ -1096,7 +1098,7 @@ def test_start_tuning_search_variants_light_distribution_and_winner(monkeypatch)
     assert job0["total_screen"] == 4
     assert job0["total_finalists"] == 2
     assert [v["key"] for v in job0["variants"]] == prep_calls
-    assert len(prep_calls) == 4
+    assert len(prep_calls) == 6
     assert job0["warnings"] == []
     assert tuner.wait_for_idle(10.0)
     job = tuner.status_payload()["job"]
@@ -1104,8 +1106,8 @@ def test_start_tuning_search_variants_light_distribution_and_winner(monkeypatch)
     screen = [c for c in runner_calls if c[3] == 1]
     final = [c for c in runner_calls if c[3] == 2]
     assert len(screen) == 4 and len(final) == 2
-    assert {c[0] for c in screen} == set(prep_calls)
-    # Screening covers every ctx x quant variant once (round-robin).
+    assert {c[0] for c in screen} == set(prep_calls[:4])
+    # Light screening covers the first four ctx x quant variants once (round-robin).
     assert len({c[0] for c in screen}) == 4
     # Fixed trim/warmup policy is applied to every candidate.
     assert all(c[4]["trim"] == FIXED_TRIM for c in runner_calls)
@@ -1122,7 +1124,7 @@ def test_start_tuning_search_variants_light_distribution_and_winner(monkeypatch)
     assert job["best_metrics"]["source"] == "auto-tune:light"
     # Results carry target metadata for ctx/quant identification.
     by_key = {c["target_key"]: c for c in job["candidates"]}
-    assert set(by_key) == set(prep_calls)
+    assert set(by_key) == set(prep_calls[:4])
     assert by_key[KEY]["quant"] == "IQ2_XXS" and by_key[KEY]["ctx"] == 131072
     assert by_key[best_key]["stage"] == "finalist"
     # Only the winning target's auto profile is saved.
@@ -1180,12 +1182,12 @@ def test_start_tuning_search_variants_limits_skips_and_all_failed(monkeypatch):
                              prepare=prep, runner=runner)
     assert res["ok"] is True
     assert res["job"]["total_screen"] == 8
-    assert len(res["job"]["variants"]) == 6
+    assert len(res["job"]["variants"]) == 9
     assert tuner.wait_for_idle(10.0)
     screen_keys = [c[0] for c in calls if c[2] == 1]
-    # First 6 screening calls cover all variants once, then 2 extra configs.
-    assert len(set(screen_keys[:6])) == 6
-    assert screen_keys[:6] == [v["key"] for v in res["job"]["variants"]]
+    # Medium covers the first 8 ctx x quant variants once (limit 8 entries).
+    assert len(set(screen_keys[:8])) == 8
+    assert screen_keys[:8] == [v["key"] for v in res["job"]["variants"]][:8]
 
     # Unavailable variants are skipped with warnings; the rest still run.
     def prep_skip(target, **kw):
@@ -1198,7 +1200,7 @@ def test_start_tuning_search_variants_limits_skips_and_all_failed(monkeypatch):
                              prepare=prep_skip, runner=runner)
     assert res["ok"] is True
     assert res["job"]["total_screen"] == 4
-    assert len(res["job"]["variants"]) == 3
+    assert len(res["job"]["variants"]) == 5
     assert any("IQ1_S|loop1|vision-on|ctx163840" in w and "missing files" in w
                for w in res["job"]["warnings"])
     assert tuner.wait_for_idle(10.0)

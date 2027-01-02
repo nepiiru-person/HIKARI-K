@@ -65,7 +65,7 @@ def test_qwen4_profiles_payload_exposes_one_configurable_entry():
     qwen4 = next(p for p in payload if p["name"] == gui.QWEN4_FAMILY_NAME)
     assert qwen4["configurable"] == "qwen4"
     assert qwen4["max_ctx"] == 163840
-    assert [v["quant"] for v in qwen4["variants"]] == ["IQ2_XXS", "IQ1_S"]
+    assert [v["quant"] for v in qwen4["variants"]] == ["IQ2_XXS", "IQ1_S", "IQ4_XS"]
     assert all("profile" not in v for v in qwen4["variants"])
     assert [l["value"] for l in qwen4["loops"]] == [1, 2, 3]
     assert qwen4["default_variant"] == "IQ2_XXS"
@@ -223,6 +223,7 @@ def test_qwen4_public_model_id_is_single_and_unified(monkeypatch):
 def test_qwen4_canonical_storage_profile_resolution():
     assert gui.resolve_storage_profile("qwen4-35b-a3b", "IQ2_XXS") == "qwen4-35b-a3b-iq2-xxs-loop-vision"
     assert gui.resolve_storage_profile("qwen4-35b-a3b", "IQ1_S") == "qwen4-35b-a3b-iq1s-loop-vision"
+    assert gui.resolve_storage_profile("qwen4-35b-a3b", "IQ4_XS") == "qwen4-35b-a3b-iq4xs-loop-vision"
     assert gui.resolve_storage_profile("qwen35-4b", "IQ1_S") == "qwen35-4b"
     with pytest.raises(ValueError):
         gui.resolve_storage_profile("qwen4-35b-a3b", "NOPE")

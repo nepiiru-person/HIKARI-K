@@ -1,0 +1,95 @@
+0.00.049.570 I srv  llama_server: initializing ...
+0.00.049.582 I cmn  common_param: common_params_print_info: verbosity = 3 (adjust with the `-lv N` CLI arg)
+0.00.049.730 I srv  init_listene: The UI is disabled
+0.00.049.731 I srv  init_listene: Use --ui/--no-ui (or deprecated --webui/--no-webui) to enable/disable
+0.00.049.813 W srv  server_setup: security: no API key is set and CORS allows all origins (see https://github.com/ggml-org/llama.cpp/pull/25655)
+0.00.061.812 I srv    load_model: loading model 'P:\AI Program\AI\models\qwen4-35b-a3b\UD-IQ2_XXS\Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf'
+0.00.138.645 E gguf_init_from_file: failed to open GGUF file 'P:\AI Program\AI\models\qwen4-35b-a3b\UD-IQ2_XXS\Qwen4-35B-A3B-UD-IQ2_XXS-00002-of-00002.gguf' (No such file or directory)
+0.00.143.821 I common_moe_cache_load_mode: MoE cache: 0 MiB of model files, 12522 MiB of system memory available: load with mmap (the device lookup copies the experts it cannot map)
+0.00.143.839 I common_fit_apply_lm_batch: MoE cache: n_batch = 4096 for layer-major prompts (LLAMA_MOE_LAYER_MAJOR_BATCH=0 keeps it)
+0.00.556.910 W llama_model_loader: tensor overrides to CPU are used with mmap enabled - consider using --load-mode none for better performance
+0.00.584.882 W model has unused tensor blk.40.hc_attn_norm.weight (size = 32768 bytes) -- ignoring
+0.00.584.898 W model has unused tensor blk.40.hc_attn_up.weight (size = 1179648 bytes) -- ignoring
+0.00.584.932 W model has unused tensor blk.40.hc_attn_down_inject.weight (size = 1198080 bytes) -- ignoring
+0.00.585.028 W model has unused tensor blk.40.hc_ffn_norm.weight (size = 32768 bytes) -- ignoring
+0.00.585.041 W model has unused tensor blk.40.hc_ffn_up.weight (size = 1179648 bytes) -- ignoring
+0.00.585.074 W model has unused tensor blk.40.hc_ffn_down_inject.weight (size = 1198080 bytes) -- ignoring
+0.00.585.212 W model has unused tensor blk.40.attn_q.weight (size = 9437184 bytes) -- ignoring
+0.00.585.244 W model has unused tensor blk.40.attn_k.weight (size = 589824 bytes) -- ignoring
+0.00.585.277 W model has unused tensor blk.40.attn_v.weight (size = 589824 bytes) -- ignoring
+0.00.585.336 W model has unused tensor blk.40.attn_output.weight (size = 4718592 bytes) -- ignoring
+0.00.585.369 W model has unused tensor blk.40.attn_q_norm.weight (size = 1024 bytes) -- ignoring
+0.00.585.381 W model has unused tensor blk.40.attn_k_norm.weight (size = 1024 bytes) -- ignoring
+0.00.585.392 W model has unused tensor blk.40.indexer.q_proj.weight (size = 2097152 bytes) -- ignoring
+0.00.585.429 W model has unused tensor blk.40.indexer.k_proj.weight (size = 524288 bytes) -- ignoring
+0.00.585.464 W model has unused tensor blk.40.indexer.q_norm.weight (size = 512 bytes) -- ignoring
+0.00.585.476 W model has unused tensor blk.40.indexer.k_norm.weight (size = 512 bytes) -- ignoring
+0.00.585.486 W model has unused tensor blk.40.ffn_gate_inp.weight (size = 2097152 bytes) -- ignoring
+0.00.585.518 W model has unused tensor blk.40.ffn_down_exps.weight (size = 150994944 bytes) -- ignoring
+0.00.585.584 W model has unused tensor blk.40.ffn_gate_exps.weight (size = 150994944 bytes) -- ignoring
+0.00.585.617 W model has unused tensor blk.40.ffn_up_exps.weight (size = 150994944 bytes) -- ignoring
+0.00.585.652 W model has unused tensor blk.40.ffn_gate_inp_shexp.weight (size = 8192 bytes) -- ignoring
+0.00.585.688 W model has unused tensor blk.40.ffn_gate_shexp.weight (size = 589824 bytes) -- ignoring
+0.00.585.723 W model has unused tensor blk.40.ffn_up_shexp.weight (size = 589824 bytes) -- ignoring
+0.00.585.757 W model has unused tensor blk.40.ffn_down_shexp.weight (size = 589824 bytes) -- ignoring
+0.00.585.793 W model has unused tensor blk.40.nextn.eh_proj.weight (size = 4718592 bytes) -- ignoring
+0.00.585.830 W model has unused tensor blk.40.nextn.enorm.weight (size = 8192 bytes) -- ignoring
+0.00.585.844 W model has unused tensor blk.40.nextn.hnorm.weight (size = 32768 bytes) -- ignoring
+0.00.585.855 W model has unused tensor blk.40.nextn.hc_head_norm.weight (size = 32768 bytes) -- ignoring
+0.00.585.868 W model has unused tensor blk.40.nextn.hc_head_down.weight (size = 1179648 bytes) -- ignoring
+0.00.585.903 W model has unused tensor blk.40.nextn.hc_head_up.weight (size = 1179648 bytes) -- ignoring
+0.03.345.842 W ggml_cuda_host_map: failed to map 8880.00 MiB of host memory: out of memory
+0.11.459.772 W ggml_cuda_host_map: failed to map 1840.00 MiB of host memory: out of memory
+0.11.459.779 W init_device_lookup: CUDA0 cannot map the host experts (pageable or memory-mapped), the MoE cache uses host lookups for 8 layers
+0.14.129.570 W ggml_cuda_host_map: failed to map 2096.00 MiB of host memory: out of memory
+0.14.129.577 W init_device_lookup: CUDA0 cannot map the host experts (pageable or memory-mapped), the MoE cache uses host lookups for 8 layers
+0.14.200.618 I cmn          init: llama threadpool init, n_threads = 8
+0.14.881.855 I common_speculative_init_result: loading draft model 'models/qwen4-35b-a3b/mtp/MTP/dflash-Qwen4-35B-A3B-Q3_K_M.gguf'
+0.15.373.004 I common_speculative_size_block_threads: draft n_threads = 1 (every draft layer is offloaded), set --spec-draft-threads to override
+0.15.373.621 W llama_context: resident KV window off: dflash has no sparse-attention layers
+0.15.481.867 W load_hparams: Qwen-VL models require at minimum 1024 image tokens to function correctly on grounding tasks
+0.15.481.873 W load_hparams: if you encounter problems with accuracy, try adding --image-min-tokens 1024
+0.15.481.874 W load_hparams: more info: https://github.com/ggml-org/llama.cpp/issues/16842
+
+0.15.481.879 W load_hparams: image max tokens is capped to 2116 by default, the model supports up to 4096
+0.15.481.880 W load_hparams: use --image-max-tokens to raise it, this needs more memory
+0.18.150.955 I srv    load_model: loaded multimodal model, 'P:\AI Program\AI\models\qwen4-35b-a3b\mmproj\mmproj-F16.gguf'
+0.18.151.365 I srv    load_model: initializing, n_slots = 1, n_ctx_slot = 131072, kv_unified = 'false'
+0.18.152.435 I common_speculative_impl_draft_dflash: adding speculative implementation 'draft-dflash2'
+0.18.152.441 I common_speculative_impl_draft_dflash: - n_max=2, n_min=0, p_min=0.40
+0.18.152.442 I common_speculative_impl_draft_dflash: - block_size=8, mask_token_id=248077, n_extract=5
+0.18.153.238 I init: DFlash target features via device buffer
+0.18.280.817 I srv    load_model: device argmax attached and parked on 1 slot(s), scheduler reserve 40.6 ms
+0.18.280.892 W srv          init: --cache-idle-slots requires --cache-ram, disabling
+0.18.303.015 W srv          init: chat template supports preserving reasoning, it is enabled by default (may use more tokens, disable via --no-reasoning-preserve)
+0.18.303.570 I srv  server_run_i: model loaded
+0.18.304.087 I srv  server_on_li: listening on http://127.0.0.1:8799
+0.19.124.058 I slot       select: id  0 | task -1 | selected slot by LRU, n_tokens = 0, t_last = -1
+0.19.124.100 I slot launch_slot_: id  0 | task 0 | processing task, is_child = 0
+0.21.475.229 I slot print_timing: id  0 | task 0 | prompt eval time =     908.03 ms /    42 tokens (   21.62 ms per token,    46.25 tokens per second)
+0.21.475.237 I slot print_timing: id  0 | task 0 |        eval time =    1442.67 ms /    96 tokens (   15.19 ms per token,    65.85 tokens per second)
+0.21.475.238 I slot print_timing: id  0 | task 0 |       total time =    2350.70 ms /   138 tokens
+0.21.475.249 I slot print_timing: id  0 | task 0 |    graphs reused =         22
+0.21.475.264 I slot print_timing: id  0 | task 0 |   graph reallocs =          1    /     0        (same size) / (changed size)
+0.21.475.268 I slot print_timing: id  0 | task 0 | draft acceptance = 0.67143 (   47 accepted /    70 generated), mean len =  2.21
+0.21.476.107 I slot      release: id  0 | task 0 | stop processing: n_tokens = 137, truncated = 0
+0.21.684.703 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.314 (> 0.100 thold), f_keep = 0.117
+0.21.685.083 I slot launch_slot_: id  0 | task 50 | processing task, is_child = 0
+0.22.999.742 W process: inject time@100: 0.31 ms (2 tokens)
+0.23.327.753 W draft: time@100: pre=0.00 ms proc=0.48 ms post=1.68 ms
+0.23.473.977 I slot print_timing: id  0 | task 50 | prompt eval time =     281.66 ms /    51 tokens (    5.52 ms per token,   181.07 tokens per second)
+0.23.473.986 I slot print_timing: id  0 | task 50 |        eval time =    1507.21 ms /    96 tokens (   15.87 ms per token,    63.03 tokens per second)
+0.23.473.987 I slot print_timing: id  0 | task 50 |       total time =    1788.87 ms /   147 tokens
+0.23.473.999 I slot print_timing: id  0 | task 50 |    graphs reused =         56
+0.23.474.017 I slot print_timing: id  0 | task 50 |   graph reallocs =          2    /     0        (same size) / (changed size)
+0.23.474.022 I slot print_timing: id  0 | task 50 | draft acceptance = 0.48684 (   37 accepted /    76 generated), mean len =  1.88
+0.23.474.088 I slot      release: id  0 | task 50 | stop processing: n_tokens = 146, truncated = 0
+0.23.680.822 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.348 (> 0.100 thold), f_keep = 0.110
+0.23.680.868 I slot launch_slot_: id  0 | task 110 | processing task, is_child = 0
+0.24.702.983 I slot print_timing: id  0 | task 110 | prompt eval time =     349.08 ms /    46 tokens (    7.59 ms per token,   131.77 tokens per second)
+0.24.702.990 I slot print_timing: id  0 | task 110 |        eval time =     673.00 ms /    63 tokens (   10.85 ms per token,    92.12 tokens per second)
+0.24.702.992 I slot print_timing: id  0 | task 110 |       total time =    1022.09 ms /   109 tokens
+0.24.703.002 I slot print_timing: id  0 | task 110 |    graphs reused =         76
+0.24.703.018 I slot print_timing: id  0 | task 110 |   graph reallocs =          2    /     0        (same size) / (changed size)
+0.24.703.022 I slot print_timing: id  0 | task 110 | draft acceptance = 0.97619 (   41 accepted /    42 generated), mean len =  2.95
+0.24.703.074 I slot      release: id  0 | task 110 | stop processing: n_tokens = 108, truncated = 0

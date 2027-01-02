@@ -293,6 +293,14 @@ Qwen3.5-4B の 262k は、260,166 tokens を 374.5秒で prefill（デスクト�
 
 ## 更新履歴
 
+- **2027-01-02**: 単一GPU 8GB（RTX 2080 SUPER、display込み）Qwen4 35B-A3B UD-IQ2_XXS loop1 Vision ON ctx131k で
+  DFlash2 高速化を検証。ドラフトを Q4_K_S に再量子化（`dflash-Qwen4-35B-A3B-Q4_K_S.gguf`、233,861,184 bytes）し
+  `IQ2XXS_131k_DFlash2_Q4KS`（cache 4480, b1024/u512, kv_resident 8192, n2 p0.40, Q4_K_S draft）でクリーン時
+  **フル5プロンプト平均83.78 tok/s**（text_en 68.17 / text_jp 71.40 / text_code 98.16 / image_shapes 108.44 /
+  image_screenshot 72.71、最低68.17・最大108.44、GPU0ピーク7,933 MiB）。目標（平均88/最低75/最大100）は未達。
+  劣化状態では Q4_K_M ドラフトの forward が 9.1ms→Q4_K_S で 1.4ms になり text 平均 +29%。最終3回反復は
+  リモートデスクトップGPU負荷下で平均69.43 tok/s（64.60/69.86/73.83、7,943 MiB）。
+  詳細 `docs/42_QWEN4_SINGLE_GPU_IQ2_XXS.md`、集計 `results/single_gpu_8gb_20270102_iq2xxs/summary.json`。
 - **2027-01-02**: 単一GPU 8GB（RTX 2080 SUPER、display込み）Qwen4 35B-A3B UD-IQ4_XS（131k Vision ON）で
   5プロンプト平均50 tok/sを目標に検証。`IQ4XS_131k_最適化`（cache 4224, b2048/u1024, materialize 9216MiB
   中6144MiB pinned, 純LRU, ミス上位レイヤ優先materialize, direct I/O）で **平均26.16 tok/s**

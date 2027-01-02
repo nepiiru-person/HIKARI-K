@@ -1084,34 +1084,49 @@ def test_tui_load_tuning_selection_menu_and_named_load():
         "name": "Fast Config",
         "model_id": "qwen4-35b-a3b",
         "target": {
-            "key": "qwen4-35b-a3b|IQ1_S|loop2|vision-off|ctx65536",
-            "model_id": "qwen4-35b-a3b", "quant": "IQ1_S", "loop": 2,
-            "vision": False, "ctx": 65536, "kind": "qwen4",
-            "title": "Qwen4 IQ1_S loop2 ctx65536",
+            "key": T1,
+            "model_id": "qwen4-35b-a3b", "quant": "IQ2_XXS", "loop": 1,
+            "vision": True, "ctx": 131072, "kind": "qwen4",
+            "title": "Qwen4 IQ2_XXS loop1 Vision ON ctx131072",
         },
         "config": {"cache_mib": 2048},
         "metrics": {"decode_tok_s_avg": 55.5, "decode_tok_s_min": 52.0},
     }
-    app.tuning["named_tunings"] = [named]
+    iq1_named = {
+        "name": "IQ1 Tune",
+        "model_id": "qwen4-35b-a3b",
+        "target": _tuning_target("qwen4-35b-a3b|IQ1_S|loop2|vision-off|ctx65536"),
+        "config": {"cache_mib": 2048},
+        "metrics": {"decode_tok_s_avg": 60.0},
+    }
+    ctx_named = {
+        "name": "64k Tune",
+        "model_id": "qwen4-35b-a3b",
+        "target": _tuning_target("qwen4-35b-a3b|IQ2_XXS|loop1|vision-on|ctx65536"),
+        "config": {"cache_mib": 2048},
+    }
+    app.tuning["named_tunings"] = [named, iq1_named, ctx_named]
     client.responses["/api/server/start"] = {"ok": True}
     client.posts.clear()
     app._polls.clear()
 
-    # Loading a model with named tunings opens the load-time selection modal.
+    # Loading a model with compatible named tunings opens the load-time selection modal.
     app.load_selected()
     assert app.modal and app.modal["kind"] == "load_tuning_menu"
     assert app.modal["profile_name"] == "qwen4-35b-a3b"
     items = app.modal["items"]
+    # 互換性のない（量子化/ctx が違う）チューニングは表示しない
     assert [i["name"] for i in items] == ["Fast Config"]
     app.console.print(app.render())
     text = app.console.export_text(clear=True)
     for needle in (
         "モデルをロード", "ロードするチューニングを選択:",
         "現在の設定でロード（チューニングなし）", "Fast Config",
-        "[IQ1_S · ctx65536 · 55.50 tok/s (min 52.00)]",
+        "[IQ2_XXS · ctx131072 · 55.50 tok/s (min 52.00)]",
         "＋ 新規作成（チューニング開始）", "キャンセル",
     ):
         assert needle in text, needle
+    assert "IQ1 Tune" not in text and "64k Tune" not in text
     assert app.modal["index"] == 0
     app.handle_key("<up>")
     assert app.modal["index"] == 2
@@ -1119,16 +1134,16 @@ def test_tui_load_tuning_selection_menu_and_named_load():
     assert app.modal["index"] == 0
     app.handle_key("<down>")
     assert app.modal["index"] == 1
-    # Enter on the named tuning applies its target and loads with tuning_name.
+    # Enter on the named tuning loads with tuning_name (target already matches the current config).
     app.handle_key("<enter>")
     assert app.modal is None
-    assert app.configs["qwen4-35b-a3b"]["quant"] == "IQ1_S"
-    assert app.configs["qwen4-35b-a3b"]["loop"] == 2
-    assert app.configs["qwen4-35b-a3b"]["vision"] is False
-    assert app.configs["qwen4-35b-a3b"]["ctx"] == 65536
+    assert app.configs["qwen4-35b-a3b"]["quant"] == "IQ2_XXS"
+    assert app.configs["qwen4-35b-a3b"]["loop"] == 1
+    assert app.configs["qwen4-35b-a3b"]["vision"] is True
+    assert app.configs["qwen4-35b-a3b"]["ctx"] == 131072
     assert client.posts[-1] == ("/api/server/start", {
-        "profile": "qwen4-35b-a3b", "ctx": 65536,
-        "quant": "IQ1_S", "vision": False, "loop": 2,
+        "profile": "qwen4-35b-a3b", "ctx": 131072,
+        "quant": "IQ2_XXS", "vision": True, "loop": 1,
         "tuning_name": "Fast Config",
     })
     assert "Fast Config" in app.notice
@@ -1154,7 +1169,7 @@ def test_tui_load_tuning_selection_menu_and_named_load():
     x, y = _click_target(app, "modal_load_select", 1)
     app.handle_key(f"<click:{x}:{y}>")
     assert client.posts[-1][1]["tuning_name"] == "Fast Config"
-    assert client.posts[-1][1]["quant"] == "IQ1_S"
+    assert client.posts[-1][1]["quant"] == "IQ2_XXS"
 
     # Last row starts new tuning (name input); Esc cancels back to Main.
     app.status["server"] = {"running": False, "starting": False, "profile": "", "options": {}, "ctx": 0}
@@ -1189,6 +1204,46 @@ def test_tui_load_tuning_selection_menu_and_named_load():
     assert app.modal is None
     assert client.posts[-1][0] == "/api/server/start"
     assert "tuning_name" not in client.posts[-1][1]
+
+    # 同じモデルでも互換性のないチューニングしかない場合はモーダルを出さず直接ロードする。
+    app.selected = 0
+    _set_target_t1(app)
+    app.tuning["named_tunings"] = [iq1_named, ctx_named]
+    app.status["server"] = {"running": False, "starting": False, "profile": "", "options": {}, "ctx": 0}
+    client.posts.clear()
+    app.load_selected()
+    assert app.modal is None
+    assert client.posts[-1][0] == "/api/server/start"
+    assert "tuning_name" not in client.posts[-1][1]
+
+
+def test_tui_named_tunings_filter_only_compatible_target():
+    app, _ = _tuning_app()
+    _set_target_t1(app)
+    app.tuning["named_tunings"] = [
+        {"name": "IQ2 131k", "model_id": "qwen4-35b-a3b", "target": _tuning_target(T1)},
+        {"name": "IQ2 64k", "model_id": "qwen4-35b-a3b",
+         "target": _tuning_target("qwen4-35b-a3b|IQ2_XXS|loop1|vision-on|ctx65536")},
+        {"name": "IQ2 vision off", "model_id": "qwen4-35b-a3b", "target": _tuning_target(T2)},
+        {"name": "IQ2 loop2", "model_id": "qwen4-35b-a3b",
+         "target": _tuning_target("qwen4-35b-a3b|IQ2_XXS|loop2|vision-on|ctx131072")},
+        {"name": "IQ1 131k", "model_id": "qwen4-35b-a3b", "target": _tuning_target(T3)},
+        {"name": "other model", "model_id": "qwen3.5-4b", "target": _tuning_target(TSTD)},
+    ]
+    assert [r["name"] for r in app._named_tunings_for()] == ["IQ2 131k"]
+    # IQ1_S に切り替えると IQ2 のチューニングは候補から消え、IQ1 の一致だけが残る
+    app.configs["qwen4-35b-a3b"].update({
+        "quant": "IQ1_S", "loop": 3, "vision": False, "ctx": 131072,
+    })
+    assert [r["name"] for r in app._named_tunings_for()] == ["IQ1 131k"]
+    # 標準モデルは quant/ctx/Vision が一致する target だけ
+    app.selected = 1
+    app.configs["qwen35-4b"].update({"quant": "Q4_K_M", "ctx": 262144, "vision": False})
+    app.tuning["named_tunings"].append({
+        "name": "Std fast", "model_id": "qwen35-4b",
+        "target": _tuning_target(TSTD, kind="standard"),
+    })
+    assert [r["name"] for r in app._named_tunings_for()] == ["Std fast"]
 
 
 def test_tui_main_tuning_start_confirm_cancel_and_errors():

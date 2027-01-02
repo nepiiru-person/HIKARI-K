@@ -2217,11 +2217,35 @@ class TuiApp:
             str(level or ""), str(level or "medium")
         )
 
-    def _named_tunings_for(self, p: dict | None = None) -> list[dict]:
+    @staticmethod
+    def _named_tuning_matches_target(target: dict, current: dict) -> bool:
+        if not isinstance(target, dict) or not isinstance(current, dict):
+            return False
+        if str(target.get("quant") or "default") != str(current.get("quant") or "default"):
+            return False
+        try:
+            if int(target.get("loop") or 1) != int(current.get("loop") or 1):
+                return False
+            if int(target.get("ctx") or 0) != int(current.get("ctx") or 0):
+                return False
+        except (TypeError, ValueError):
+            return False
+        if bool(target.get("vision", False)) != bool(current.get("vision", False)):
+            return False
+        target_kind = str(target.get("kind") or "")
+        current_kind = str(current.get("kind") or "")
+        if target_kind and current_kind and target_kind != current_kind:
+            return False
+        return True
+
+    def _named_tunings_for(self, p: dict | None = None, cfg: dict | None = None) -> list[dict]:
         p = p if isinstance(p, dict) else self.current_profile()
         if not p:
             return []
         model_id = str(p.get("name") or "")
+        current = self._profile_tuning_target(p, cfg)
+        if not current:
+            return []
         raw = self.tuning.get("named_tunings") if isinstance(self.tuning, dict) else None
         out: list[dict] = []
         if isinstance(raw, list):
@@ -2229,6 +2253,9 @@ class TuiApp:
                 if not isinstance(item, dict):
                     continue
                 if str(item.get("model_id") or "") != model_id:
+                    continue
+                # ロード時の候補は現在の設定（量子化/loop/Vision/ctx）と互換な target のものだけにする
+                if not self._named_tuning_matches_target(item.get("target") or {}, current):
                     continue
                 out.append(deepcopy(item))
         return out
